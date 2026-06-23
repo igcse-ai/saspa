@@ -1,3 +1,9 @@
+import WallBedScene from "./wall-bed-scene";
+
 export default function Home() {
-  return <main className="flex-1 bg-[#E4D8CD] dark:bg-[#E4D8CD]" />;
+  return (
+    <main className="min-h-screen flex-1 bg-[#E4D8CD]">
+      <WallBedScene />
+    </main>
+  );
 }

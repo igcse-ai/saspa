@@ -1,0 +1,78 @@
+const CABINET_WIDTH = 2.32;
+const CABINET_HEIGHT = 3.34;
+const CABINET_DEPTH = 0.58;
+const FRAME_THICKNESS = 0.065;
+const RAIL = FRAME_THICKNESS;
+const BASE_HEIGHT = FRAME_THICKNESS;
+
+const HINGE_Y = BASE_HEIGHT + 0.08;
+const HINGE_Z = 0.16;
+const LEG_WIDTH = 0.035;
+const LEG_DEPTH = 0.105;
+const BED_WIDTH = CABINET_WIDTH - RAIL * 2 - LEG_WIDTH * 2 - 0.02;
+const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
+const BED_LENGTH = CABINET_HEIGHT - BASE_HEIGHT - RAIL;
+
+export const VERTICAL_WALL_BED_DIMENSIONS = {
+  cabinet: {
+    width: CABINET_WIDTH,
+    height: CABINET_HEIGHT,
+    depth: CABINET_DEPTH,
+    rail: RAIL,
+    baseHeight: BASE_HEIGHT,
+    backPlankHeight: 0.32,
+    backPlankDepth: 0.08,
+    backPlankY: BASE_HEIGHT + 0.58,
+  },
+  hinge: {
+    y: HINGE_Y,
+    z: HINGE_Z,
+  },
+  bed: {
+    width: BED_WIDTH,
+    length: BED_LENGTH,
+    pivotOffsetY: BED_PIVOT_OFFSET_Y,
+    panelThickness: 0.16,
+    supportThickness: 0.04,
+    sideRailWidth: 0.075,
+    footRailHeight: 0.075,
+    mattressGap: 0.018,
+    mattressThickness: 0.18,
+  },
+  leg: {
+    width: LEG_WIDTH,
+    depth: LEG_DEPTH,
+    length: 0.42,
+    yFromBedEnd: 0.48,
+  },
+  handle: {
+    width: 0.42,
+    height: 0.035,
+    depth: 0.055,
+    yFromBedEnd: 0.68,
+  },
+  bevel: {
+    radius: 0.012,
+    segments: 2,
+  },
+  model: {
+    yOffset: 0.24,
+    scale: 0.6,
+  },
+} as const;
+
+export type VerticalWallBedDimensions = typeof VERTICAL_WALL_BED_DIMENSIONS;
+
+export const VERTICAL_WALL_BED_COLORS = {
+  cabinetFrame: "#3f3f3f",
+  cabinetPlank: "#505050",
+  bedFrame: "#626262",
+  leg: "#4a4a4a",
+  handle: "#303030",
+  mattressBase: "#f3f0e9",
+} as const;
+
+export const VERTICAL_WALL_BED_ASSETS = {
+  mattressTextureUrl: "/textures/matress%20texture.png",
+  mattressTextureRepeat: [0.9, 1.8] as const,
+} as const;
