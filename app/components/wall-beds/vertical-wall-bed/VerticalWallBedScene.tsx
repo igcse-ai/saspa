@@ -1,25 +1,78 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VERTICAL_WALL_BED_ASSETS, VERTICAL_WALL_BED_DIMENSIONS } from "./constants";
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
 
-function FixedCamera() {
-  const { camera } = useThree();
+function CameraControls() {
+  const { camera, gl } = useThree();
+  const controls = useRef<OrbitControls | null>(null);
+
+  useEffect(() => {
+    const orbitControls = new OrbitControls(camera, gl.domElement);
+
+    orbitControls.target.set(0, 1.24, 0.75);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.08;
+    orbitControls.minDistance = 3.2;
+    orbitControls.maxDistance = 9;
+    orbitControls.update();
+
+    controls.current = orbitControls;
+
+    return () => {
+      orbitControls.dispose();
+      controls.current = null;
+    };
+  }, [camera, gl]);
 
   useFrame(() => {
-    camera.position.set(-2.85, 2.15, 6.15);
-    camera.lookAt(0, 1.24, 0.75);
+    controls.current?.update();
   });
 
   return null;
 }
 
+function RoomSurfaces() {
+  const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
+  const roomGap = 0;
+  const wallWidth = 7.2;
+  const wallHeight = 4.6;
+  const wallThickness = 0.04;
+  const floorThickness = 0.04;
+  const wallZ = -cabinet.depth / 2 - 0.08;
+  const wallFrontZ = wallZ + wallThickness / 2;
+  const floorWidth = wallWidth;
+  const floorDepth = 6.4;
+  const floorZ = wallFrontZ + roomGap + floorDepth / 2;
+
+  return (
+    <group>
+      <mesh
+        receiveShadow
+        position={[0, wallHeight / 2 - floorThickness, wallZ]}
+      >
+        <boxGeometry args={[wallWidth, wallHeight, wallThickness]} />
+        <meshStandardMaterial color="#d7cbc1" roughness={0.92} />
+      </mesh>
+
+      <mesh receiveShadow position={[0, -floorThickness / 2, floorZ]}>
+        <boxGeometry args={[floorWidth, floorThickness, floorDepth]} />
+        <meshStandardMaterial color="#c7b8aa" roughness={0.88} />
+      </mesh>
+    </group>
+  );
+}
+
 export function VerticalWallBedScene() {
   const { isOpen, toggle } = useVerticalWallBedControls();
   const [canvasReady, setCanvasReady] = useState(false);
+  const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
+  const wallFrontZ = -cabinet.depth / 2 - 0.08 + 0.04 / 2;
+  const wallBedZ = wallFrontZ + cabinet.depth / 2;
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setCanvasReady(true), 900);
@@ -35,12 +88,13 @@ export function VerticalWallBedScene() {
         camera={{ position: [-2.85, 2.15, 6.15], fov: 38, near: 0.1, far: 50 }}
         fallback={null}
         gl={{ antialias: true, alpha: true }}
+        shadows
         onCreated={({ gl }) => {
           gl.setClearAlpha(0);
           requestAnimationFrame(() => setCanvasReady(true));
         }}
       >
-        <FixedCamera />
+        <CameraControls />
         <ambientLight intensity={1.35} />
         <directionalLight
           castShadow
@@ -59,8 +113,11 @@ export function VerticalWallBedScene() {
           position={[0, VERTICAL_WALL_BED_DIMENSIONS.model.yOffset, 0]}
           scale={VERTICAL_WALL_BED_DIMENSIONS.model.scale}
         >
+          <RoomSurfaces />
           <Suspense fallback={null}>
-            <VerticalWallBed isOpen={isOpen} />
+            <group position={[0, 0, wallBedZ]}>
+              <VerticalWallBed isOpen={isOpen} />
+            </group>
           </Suspense>
         </group>
       </Canvas>

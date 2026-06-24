@@ -9,7 +9,7 @@ import {
   VERTICAL_WALL_BED_COLORS,
   VERTICAL_WALL_BED_DIMENSIONS,
 } from "./constants";
-import { BeveledBoxGeometry, TrayGeometry } from "./geometry";
+import { BeveledBoxGeometry } from "./geometry";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
@@ -96,18 +96,12 @@ function BedFrame() {
 
   return (
     <mesh castShadow receiveShadow position={[0, bedCenterY, 0]}>
-      <TrayGeometry
-        width={bed.width}
-        length={bed.length}
-        depth={bed.panelThickness}
-        sideRailWidth={bed.sideRailWidth}
-        endRailWidth={bed.footRailHeight}
-        supportThickness={bed.supportThickness}
+      <BeveledBoxGeometry
+        args={[bed.width, bed.length, bed.panelThickness]}
       />
       <meshStandardMaterial
         color={VERTICAL_WALL_BED_COLORS.bedFrame}
         roughness={0.72}
-        side={THREE.DoubleSide}
       />
     </mesh>
   );
@@ -155,7 +149,7 @@ function Mattress() {
     bed.mattressGap +
     mattressLength / 2;
   const mattressZ =
-    -bed.panelThickness / 2 - bed.mattressThickness / 2 + 0.085;
+    -bed.panelThickness / 2 - bed.mattressThickness / 2 + bed.mattressDrop;
 
   return (
     <mesh castShadow receiveShadow position={[0, mattressY, mattressZ]}>
@@ -171,12 +165,10 @@ function Mattress() {
 function Handle() {
   const { bed, handle } = VERTICAL_WALL_BED_DIMENSIONS;
   const handleY = bed.length - bed.pivotOffsetY - handle.yFromBedEnd;
-  const handleZ =
-    bed.panelThickness / 2 +
-    bed.mattressThickness +
-    handle.depth / 2 +
-    0.008;
-  const mountZ = handleZ - handle.depth / 2 - 0.002;
+  const frameBackZ = bed.panelThickness / 2;
+  const handleZ = frameBackZ + handle.depth / 2 + 0.002;
+  const mountDepth = 0.035;
+  const mountZ = frameBackZ + mountDepth / 2 + 0.002;
 
   return (
     <>
@@ -196,7 +188,7 @@ function Handle() {
           castShadow
           position={[side * (handle.width / 2 - 0.055), handleY, mountZ]}
         >
-          <BeveledBoxGeometry args={[0.045, 0.05, 0.035]} />
+          <BeveledBoxGeometry args={[0.045, 0.05, mountDepth]} />
           <meshStandardMaterial
             color={VERTICAL_WALL_BED_COLORS.handle}
             roughness={0.58}
@@ -241,7 +233,7 @@ export function VerticalWallBed({ isOpen, addOns = [] }: VerticalWallBedProps) {
             position={[
               side * (bed.width / 2 + leg.width / 2),
               bed.length - bed.pivotOffsetY - leg.yFromBedEnd,
-              bed.panelThickness * 0.18,
+              leg.mountOffsetZ,
             ]}
           >
             <mesh castShadow receiveShadow position={[0, 0, leg.length / 2]}>
