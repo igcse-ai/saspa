@@ -3,4 +3,4 @@ export { VERTICAL_WALL_BED_ASSETS, VERTICAL_WALL_BED_DIMENSIONS } from "./consta
 export type { VerticalWallBedDimensions } from "./constants";
 export { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 export { VerticalWallBed } from "./VerticalWallBed";
-export { VerticalWallBedScene } from "./VerticalWallBedScene";
+export { VerticalWallBedShowcase } from "./VerticalWallBedShowcase";

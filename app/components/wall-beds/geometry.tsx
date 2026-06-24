@@ -2,18 +2,22 @@
 
 import { useEffect, useMemo } from "react";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { VERTICAL_WALL_BED_DIMENSIONS } from "./constants";
 
 type BoxSize = readonly [number, number, number];
+
+const DEFAULT_BEVEL_RADIUS = 0.012;
+const DEFAULT_BEVEL_SEGMENTS = 2;
 
 type BeveledBoxGeometryProps = {
   args: BoxSize;
   radius?: number;
+  segments?: number;
 };
 
 export function BeveledBoxGeometry({
   args,
-  radius = VERTICAL_WALL_BED_DIMENSIONS.bevel.radius,
+  radius = DEFAULT_BEVEL_RADIUS,
+  segments = DEFAULT_BEVEL_SEGMENTS,
 }: BeveledBoxGeometryProps) {
   const [width, height, depth] = args;
   const geometry = useMemo(() => {
@@ -23,10 +27,10 @@ export function BeveledBoxGeometry({
       width,
       height,
       depth,
-      VERTICAL_WALL_BED_DIMENSIONS.bevel.segments,
+      segments,
       bevel,
     );
-  }, [width, height, depth, radius]);
+  }, [width, height, depth, radius, segments]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 

@@ -1,13 +1,24 @@
 "use client";
 
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { VERTICAL_WALL_BED_ASSETS, VERTICAL_WALL_BED_DIMENSIONS } from "./constants";
 import { BeveledBoxGeometry } from "./geometry";
-import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
-import { VerticalWallBed } from "./VerticalWallBed";
+
+type WallBedSceneProps = {
+  children: ReactNode;
+  className?: string;
+  controls?: ReactNode;
+};
 
 function clampUnit(value: number) {
   return Math.min(1, Math.max(-1, value));
@@ -17,29 +28,36 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-const ROOM_WIDTH = 8.5;
-const ROOM_DEPTH = 8;
-const ROOM_HEIGHT = 4;
-const WALL_TO_CABINET_BACK_GAP = 0.06;
-const BED_FRONT_OFFSET = 0.085;
-const WALL_SURFACE_Z =
-  -VERTICAL_WALL_BED_DIMENSIONS.cabinet.depth / 2 - WALL_TO_CABINET_BACK_GAP;
+function easeOutSine(value: number) {
+  return Math.sin((value * Math.PI) / 2);
+}
+
+const SCENE_SCALE = 0.6;
+const scaled = (value: number) => value * SCENE_SCALE;
+
+const ROOM_WIDTH = scaled(8.5);
+const ROOM_DEPTH = scaled(8);
+const ROOM_HEIGHT = scaled(4);
+const WALL_SURFACE_Z = scaled(-0.35);
 const ROOM_FRONT_Z = WALL_SURFACE_Z + ROOM_DEPTH;
 const ROOM_CENTER_Z = WALL_SURFACE_Z + ROOM_DEPTH / 2;
 const ROOM_HALF_WIDTH = ROOM_WIDTH / 2;
-const CAMERA_TARGET = [
-  0,
-  1.24,
-  0.75 + BED_FRONT_OFFSET * VERTICAL_WALL_BED_DIMENSIONS.model.scale,
-] as const;
+const SCENE_CONTENT_Y_OFFSET = 0.24;
+const SCENE_CONTENT_SCALE = 1;
+const CAMERA_TARGET = [0, 1.24, 0.801] as const;
 const CAMERA_MIN_DISTANCE = 3.2;
 const CAMERA_MAX_DISTANCE = 4.75;
+const CAMERA_INITIAL_POSITION = [
+  0,
+  CAMERA_TARGET[1],
+  CAMERA_TARGET[2] + CAMERA_MAX_DISTANCE,
+] as const;
+const CAMERA_RESET_DURATION_SECONDS = 0.76;
 const CAMERA_FLOOR_CLEARANCE = 0.14;
 const CAMERA_WALL_CLEARANCE = 0;
-const ROOM_SEAM_BEVEL_SIZE = 0.07;
-const FLOOR_WORLD_Y = VERTICAL_WALL_BED_DIMENSIONS.model.yOffset;
-const WALL_WORLD_Z =
-  WALL_SURFACE_Z * VERTICAL_WALL_BED_DIMENSIONS.model.scale;
+const ROOM_SEAM_BEVEL_SIZE = scaled(0.07);
+const FLOOR_WORLD_Y = SCENE_CONTENT_Y_OFFSET;
+const WALL_WORLD_Z = WALL_SURFACE_Z * SCENE_CONTENT_SCALE;
 const CAMERA_MIN_WORLD_Y = FLOOR_WORLD_Y + CAMERA_FLOOR_CLEARANCE;
 const CAMERA_MIN_WORLD_Z = WALL_WORLD_Z + CAMERA_WALL_CLEARANCE;
 const CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
@@ -50,11 +68,18 @@ const ROOM_COLORS = {
   ceiling: "#e8e4dc",
   sideWall: "#d8d3cb",
   frontWall: "#dfdad2",
-  floorRail: "#eeeae3",
-  ceilingRail: "#eeeae3",
+  floorRail: "#e1dcd3",
+  ceilingRail: "#e1dcd3",
 } as const;
 const FLOOR_TEXTURE_REPEAT = [2.2, 2.1] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
+const PLASTER_TEXTURE_URL = "/textures/plaster.png";
+
+export const WALL_BED_SCENE_LAYOUT = {
+  contentScale: SCENE_CONTENT_SCALE,
+  contentYOffset: SCENE_CONTENT_Y_OFFSET,
+  wallSurfaceZ: WALL_SURFACE_Z,
+} as const;
 
 function getMaxPolarAngleForRadius(radius: number) {
   const floorRatio = (CAMERA_MIN_WORLD_Y - CAMERA_TARGET[1]) / radius;
@@ -172,11 +197,19 @@ function clampCameraToRoomBounds(orbitControls: OrbitControls) {
 function CameraControls() {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
+  const resetProgress = useRef(1);
+  const resetStartPosition = useRef(new THREE.Vector3(...CAMERA_INITIAL_POSITION));
+  const resetEndPosition = useRef(new THREE.Vector3(...CAMERA_INITIAL_POSITION));
+  const shouldResetOnControlsEnd = useRef(false);
 
   useEffect(() => {
     const orbitControls = new OrbitControls(camera, gl.domElement);
 
+    camera.position.set(...CAMERA_INITIAL_POSITION);
     orbitControls.target.set(...CAMERA_TARGET);
+    orbitControls.target0.set(...CAMERA_TARGET);
+    orbitControls.position0.set(...CAMERA_INITIAL_POSITION);
+    orbitControls.zoom0 = camera.zoom;
     orbitControls.enablePan = false;
     orbitControls.enableRotate = true;
     orbitControls.enableZoom = true;
@@ -187,21 +220,84 @@ function CameraControls() {
     updateControlBoundaryAngles(orbitControls);
     orbitControls.update();
 
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+
+      if (resetProgress.current < 1) {
+        resetProgress.current = 1;
+        orbitControls.update();
+      }
+
+      shouldResetOnControlsEnd.current = true;
+    };
+    const startCameraReset = () => {
+      if (!shouldResetOnControlsEnd.current) {
+        return;
+      }
+
+      shouldResetOnControlsEnd.current = false;
+
+      const wasDampingEnabled = orbitControls.enableDamping;
+
+      orbitControls.enableDamping = false;
+      orbitControls.update();
+      orbitControls.enableDamping = wasDampingEnabled;
+      resetStartPosition.current.copy(orbitControls.object.position);
+      resetProgress.current = 0;
+    };
+
+    gl.domElement.addEventListener("pointerdown", handlePointerDown, {
+      capture: true,
+    });
+    orbitControls.addEventListener("end", startCameraReset);
+
     controls.current = orbitControls;
 
     return () => {
+      gl.domElement.removeEventListener("pointerdown", handlePointerDown, {
+        capture: true,
+      });
+      orbitControls.removeEventListener("end", startCameraReset);
       orbitControls.dispose();
       controls.current = null;
     };
   }, [camera, gl]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!controls.current) {
       return;
     }
 
     controls.current.target.set(...CAMERA_TARGET);
     updateControlBoundaryAngles(controls.current);
+
+    if (resetProgress.current < 1) {
+      resetProgress.current = Math.min(
+        1,
+        resetProgress.current + delta / CAMERA_RESET_DURATION_SECONDS,
+      );
+
+      const easedProgress = easeOutSine(resetProgress.current);
+
+      controls.current.object.position.lerpVectors(
+        resetStartPosition.current,
+        resetEndPosition.current,
+        easedProgress,
+      );
+      controls.current.object.lookAt(controls.current.target);
+
+      if (resetProgress.current >= 1) {
+        controls.current.object.position.set(...CAMERA_INITIAL_POSITION);
+        controls.current.object.lookAt(controls.current.target);
+        shouldResetOnControlsEnd.current = false;
+        controls.current.update();
+      }
+
+      return;
+    }
+
     controls.current.update();
     clampCameraToRoomBounds(controls.current);
   });
@@ -237,6 +333,33 @@ function FloorMaterial() {
   );
 }
 
+function PlasterMaterial({ color }: { color: string }) {
+  const loadedTexture = useLoader(THREE.TextureLoader, PLASTER_TEXTURE_URL);
+
+  const plasterTexture = useMemo(() => {
+    const texture = loadedTexture.clone();
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.repeat.set(1, 1);
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+  }, [loadedTexture]);
+
+  useEffect(() => () => plasterTexture.dispose(), [plasterTexture]);
+
+  return (
+    <meshStandardMaterial
+      color={color}
+      map={plasterTexture}
+      roughness={0.94}
+    />
+  );
+}
+
 function RoomSurfaces() {
   const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
 
@@ -247,7 +370,7 @@ function RoomSurfaces() {
         position={[0, ROOM_HEIGHT / 2, WALL_SURFACE_Z]}
       >
         <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
-        <meshStandardMaterial color={ROOM_COLORS.wall} roughness={0.94} />
+        <PlasterMaterial color={ROOM_COLORS.wall} />
       </mesh>
 
       <mesh
@@ -264,7 +387,7 @@ function RoomSurfaces() {
         rotation={[Math.PI / 2, 0, 0]}
       >
         <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
-        <meshStandardMaterial color={ROOM_COLORS.ceiling} roughness={0.93} />
+        <PlasterMaterial color={ROOM_COLORS.ceiling} />
       </mesh>
 
       <mesh
@@ -273,7 +396,7 @@ function RoomSurfaces() {
         rotation={[0, Math.PI / 2, 0]}
       >
         <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
-        <meshStandardMaterial color={ROOM_COLORS.sideWall} roughness={0.94} />
+        <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
@@ -282,7 +405,7 @@ function RoomSurfaces() {
         rotation={[0, -Math.PI / 2, 0]}
       >
         <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
-        <meshStandardMaterial color={ROOM_COLORS.sideWall} roughness={0.94} />
+        <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
@@ -291,7 +414,7 @@ function RoomSurfaces() {
         rotation={[0, Math.PI, 0]}
       >
         <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
-        <meshStandardMaterial color={ROOM_COLORS.frontWall} roughness={0.94} />
+        <PlasterMaterial color={ROOM_COLORS.frontWall} />
       </mesh>
 
       <mesh
@@ -413,31 +536,58 @@ function RoomSurfaces() {
   );
 }
 
-export function VerticalWallBedScene() {
-  const { isOpen, toggle } = useVerticalWallBedControls();
-  const [canvasReady, setCanvasReady] = useState(false);
-  const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
-  const wallBedZ = WALL_SURFACE_Z + cabinet.depth / 2 + BED_FRONT_OFFSET;
-
+function SceneReadyMarker({ onReady }: { onReady: () => void }) {
   useEffect(() => {
-    const timeout = window.setTimeout(() => setCanvasReady(true), 900);
+    const frame = window.requestAnimationFrame(onReady);
 
-    return () => window.clearTimeout(timeout);
+    return () => window.cancelAnimationFrame(frame);
+  }, [onReady]);
+
+  return null;
+}
+
+function SceneLoadingOverlay() {
+  return (
+    <div
+      className="absolute inset-0 z-10 flex items-center justify-center bg-[#fbfaf7]"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading scene"
+    >
+      <div className="h-10 w-10 animate-spin rounded-full border-2 border-neutral-200 border-t-neutral-950" />
+      <span className="sr-only">Loading scene</span>
+    </div>
+  );
+}
+
+export function WallBedScene({
+  children,
+  className = "h-screen min-h-[560px] bg-white",
+  controls,
+}: WallBedSceneProps) {
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [sceneContentReady, setSceneContentReady] = useState(false);
+  const isSceneReady = canvasReady && sceneContentReady;
+  const markSceneContentReady = useCallback(() => {
+    setSceneContentReady(true);
   }, []);
 
   return (
-    <section className="relative h-screen min-h-[560px] w-full overflow-hidden bg-white">
-      {!canvasReady && <StaticVerticalWallBedFallback />}
+    <section className={`relative w-full overflow-hidden ${className}`}>
+      {!isSceneReady && <SceneLoadingOverlay />}
 
       <Canvas
-        camera={{ position: [0, 2.1, 4.15], fov: 38, near: 0.1, far: 80 }}
+        camera={{ position: CAMERA_INITIAL_POSITION, fov: 38, near: 0.1, far: 80 }}
+        className={`h-full w-full transition-opacity duration-300 ${
+          isSceneReady ? "opacity-100" : "opacity-0"
+        }`}
         fallback={null}
         gl={{ antialias: true, alpha: true }}
         shadows
         onCreated={({ gl }) => {
           gl.setClearAlpha(0);
           gl.shadowMap.type = THREE.PCFSoftShadowMap;
-          requestAnimationFrame(() => setCanvasReady(true));
+          setCanvasReady(true);
         }}
       >
         <CameraControls />
@@ -446,7 +596,7 @@ export function VerticalWallBedScene() {
           castShadow
           color="#fff4e6"
           intensity={0.35}
-          position={[0, ROOM_HEIGHT + 1.2, ROOM_CENTER_Z]}
+          position={[0, ROOM_HEIGHT + scaled(1.2), ROOM_CENTER_Z]}
           shadow-mapSize={[2048, 2048]}
           shadow-normalBias={0.025}
           shadow-radius={8}
@@ -457,60 +607,28 @@ export function VerticalWallBedScene() {
           intensity={1.15}
           angle={0.78}
           penumbra={0.95}
-          position={[0, ROOM_HEIGHT - 0.08, ROOM_CENTER_Z]}
+          position={[0, ROOM_HEIGHT - scaled(0.08), ROOM_CENTER_Z]}
           target-position={[0, 0.95, 0.75]}
           shadow-normalBias={0.025}
           shadow-radius={10}
         />
         <group
-          position={[0, VERTICAL_WALL_BED_DIMENSIONS.model.yOffset, 0]}
-          scale={VERTICAL_WALL_BED_DIMENSIONS.model.scale}
+          position={[0, SCENE_CONTENT_Y_OFFSET, 0]}
+          scale={SCENE_CONTENT_SCALE}
         >
           <Suspense fallback={null}>
             <RoomSurfaces />
-            <group position={[0, 0, wallBedZ]}>
-              <VerticalWallBed isOpen={isOpen} />
-            </group>
+            {children}
+            <SceneReadyMarker onReady={markSceneContentReady} />
           </Suspense>
         </group>
       </Canvas>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6">
-        <button
-          className="pointer-events-auto rounded-md border border-neutral-700 bg-neutral-950 px-6 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-950 focus:ring-offset-2 focus:ring-offset-white"
-          type="button"
-          aria-pressed={isOpen}
-          onClick={toggle}
-        >
-          {isOpen ? "Close Bed" : "Open Bed"}
-        </button>
-      </div>
+      {controls && isSceneReady ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6">
+          {controls}
+        </div>
+      ) : null}
     </section>
-  );
-}
-
-function StaticVerticalWallBedFallback() {
-  return (
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[260px] w-[230px] -translate-x-1/2 -translate-y-[68%] scale-90">
-      <div className="absolute left-8 top-0 h-[242px] w-2 bg-[#3f3f3f] shadow-[12px_8px_0_rgba(0,0,0,0.06)]" />
-      <div className="absolute right-8 top-0 h-[242px] w-2 bg-[#3f3f3f] shadow-[12px_8px_0_rgba(0,0,0,0.06)]" />
-      <div className="absolute left-8 right-8 top-0 h-2 bg-[#3f3f3f] shadow-[12px_8px_0_rgba(0,0,0,0.06)]" />
-      <div className="absolute left-8 right-8 bottom-[18px] h-2 bg-[#3f3f3f] shadow-[12px_8px_0_rgba(0,0,0,0.06)]" />
-      <div className="absolute left-[42px] right-[42px] top-[68px] h-[32px] bg-[#505050] shadow-[10px_8px_0_rgba(0,0,0,0.06)]" />
-      <div className="absolute bottom-7 left-[45px] h-[110px] w-[140px] -skew-y-6 bg-[#565656] shadow-[12px_12px_0_rgba(0,0,0,0.08)]" />
-      <div
-        className="absolute bottom-8 left-[48px] h-[106px] w-[134px] -skew-y-6 bg-[#f3f0e9] bg-cover bg-center shadow-[8px_8px_0_rgba(0,0,0,0.05)]"
-        style={{
-          backgroundImage: `url(${VERTICAL_WALL_BED_ASSETS.mattressTextureUrl})`,
-        }}
-      />
-      <div className="absolute bottom-7 left-[33px] h-[110px] w-[16px] -skew-y-6 bg-[#626262] shadow-[12px_12px_0_rgba(0,0,0,0.08)]" />
-      <div className="absolute bottom-7 right-[33px] h-[110px] w-[16px] -skew-y-6 bg-[#626262] shadow-[12px_12px_0_rgba(0,0,0,0.08)]" />
-      <div className="absolute bottom-[126px] left-[33px] h-[12px] w-[164px] -skew-y-6 bg-[#626262] shadow-[12px_12px_0_rgba(0,0,0,0.08)]" />
-      <div className="absolute bottom-7 left-[33px] h-[12px] w-[164px] -skew-y-6 bg-[#626262] shadow-[12px_12px_0_rgba(0,0,0,0.08)]" />
-      <div className="absolute bottom-[116px] left-[93px] h-[4px] w-[42px] -skew-y-6 bg-[#303030]" />
-      <div className="absolute bottom-2 left-[36px] h-10 w-[9px] bg-[#4a4a4a]" />
-      <div className="absolute bottom-2 right-[34px] h-10 w-[9px] bg-[#4a4a4a]" />
-    </div>
   );
 }

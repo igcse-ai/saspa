@@ -1,1 +1,5 @@
-export { VerticalWallBedScene as default } from "./components/wall-beds/vertical-wall-bed";
+export {
+  WallBedScene as default,
+  WallBedScene,
+  WALL_BED_SCENE_LAYOUT,
+} from "./components/wall-beds/WallBedScene";

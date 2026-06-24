@@ -9,13 +9,42 @@ import {
   VERTICAL_WALL_BED_COLORS,
   VERTICAL_WALL_BED_DIMENSIONS,
 } from "./constants";
-import { BeveledBoxGeometry } from "./geometry";
+import { BeveledBoxGeometry } from "../geometry";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
   addOns?: VerticalWallBedAddOn[];
 };
+
+function WhiteWoodMaterial({ roughness }: { roughness: number }) {
+  const loadedTexture = useLoader(
+    THREE.TextureLoader,
+    VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
+  );
+
+  const whiteWoodTexture = useMemo(() => {
+    const texture = loadedTexture.clone();
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+  }, [loadedTexture]);
+
+  useEffect(() => () => whiteWoodTexture.dispose(), [whiteWoodTexture]);
+
+  return (
+    <meshStandardMaterial
+      map={whiteWoodTexture}
+      roughness={roughness}
+    />
+  );
+}
 
 function Cabinet() {
   const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
@@ -38,10 +67,7 @@ function Cabinet() {
             cabinet.backPlankDepth,
           ]}
         />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.cabinetPlank}
-          roughness={0.82}
-        />
+        <WhiteWoodMaterial roughness={0.82} />
       </mesh>
 
       {[-1, 1].map((side) => (
@@ -58,10 +84,7 @@ function Cabinet() {
           <BeveledBoxGeometry
             args={[cabinet.rail, cabinet.height, cabinet.depth]}
           />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.cabinetFrame}
-            roughness={0.78}
-          />
+          <WhiteWoodMaterial roughness={0.78} />
         </mesh>
       ))}
 
@@ -71,20 +94,14 @@ function Cabinet() {
         position={[0, cabinet.height - cabinet.rail / 2, 0]}
       >
         <BeveledBoxGeometry args={[cabinet.width, cabinet.rail, cabinet.depth]} />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.cabinetFrame}
-          roughness={0.78}
-        />
+        <WhiteWoodMaterial roughness={0.78} />
       </mesh>
 
       <mesh castShadow receiveShadow position={[0, cabinet.baseHeight / 2, 0]}>
         <BeveledBoxGeometry
           args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
         />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.cabinetFrame}
-          roughness={0.78}
-        />
+        <WhiteWoodMaterial roughness={0.78} />
       </mesh>
     </group>
   );
@@ -99,10 +116,7 @@ function BedFrame() {
       <BeveledBoxGeometry
         args={[bed.width, bed.length, bed.panelThickness]}
       />
-      <meshStandardMaterial
-        color={VERTICAL_WALL_BED_COLORS.bedFrame}
-        roughness={0.72}
-      />
+      <WhiteWoodMaterial roughness={0.72} />
     </mesh>
   );
 }
@@ -252,10 +266,7 @@ export function VerticalWallBed({ isOpen, addOns = [] }: VerticalWallBedProps) {
           >
             <mesh castShadow receiveShadow position={[0, 0, leg.length / 2]}>
               <BeveledBoxGeometry args={[leg.width, leg.depth, leg.length]} />
-              <meshStandardMaterial
-                color={VERTICAL_WALL_BED_COLORS.leg}
-                roughness={0.66}
-              />
+              <WhiteWoodMaterial roughness={0.66} />
             </mesh>
           </group>
         ))}
