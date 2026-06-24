@@ -45,13 +45,13 @@ const CAMERA_MIN_WORLD_Z = WALL_WORLD_Z + CAMERA_WALL_CLEARANCE;
 const CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 const CAMERA_BOUNDARY_EPSILON = 0.0001;
 const ROOM_COLORS = {
-  wall: "#3f4144",
-  floor: "#333537",
-  ceiling: "#484a4d",
-  sideWall: "#444649",
-  frontWall: "#46484b",
-  floorRail: "#2f3032",
-  ceilingRail: "#55575a",
+  wall: "#ddd8d0",
+  floor: "#d0cac1",
+  ceiling: "#e8e4dc",
+  sideWall: "#d8d3cb",
+  frontWall: "#dfdad2",
+  floorRail: "#eeeae3",
+  ceilingRail: "#eeeae3",
 } as const;
 
 function getMaxPolarAngleForRadius(radius: number) {

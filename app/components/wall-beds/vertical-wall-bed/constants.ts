@@ -5,7 +5,7 @@ const FRAME_THICKNESS = 0.065;
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const HINGE_Y = BASE_HEIGHT + 0.32;
+const HINGE_Y = BASE_HEIGHT + 0.28;
 const HINGE_Z = 0.19;
 const LEG_WIDTH = 0.024;
 const LEG_DEPTH = 0.105;
@@ -21,9 +21,9 @@ export const VERTICAL_WALL_BED_DIMENSIONS = {
     depth: CABINET_DEPTH,
     rail: RAIL,
     baseHeight: BASE_HEIGHT,
-    backPlankHeight: 0.32,
+    backPlankHeight: 0.42,
     backPlankDepth: 0.08,
-    backPlankY: BASE_HEIGHT + 0.58,
+    backPlankY: BASE_HEIGHT + 0.83,
   },
   hinge: {
     y: HINGE_Y,
@@ -44,14 +44,17 @@ export const VERTICAL_WALL_BED_DIMENSIONS = {
   leg: {
     width: LEG_WIDTH,
     depth: LEG_DEPTH,
-    length: 0.42,
+    length: 0.34,
     yFromBedEnd: 0.48,
     mountOffsetZ: -0.04,
   },
   handle: {
-    width: 0.42,
+    width: 0.44,
     height: 0.035,
-    depth: 0.055,
+    depth: 0.045,
+    barRadius: 0.016,
+    postRadius: 0.01,
+    postInsetX: 0.08,
     yFromBedEnd: 0.68,
   },
   bevel: {
@@ -67,12 +70,12 @@ export const VERTICAL_WALL_BED_DIMENSIONS = {
 export type VerticalWallBedDimensions = typeof VERTICAL_WALL_BED_DIMENSIONS;
 
 export const VERTICAL_WALL_BED_COLORS = {
-  cabinetFrame: "#d8d4cc",
-  cabinetPlank: "#c9c4bb",
-  bedFrame: "#d5d1c8",
-  leg: "#bcb7ae",
-  handle: "#aaa49a",
-  mattressBase: "#ebe6dc",
+  cabinetFrame: "#3f3f3f",
+  cabinetPlank: "#505050",
+  bedFrame: "#626262",
+  leg: "#4a4a4a",
+  handle: "#c8c6c0",
+  mattressBase: "#f3f0e9",
 } as const;
 
 export const VERTICAL_WALL_BED_ASSETS = {

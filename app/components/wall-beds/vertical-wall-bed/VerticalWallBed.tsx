@@ -166,36 +166,50 @@ function Handle() {
   const { bed, handle } = VERTICAL_WALL_BED_DIMENSIONS;
   const handleY = bed.length - bed.pivotOffsetY - handle.yFromBedEnd;
   const frameBackZ = bed.panelThickness / 2;
-  const handleZ = frameBackZ + handle.depth / 2 + 0.002;
-  const mountDepth = 0.035;
-  const mountZ = frameBackZ + mountDepth / 2 + 0.002;
+  const postCenterZ = frameBackZ + handle.depth / 2 + 0.004;
+  const barZ = frameBackZ + handle.depth + handle.barRadius + 0.004;
+  const postXs = [
+    -handle.width / 2 + handle.postInsetX,
+    handle.width / 2 - handle.postInsetX,
+  ];
 
   return (
-    <>
-      <mesh castShadow position={[0, handleY, handleZ]}>
-        <BeveledBoxGeometry
-          args={[handle.width, handle.height, handle.depth]}
+    <group>
+      <mesh
+        castShadow
+        receiveShadow
+        position={[0, handleY, barZ]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <cylinderGeometry
+          args={[handle.barRadius, handle.barRadius, handle.width, 32]}
         />
         <meshStandardMaterial
           color={VERTICAL_WALL_BED_COLORS.handle}
-          roughness={0.55}
+          metalness={0.72}
+          roughness={0.24}
         />
       </mesh>
 
-      {[-1, 1].map((side) => (
+      {postXs.map((postX) => (
         <mesh
-          key={`handle-mount-${side}`}
+          key={`handle-post-${postX}`}
           castShadow
-          position={[side * (handle.width / 2 - 0.055), handleY, mountZ]}
+          receiveShadow
+          position={[postX, handleY, postCenterZ]}
+          rotation={[Math.PI / 2, 0, 0]}
         >
-          <BeveledBoxGeometry args={[0.045, 0.05, mountDepth]} />
+          <cylinderGeometry
+            args={[handle.postRadius, handle.postRadius, handle.depth, 24]}
+          />
           <meshStandardMaterial
             color={VERTICAL_WALL_BED_COLORS.handle}
-            roughness={0.58}
+            metalness={0.68}
+            roughness={0.28}
           />
         </mesh>
       ))}
-    </>
+    </group>
   );
 }
 
