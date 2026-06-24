@@ -2,10 +2,170 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VERTICAL_WALL_BED_ASSETS, VERTICAL_WALL_BED_DIMENSIONS } from "./constants";
+import { BeveledBoxGeometry } from "./geometry";
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
+
+function clampUnit(value: number) {
+  return Math.min(1, Math.max(-1, value));
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+const ROOM_WIDTH = 8.5;
+const ROOM_DEPTH = 8;
+const ROOM_HEIGHT = 4;
+const WALL_TO_CABINET_BACK_GAP = 0.06;
+const BED_FRONT_OFFSET = 0.085;
+const WALL_SURFACE_Z =
+  -VERTICAL_WALL_BED_DIMENSIONS.cabinet.depth / 2 - WALL_TO_CABINET_BACK_GAP;
+const ROOM_FRONT_Z = WALL_SURFACE_Z + ROOM_DEPTH;
+const ROOM_CENTER_Z = WALL_SURFACE_Z + ROOM_DEPTH / 2;
+const ROOM_HALF_WIDTH = ROOM_WIDTH / 2;
+const CAMERA_TARGET = [
+  0,
+  1.24,
+  0.75 + BED_FRONT_OFFSET * VERTICAL_WALL_BED_DIMENSIONS.model.scale,
+] as const;
+const CAMERA_MIN_DISTANCE = 3.2;
+const CAMERA_MAX_DISTANCE = 4.75;
+const CAMERA_FLOOR_CLEARANCE = 0.14;
+const CAMERA_WALL_CLEARANCE = 0;
+const ROOM_SEAM_BEVEL_SIZE = 0.07;
+const FLOOR_WORLD_Y = VERTICAL_WALL_BED_DIMENSIONS.model.yOffset;
+const WALL_WORLD_Z =
+  WALL_SURFACE_Z * VERTICAL_WALL_BED_DIMENSIONS.model.scale;
+const CAMERA_MIN_WORLD_Y = FLOOR_WORLD_Y + CAMERA_FLOOR_CLEARANCE;
+const CAMERA_MIN_WORLD_Z = WALL_WORLD_Z + CAMERA_WALL_CLEARANCE;
+const CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
+const CAMERA_BOUNDARY_EPSILON = 0.0001;
+const ROOM_COLORS = {
+  wall: "#3f4144",
+  floor: "#333537",
+  ceiling: "#484a4d",
+  sideWall: "#444649",
+  frontWall: "#46484b",
+  floorRail: "#2f3032",
+  ceilingRail: "#55575a",
+} as const;
+
+function getMaxPolarAngleForRadius(radius: number) {
+  const floorRatio = (CAMERA_MIN_WORLD_Y - CAMERA_TARGET[1]) / radius;
+
+  return Math.acos(clampUnit(floorRatio));
+}
+
+function getAzimuthLimitForRadius(radius: number, polarAngle: number) {
+  const orbitRadiusAtFloor = radius * Math.sin(polarAngle);
+
+  if (orbitRadiusAtFloor <= CAMERA_BOUNDARY_EPSILON) {
+    return Math.PI;
+  }
+
+  const wallRatio =
+    (CAMERA_MIN_WORLD_Z - CAMERA_TARGET[2]) / orbitRadiusAtFloor;
+
+  return Math.acos(clampUnit(wallRatio));
+}
+
+function getCameraSphericalPosition(orbitControls: OrbitControls) {
+  const { position } = orbitControls.object;
+  const { target } = orbitControls;
+  const offsetX = position.x - target.x;
+  const offsetY = position.y - target.y;
+  const offsetZ = position.z - target.z;
+  const radius = Math.sqrt(
+    offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ,
+  );
+
+  if (radius <= CAMERA_BOUNDARY_EPSILON) {
+    return {
+      radius,
+      polarAngle: CAMERA_MIN_POLAR_ANGLE,
+      azimuthAngle: 0,
+    };
+  }
+
+  return {
+    radius,
+    polarAngle: Math.acos(clampUnit(offsetY / radius)),
+    azimuthAngle: Math.atan2(offsetX, offsetZ),
+  };
+}
+
+function updateControlBoundaryAngles(orbitControls: OrbitControls) {
+  const { radius } = getCameraSphericalPosition(orbitControls);
+  const maxPolarAngle = getMaxPolarAngleForRadius(radius);
+  const azimuthLimit = getAzimuthLimitForRadius(radius, maxPolarAngle);
+
+  orbitControls.minPolarAngle = CAMERA_MIN_POLAR_ANGLE;
+  orbitControls.maxPolarAngle = maxPolarAngle;
+  orbitControls.minAzimuthAngle = -azimuthLimit;
+  orbitControls.maxAzimuthAngle = azimuthLimit;
+}
+
+function clampCameraToRoomBounds(orbitControls: OrbitControls) {
+  const { radius, polarAngle, azimuthAngle } =
+    getCameraSphericalPosition(orbitControls);
+
+  if (radius <= CAMERA_BOUNDARY_EPSILON) {
+    return;
+  }
+
+  const maxPolarAngle = getMaxPolarAngleForRadius(radius);
+  const nextPolarAngle = clamp(
+    polarAngle,
+    CAMERA_MIN_POLAR_ANGLE,
+    maxPolarAngle,
+  );
+  const azimuthLimit = getAzimuthLimitForRadius(radius, nextPolarAngle);
+  const nextAzimuthAngle = clamp(azimuthAngle, -azimuthLimit, azimuthLimit);
+  const isPastFloor =
+    orbitControls.object.position.y < CAMERA_MIN_WORLD_Y - CAMERA_BOUNDARY_EPSILON;
+  const isPastBackWall =
+    orbitControls.object.position.z < CAMERA_MIN_WORLD_Z - CAMERA_BOUNDARY_EPSILON;
+
+  if (
+    Math.abs(nextPolarAngle - polarAngle) <= CAMERA_BOUNDARY_EPSILON &&
+    Math.abs(nextAzimuthAngle - azimuthAngle) <= CAMERA_BOUNDARY_EPSILON &&
+    !isPastFloor &&
+    !isPastBackWall
+  ) {
+    return;
+  }
+
+  let orbitX = radius * Math.sin(nextPolarAngle) * Math.sin(nextAzimuthAngle);
+  let orbitY = radius * Math.cos(nextPolarAngle);
+  let orbitZ = radius * Math.sin(nextPolarAngle) * Math.cos(nextAzimuthAngle);
+
+  if (orbitControls.target.y + orbitY < CAMERA_MIN_WORLD_Y) {
+    orbitY = CAMERA_MIN_WORLD_Y - orbitControls.target.y;
+  }
+
+  if (orbitControls.target.z + orbitZ < CAMERA_MIN_WORLD_Z) {
+    orbitZ = CAMERA_MIN_WORLD_Z - orbitControls.target.z;
+  }
+
+  const remainingXRadius = radius * radius - orbitY * orbitY - orbitZ * orbitZ;
+
+  if (remainingXRadius >= 0) {
+    const direction = Math.sign(orbitX) || Math.sign(azimuthAngle) || 1;
+
+    orbitX = direction * Math.sqrt(remainingXRadius);
+  }
+
+  orbitControls.object.position.set(
+    orbitControls.target.x + orbitX,
+    orbitControls.target.y + orbitY,
+    orbitControls.target.z + orbitZ,
+  );
+  orbitControls.object.lookAt(orbitControls.target);
+}
 
 function CameraControls() {
   const { camera, gl } = useThree();
@@ -14,11 +174,15 @@ function CameraControls() {
   useEffect(() => {
     const orbitControls = new OrbitControls(camera, gl.domElement);
 
-    orbitControls.target.set(0, 1.24, 0.75);
+    orbitControls.target.set(...CAMERA_TARGET);
+    orbitControls.enablePan = false;
+    orbitControls.enableRotate = true;
+    orbitControls.enableZoom = true;
     orbitControls.enableDamping = true;
     orbitControls.dampingFactor = 0.08;
-    orbitControls.minDistance = 3.2;
-    orbitControls.maxDistance = 9;
+    orbitControls.minDistance = CAMERA_MIN_DISTANCE;
+    orbitControls.maxDistance = CAMERA_MAX_DISTANCE;
+    updateControlBoundaryAngles(orbitControls);
     orbitControls.update();
 
     controls.current = orbitControls;
@@ -30,38 +194,190 @@ function CameraControls() {
   }, [camera, gl]);
 
   useFrame(() => {
-    controls.current?.update();
+    if (!controls.current) {
+      return;
+    }
+
+    controls.current.target.set(...CAMERA_TARGET);
+    updateControlBoundaryAngles(controls.current);
+    controls.current.update();
+    clampCameraToRoomBounds(controls.current);
   });
 
   return null;
 }
 
 function RoomSurfaces() {
-  const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
-  const roomGap = 0;
-  const wallWidth = 7.2;
-  const wallHeight = 4.6;
-  const wallThickness = 0.04;
-  const floorThickness = 0.04;
-  const wallZ = -cabinet.depth / 2 - 0.08;
-  const wallFrontZ = wallZ + wallThickness / 2;
-  const floorWidth = wallWidth;
-  const floorDepth = 6.4;
-  const floorZ = wallFrontZ + roomGap + floorDepth / 2;
+  const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
 
   return (
     <group>
       <mesh
         receiveShadow
-        position={[0, wallHeight / 2 - floorThickness, wallZ]}
+        position={[0, ROOM_HEIGHT / 2, WALL_SURFACE_Z]}
       >
-        <boxGeometry args={[wallWidth, wallHeight, wallThickness]} />
-        <meshStandardMaterial color="#d7cbc1" roughness={0.92} />
+        <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
+        <meshStandardMaterial color={ROOM_COLORS.wall} roughness={0.94} />
       </mesh>
 
-      <mesh receiveShadow position={[0, -floorThickness / 2, floorZ]}>
-        <boxGeometry args={[floorWidth, floorThickness, floorDepth]} />
-        <meshStandardMaterial color="#c7b8aa" roughness={0.88} />
+      <mesh
+        receiveShadow
+        position={[0, 0, ROOM_CENTER_Z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
+        <meshStandardMaterial color={ROOM_COLORS.floor} roughness={0.9} />
+      </mesh>
+
+      <mesh
+        position={[0, ROOM_HEIGHT, ROOM_CENTER_Z]}
+        rotation={[Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
+        <meshStandardMaterial color={ROOM_COLORS.ceiling} roughness={0.93} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[-ROOM_HALF_WIDTH, ROOM_HEIGHT / 2, ROOM_CENTER_Z]}
+        rotation={[0, Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
+        <meshStandardMaterial color={ROOM_COLORS.sideWall} roughness={0.94} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[ROOM_HALF_WIDTH, ROOM_HEIGHT / 2, ROOM_CENTER_Z]}
+        rotation={[0, -Math.PI / 2, 0]}
+      >
+        <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
+        <meshStandardMaterial color={ROOM_COLORS.sideWall} roughness={0.94} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[0, ROOM_HEIGHT / 2, ROOM_FRONT_Z]}
+        rotation={[0, Math.PI, 0]}
+      >
+        <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
+        <meshStandardMaterial color={ROOM_COLORS.frontWall} roughness={0.94} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[
+          0,
+          seamBevelCenter,
+          WALL_SURFACE_Z + seamBevelCenter,
+        ]}
+      >
+        <BeveledBoxGeometry
+          args={[
+            ROOM_WIDTH,
+            ROOM_SEAM_BEVEL_SIZE,
+            ROOM_SEAM_BEVEL_SIZE,
+          ]}
+          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+        />
+        <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[
+          0,
+          ROOM_HEIGHT - seamBevelCenter,
+          WALL_SURFACE_Z + seamBevelCenter,
+        ]}
+      >
+        <BeveledBoxGeometry
+          args={[
+            ROOM_WIDTH,
+            ROOM_SEAM_BEVEL_SIZE,
+            ROOM_SEAM_BEVEL_SIZE,
+          ]}
+          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+        />
+        <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
+      </mesh>
+
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`side-seam-${side}`}
+          receiveShadow
+          position={[
+            side * (ROOM_HALF_WIDTH - seamBevelCenter),
+            seamBevelCenter,
+            ROOM_CENTER_Z,
+          ]}
+        >
+          <BeveledBoxGeometry
+            args={[
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_DEPTH,
+            ]}
+            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          />
+          <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
+        </mesh>
+      ))}
+
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`side-ceiling-seam-${side}`}
+          receiveShadow
+          position={[
+            side * (ROOM_HALF_WIDTH - seamBevelCenter),
+            ROOM_HEIGHT - seamBevelCenter,
+            ROOM_CENTER_Z,
+          ]}
+        >
+          <BeveledBoxGeometry
+            args={[
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_DEPTH,
+            ]}
+            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          />
+          <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
+        </mesh>
+      ))}
+
+      <mesh
+        receiveShadow
+        position={[0, seamBevelCenter, ROOM_FRONT_Z - seamBevelCenter]}
+      >
+        <BeveledBoxGeometry
+          args={[
+            ROOM_WIDTH,
+            ROOM_SEAM_BEVEL_SIZE,
+            ROOM_SEAM_BEVEL_SIZE,
+          ]}
+          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+        />
+        <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
+      </mesh>
+
+      <mesh
+        receiveShadow
+        position={[
+          0,
+          ROOM_HEIGHT - seamBevelCenter,
+          ROOM_FRONT_Z - seamBevelCenter,
+        ]}
+      >
+        <BeveledBoxGeometry
+          args={[
+            ROOM_WIDTH,
+            ROOM_SEAM_BEVEL_SIZE,
+            ROOM_SEAM_BEVEL_SIZE,
+          ]}
+          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+        />
+        <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
       </mesh>
     </group>
   );
@@ -71,8 +387,7 @@ export function VerticalWallBedScene() {
   const { isOpen, toggle } = useVerticalWallBedControls();
   const [canvasReady, setCanvasReady] = useState(false);
   const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
-  const wallFrontZ = -cabinet.depth / 2 - 0.08 + 0.04 / 2;
-  const wallBedZ = wallFrontZ + cabinet.depth / 2;
+  const wallBedZ = WALL_SURFACE_Z + cabinet.depth / 2 + BED_FRONT_OFFSET;
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setCanvasReady(true), 900);
@@ -81,40 +396,47 @@ export function VerticalWallBedScene() {
   }, []);
 
   return (
-    <section className="relative h-screen min-h-[560px] w-full overflow-hidden bg-[#E4D8CD]">
+    <section className="relative h-screen min-h-[560px] w-full overflow-hidden bg-white">
       {!canvasReady && <StaticVerticalWallBedFallback />}
 
       <Canvas
-        camera={{ position: [-2.85, 2.15, 6.15], fov: 38, near: 0.1, far: 50 }}
+        camera={{ position: [0, 2.1, 4.15], fov: 38, near: 0.1, far: 80 }}
         fallback={null}
         gl={{ antialias: true, alpha: true }}
         shadows
         onCreated={({ gl }) => {
           gl.setClearAlpha(0);
+          gl.shadowMap.type = THREE.PCFSoftShadowMap;
           requestAnimationFrame(() => setCanvasReady(true));
         }}
       >
         <CameraControls />
-        <ambientLight intensity={1.35} />
+        <ambientLight color="#fff8ef" intensity={1.65} />
         <directionalLight
           castShadow
-          intensity={2.15}
-          position={[-3, 5, 4]}
+          color="#fff4e6"
+          intensity={0.95}
+          position={[-3, 5.4, 4.2]}
           shadow-mapSize={[2048, 2048]}
+          shadow-normalBias={0.025}
+          shadow-radius={8}
         />
         <spotLight
           castShadow
-          intensity={2.1}
-          angle={0.45}
-          penumbra={0.55}
-          position={[2.2, 4.2, 3.8]}
+          color="#fff7ed"
+          intensity={0.55}
+          angle={0.62}
+          penumbra={0.9}
+          position={[2.2, 4.2, 3.9]}
+          shadow-normalBias={0.025}
+          shadow-radius={10}
         />
         <group
           position={[0, VERTICAL_WALL_BED_DIMENSIONS.model.yOffset, 0]}
           scale={VERTICAL_WALL_BED_DIMENSIONS.model.scale}
         >
-          <RoomSurfaces />
           <Suspense fallback={null}>
+            <RoomSurfaces />
             <group position={[0, 0, wallBedZ]}>
               <VerticalWallBed isOpen={isOpen} />
             </group>
@@ -124,7 +446,7 @@ export function VerticalWallBedScene() {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6">
         <button
-          className="pointer-events-auto rounded-md border border-neutral-700 bg-neutral-950 px-6 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-950 focus:ring-offset-2 focus:ring-offset-[#E4D8CD]"
+          className="pointer-events-auto rounded-md border border-neutral-700 bg-neutral-950 px-6 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-950 focus:ring-offset-2 focus:ring-offset-white"
           type="button"
           aria-pressed={isOpen}
           onClick={toggle}

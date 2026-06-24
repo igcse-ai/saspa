@@ -67,12 +67,12 @@ export const VERTICAL_WALL_BED_DIMENSIONS = {
 export type VerticalWallBedDimensions = typeof VERTICAL_WALL_BED_DIMENSIONS;
 
 export const VERTICAL_WALL_BED_COLORS = {
-  cabinetFrame: "#3f3f3f",
-  cabinetPlank: "#505050",
-  bedFrame: "#626262",
-  leg: "#4a4a4a",
-  handle: "#303030",
-  mattressBase: "#f3f0e9",
+  cabinetFrame: "#d8d4cc",
+  cabinetPlank: "#c9c4bb",
+  bedFrame: "#d5d1c8",
+  leg: "#bcb7ae",
+  handle: "#aaa49a",
+  mattressBase: "#ebe6dc",
 } as const;
 
 export const VERTICAL_WALL_BED_ASSETS = {
