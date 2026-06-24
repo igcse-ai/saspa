@@ -33,7 +33,7 @@ export function VerticalWallBedShowcase() {
         </WallBedScene>
       </section>
 
-      <aside className="flex flex-1 items-center justify-center lg:-translate-y-55">
+      <aside className="flex flex-1 items-center justify-center lg:-translate-y-60">
         <div
           className="relative grid h-14 w-full max-w-[26rem] grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] p-1 font-sans text-sm font-semibold text-[#30483b] shadow-[0_16px_36px_rgba(48,72,59,0.14)]"
           role="group"

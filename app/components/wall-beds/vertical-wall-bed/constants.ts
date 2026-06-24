@@ -8,7 +8,7 @@ const FRAME_THICKNESS = scaled(0.065);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const HINGE_Y = BASE_HEIGHT + scaled(0.24);
+const HINGE_Y = BASE_HEIGHT + scaled(0.23);
 const HINGE_Z = scaled(0.19);
 const LEG_WIDTH = scaled(0.024);
 const LEG_DEPTH = scaled(0.105);
