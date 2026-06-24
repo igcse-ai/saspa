@@ -1,7 +1,7 @@
 "use client";
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VERTICAL_WALL_BED_ASSETS, VERTICAL_WALL_BED_DIMENSIONS } from "./constants";
@@ -53,6 +53,8 @@ const ROOM_COLORS = {
   floorRail: "#eeeae3",
   ceilingRail: "#eeeae3",
 } as const;
+const FLOOR_TEXTURE_REPEAT = [2.2, 2.1] as const;
+const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 
 function getMaxPolarAngleForRadius(radius: number) {
   const floorRatio = (CAMERA_MIN_WORLD_Y - CAMERA_TARGET[1]) / radius;
@@ -207,6 +209,34 @@ function CameraControls() {
   return null;
 }
 
+function FloorMaterial() {
+  const loadedTexture = useLoader(THREE.TextureLoader, FLOOR_TEXTURE_URL);
+
+  const floorTexture = useMemo(() => {
+    const texture = loadedTexture.clone();
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(...FLOOR_TEXTURE_REPEAT);
+    texture.center.set(0.5, 0.5);
+    texture.rotation = Math.PI / 2;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+  }, [loadedTexture]);
+
+  useEffect(() => () => floorTexture.dispose(), [floorTexture]);
+
+  return (
+    <meshStandardMaterial
+      map={floorTexture}
+      roughness={0.82}
+    />
+  );
+}
+
 function RoomSurfaces() {
   const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
 
@@ -226,7 +256,7 @@ function RoomSurfaces() {
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
-        <meshStandardMaterial color={ROOM_COLORS.floor} roughness={0.9} />
+        <FloorMaterial />
       </mesh>
 
       <mesh
@@ -415,8 +445,8 @@ export function VerticalWallBedScene() {
         <directionalLight
           castShadow
           color="#fff4e6"
-          intensity={0.95}
-          position={[-3, 5.4, 4.2]}
+          intensity={0.35}
+          position={[0, ROOM_HEIGHT + 1.2, ROOM_CENTER_Z]}
           shadow-mapSize={[2048, 2048]}
           shadow-normalBias={0.025}
           shadow-radius={8}
@@ -424,10 +454,11 @@ export function VerticalWallBedScene() {
         <spotLight
           castShadow
           color="#fff7ed"
-          intensity={0.55}
-          angle={0.62}
-          penumbra={0.9}
-          position={[2.2, 4.2, 3.9]}
+          intensity={1.15}
+          angle={0.78}
+          penumbra={0.95}
+          position={[0, ROOM_HEIGHT - 0.08, ROOM_CENTER_Z]}
+          target-position={[0, 0.95, 0.75]}
           shadow-normalBias={0.025}
           shadow-radius={10}
         />
