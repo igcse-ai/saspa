@@ -1,68 +1,98 @@
-const MODEL_SCALE = 0.6;
+const MODEL_SCALE = 1;
+const PREVIOUS_MODEL_SCALE = 0.6;
 const scaled = (value: number) => value * MODEL_SCALE;
+const previousScaled = (value: number) => value * PREVIOUS_MODEL_SCALE;
 
-const CABINET_WIDTH = scaled(2.32);
-const CABINET_HEIGHT = scaled(3.34);
-const CABINET_DEPTH = scaled(0.58);
-const FRAME_THICKNESS = scaled(0.065);
+const CABINET_HEIGHT = scaled(2.14);
+const CABINET_DEPTH = scaled(0.38);
+const WALL_PROJECTION = scaled(2.16);
+const FRAME_THICKNESS = scaled(0.035);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
 const HINGE_Y = BASE_HEIGHT + scaled(0.23);
-const HINGE_Z = scaled(0.19);
-const LEG_WIDTH = scaled(0.024);
+const HINGE_Z = scaled(0.13);
+const LEG_WIDTH = scaled(0.018);
 const LEG_DEPTH = scaled(0.105);
 const BED_SIDE_CLEARANCE = scaled(0.004);
-const BED_WIDTH = CABINET_WIDTH - RAIL * 2 - LEG_WIDTH * 2 - BED_SIDE_CLEARANCE;
 const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
-const BED_LENGTH = CABINET_HEIGHT - BASE_HEIGHT - RAIL;
+const BED_LENGTH =
+  WALL_PROJECTION - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
 
-export const VERTICAL_WALL_BED_DIMENSIONS = {
-  cabinet: {
-    width: CABINET_WIDTH,
-    height: CABINET_HEIGHT,
-    depth: CABINET_DEPTH,
-    rail: RAIL,
-    baseHeight: BASE_HEIGHT,
-    backPlankHeight: scaled(0.42),
-    backPlankDepth: scaled(0.08),
-    backPlankY: BASE_HEIGHT + scaled(0.83),
-  },
-  hinge: {
-    y: HINGE_Y,
-    z: HINGE_Z,
-  },
-  bed: {
-    width: BED_WIDTH,
-    length: BED_LENGTH,
-    pivotOffsetY: BED_PIVOT_OFFSET_Y,
-    panelThickness: scaled(0.16),
-    supportThickness: scaled(0.04),
-    sideRailWidth: scaled(0.055),
-    footRailHeight: scaled(0.055),
-    mattressGap: scaled(0.012),
-    mattressThickness: scaled(0.22),
-    mattressDrop: scaled(0.05),
-  },
-  leg: {
-    width: LEG_WIDTH,
-    depth: LEG_DEPTH,
-    length: scaled(0.34),
-    yFromBedEnd: scaled(0.48),
-    mountOffsetZ: scaled(-0.04),
-  },
-  handle: {
-    width: scaled(0.44),
-    height: scaled(0.035),
-    depth: scaled(0.045),
-    barRadius: scaled(0.016),
-    postRadius: scaled(0.01),
-    postInsetX: scaled(0.08),
-    yFromBedEnd: scaled(0.68),
-  },
-} as const;
+export const VERTICAL_WALL_BED_SIZE_OPTIONS = [
+  { id: "single", label: "Single", widthCm: 103 },
+  { id: "twin", label: "Twin", widthCm: 133 },
+  { id: "queen", label: "Queen", widthCm: 173 },
+] as const;
 
-export type VerticalWallBedDimensions = typeof VERTICAL_WALL_BED_DIMENSIONS;
+export type VerticalWallBedSize =
+  (typeof VERTICAL_WALL_BED_SIZE_OPTIONS)[number]["id"];
+
+export const DEFAULT_VERTICAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
+
+function createVerticalWallBedDimensions(widthCm: number) {
+  const cabinetWidth = scaled(widthCm / 100);
+  const bedWidth =
+    cabinetWidth - RAIL * 2 - LEG_WIDTH * 2 - BED_SIDE_CLEARANCE;
+
+  return {
+    cabinet: {
+      width: cabinetWidth,
+      height: CABINET_HEIGHT,
+      depth: CABINET_DEPTH,
+      rail: RAIL,
+      baseHeight: BASE_HEIGHT,
+      backPlankHeight: scaled(0.28),
+      backPlankDepth: scaled(0.045),
+      backPlankY: BASE_HEIGHT + scaled(0.62),
+    },
+    hinge: {
+      y: HINGE_Y,
+      z: HINGE_Z,
+    },
+    bed: {
+      width: bedWidth,
+      length: BED_LENGTH,
+      pivotOffsetY: BED_PIVOT_OFFSET_Y,
+      panelThickness: previousScaled(0.16),
+      supportThickness: previousScaled(0.04),
+      sideRailWidth: scaled(0.015),
+      footRailHeight: scaled(0.015),
+      mattressGap: scaled(0.003),
+      mattressThickness: previousScaled(0.22),
+      mattressDrop: scaled(0.05),
+    },
+    leg: {
+      width: LEG_WIDTH,
+      depth: LEG_DEPTH,
+      length: scaled(0.26),
+      yFromBedEnd: scaled(0.38),
+      mountOffsetZ: scaled(0.005),
+    },
+    handle: {
+      width: scaled(0.32),
+      height: scaled(0.025),
+      depth: scaled(0.032),
+      barRadius: scaled(0.011),
+      postRadius: scaled(0.007),
+      postInsetX: scaled(0.055),
+      yFromBedEnd: scaled(0.56),
+    },
+  };
+}
+
+export type VerticalWallBedDimensions = ReturnType<
+  typeof createVerticalWallBedDimensions
+>;
+
+export const VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE = {
+  single: createVerticalWallBedDimensions(103),
+  twin: createVerticalWallBedDimensions(133),
+  queen: createVerticalWallBedDimensions(173),
+} satisfies Record<VerticalWallBedSize, VerticalWallBedDimensions>;
+
+export const VERTICAL_WALL_BED_DIMENSIONS =
+  VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[DEFAULT_VERTICAL_WALL_BED_SIZE];
 
 export const VERTICAL_WALL_BED_COLORS = {
   cabinetFrame: "#ded8cd",

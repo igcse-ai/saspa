@@ -4,6 +4,7 @@ import { useLoader } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { VerticalWallBedAddOn } from "./add-ons";
+import type { VerticalWallBedDimensions } from "./constants";
 import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
@@ -14,7 +15,12 @@ import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
+  dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
+};
+
+type VerticalWallBedDimensionsProps = {
+  dimensions: VerticalWallBedDimensions;
 };
 
 function WhiteWoodMaterial({ roughness }: { roughness: number }) {
@@ -46,8 +52,8 @@ function WhiteWoodMaterial({ roughness }: { roughness: number }) {
   );
 }
 
-function Cabinet() {
-  const { cabinet } = VERTICAL_WALL_BED_DIMENSIONS;
+function Cabinet({ dimensions }: VerticalWallBedDimensionsProps) {
+  const { cabinet } = dimensions;
 
   return (
     <group>
@@ -107,8 +113,8 @@ function Cabinet() {
   );
 }
 
-function BedFrame() {
-  const { bed } = VERTICAL_WALL_BED_DIMENSIONS;
+function BedFrame({ dimensions }: VerticalWallBedDimensionsProps) {
+  const { bed } = dimensions;
   const bedCenterY = bed.length / 2 - bed.pivotOffsetY;
 
   return (
@@ -151,8 +157,8 @@ function MattressMaterial() {
   );
 }
 
-function Mattress() {
-  const { bed } = VERTICAL_WALL_BED_DIMENSIONS;
+function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
+  const { bed } = dimensions;
   const mattressWidth =
     bed.width - bed.sideRailWidth * 2 - bed.mattressGap * 2;
   const mattressLength =
@@ -176,8 +182,8 @@ function Mattress() {
   );
 }
 
-function Handle() {
-  const { bed, handle } = VERTICAL_WALL_BED_DIMENSIONS;
+function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
+  const { bed, handle } = dimensions;
   const handleY = bed.length - bed.pivotOffsetY - handle.yFromBedEnd;
   const frameBackZ = bed.panelThickness / 2;
   const postCenterZ = frameBackZ + handle.depth / 2 + 0.004;
@@ -227,8 +233,12 @@ function Handle() {
   );
 }
 
-export function VerticalWallBed({ isOpen, addOns = [] }: VerticalWallBedProps) {
-  const { bed, hinge, leg } = VERTICAL_WALL_BED_DIMENSIONS;
+export function VerticalWallBed({
+  isOpen,
+  dimensions = VERTICAL_WALL_BED_DIMENSIONS,
+  addOns = [],
+}: VerticalWallBedProps) {
+  const { bed, hinge, leg } = dimensions;
   const bedPivot = useRef<THREE.Group>(null);
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
@@ -242,17 +252,17 @@ export function VerticalWallBed({ isOpen, addOns = [] }: VerticalWallBedProps) {
 
   const addOnContext = {
     isOpen,
-    dimensions: VERTICAL_WALL_BED_DIMENSIONS,
+    dimensions,
   };
 
   return (
     <group>
-      <Cabinet />
+      <Cabinet dimensions={dimensions} />
 
       <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
-        <BedFrame />
-        <Mattress />
-        <Handle />
+        <BedFrame dimensions={dimensions} />
+        <Mattress dimensions={dimensions} />
+        <Handle dimensions={dimensions} />
 
         {[-1, 1].map((side) => (
           <group

@@ -18,6 +18,7 @@ type WallBedSceneProps = {
   children: ReactNode;
   className?: string;
   controls?: ReactNode;
+  controlsClassName?: string;
 };
 
 function clampUnit(value: number) {
@@ -71,7 +72,7 @@ const ROOM_COLORS = {
   floorRail: "#e1dcd3",
   ceilingRail: "#e1dcd3",
 } as const;
-const FLOOR_TEXTURE_REPEAT = [2.2, 2.1] as const;
+const FLOOR_TEXTURE_REPEAT = [2.55, 2.45] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
 
@@ -564,6 +565,7 @@ export function WallBedScene({
   children,
   className = "h-screen min-h-[560px] bg-white",
   controls,
+  controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
 }: WallBedSceneProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   const [sceneContentReady, setSceneContentReady] = useState(false);
@@ -573,7 +575,9 @@ export function WallBedScene({
   }, []);
 
   return (
-    <section className={`relative w-full overflow-hidden ${className}`}>
+    <section
+      className={`relative w-full overflow-hidden [container-type:inline-size] ${className}`}
+    >
       {!isSceneReady && <SceneLoadingOverlay />}
 
       <Canvas
@@ -625,7 +629,7 @@ export function WallBedScene({
       </Canvas>
 
       {controls && isSceneReady ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6">
+        <div className={`pointer-events-none absolute ${controlsClassName}`}>
           {controls}
         </div>
       ) : null}
