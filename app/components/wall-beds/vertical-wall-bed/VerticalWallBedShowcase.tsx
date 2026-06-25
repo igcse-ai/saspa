@@ -31,7 +31,7 @@ type OpenCloseToggleProps = {
 function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
   return (
     <div
-      className="relative grid aspect-[4.9/1] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.8cqw,0.95rem)] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)]"
+      className="relative grid h-[clamp(2.15rem,6.5cqw,3.25rem)] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.8cqw,0.95rem)] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)]"
       role="group"
       aria-label="Bed position"
     >
@@ -55,7 +55,7 @@ function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
         aria-pressed={!isOpen}
         onClick={close}
       >
-        Closed bed
+        Close bed
       </button>
     </div>
   );
@@ -169,9 +169,9 @@ export function VerticalWallBedShowcase() {
       >
         <WallBedScene
           className="h-full min-h-0 bg-[#fbfaf7]"
-          controlsClassName="inset-x-0 top-[5%] z-20 flex justify-center px-[4%]"
+          controlsClassName="inset-x-0 top-[2.5%] z-20 flex justify-center px-[4%]"
           controls={
-            <div className="pointer-events-auto w-[clamp(10.5rem,32cqw,16rem)]">
+            <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
             </div>
           }
