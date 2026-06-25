@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
   WallBedScene,
   WALL_BED_SCENE_LAYOUT,
+  type WallBedSceneFitBounds,
+  type WallBedWallDimensions,
 } from "../WallBedScene";
 import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
+  type VerticalWallBedDimensions,
   type VerticalWallBedSize,
 } from "./constants";
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
@@ -19,8 +23,30 @@ const TOGGLE_BUTTON_CLASS =
   "relative z-10 rounded-full px-4 text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-6";
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full px-[clamp(0.5rem,1.5cqw,1rem)] text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+const WALL_DIMENSION_INPUT_CLASS =
+  "min-w-0 flex-1 bg-transparent font-sans text-[0.95rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
+const BED_ROOM_CLEARANCE = 0.12;
+const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
+const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
 
 type BedOrientation = "vertical" | "horizontal";
+type WallDimensionId = keyof WallBedWallDimensions;
+type WallDimensionInputValues = Record<WallDimensionId, string>;
+type WallDimensionMinimums = Record<WallDimensionId, number>;
+type WallDimensionValidation = {
+  isValid: boolean;
+  isEmpty: boolean;
+  message: string;
+  value: number;
+};
+
+const WALL_DIMENSION_FIELDS = [
+  { id: "length", label: "Wall length" },
+  { id: "height", label: "Wall height" },
+] as const satisfies ReadonlyArray<{
+  id: WallDimensionId;
+  label: string;
+}>;
 
 type OpenCloseToggleProps = {
   isOpen: boolean;
@@ -147,6 +173,156 @@ function BedSizeToggle({
   );
 }
 
+function formatWallDimensionInputValue(value: number) {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+
+function formatMinimumWallDimension(value: number) {
+  return `${Number(value.toFixed(1))} m`;
+}
+
+function roundWallDimensionMinimum(value: number) {
+  return Math.ceil(value * 10) / 10;
+}
+
+function getWallDimensionMinimums(
+  dimensions: VerticalWallBedDimensions,
+): WallDimensionMinimums {
+  const { cabinet } = dimensions;
+  const wallRenderScale = WALL_BED_SCENE_LAYOUT.wallRenderScale;
+
+  return {
+    length: roundWallDimensionMinimum(
+      (cabinet.width + BED_ROOM_CLEARANCE * 2) / wallRenderScale,
+    ),
+    height: roundWallDimensionMinimum(
+      (cabinet.height + BED_ROOM_CLEARANCE) / wallRenderScale,
+    ),
+  };
+}
+
+function parseWallDimensionInput(
+  input: string,
+  minimumValue: number,
+): WallDimensionValidation {
+  const normalizedInput = input.trim().replace(",", ".");
+  const invalidValue = {
+    isValid: false,
+    isEmpty: false,
+    message: "Enter meters only.",
+    value: 0,
+  };
+
+  if (!normalizedInput) {
+    return {
+      isValid: false,
+      isEmpty: true,
+      message: "",
+      value: 0,
+    };
+  }
+
+  if (!/^\d+(?:\.\d*)?$/.test(normalizedInput)) {
+    return invalidValue;
+  }
+
+  const hasDecimal = normalizedInput.includes(".");
+  const [wholeMeters] = normalizedInput.split(".");
+
+  if (!hasDecimal && wholeMeters.length >= 3) {
+    return {
+      isValid: false,
+      isEmpty: false,
+      message: "Add a decimal for large meter values.",
+      value: 0,
+    };
+  }
+
+  const value = Number(normalizedInput);
+
+  if (!Number.isFinite(value) || value <= 0) {
+    return invalidValue;
+  }
+
+  if (value < minimumValue) {
+    return {
+      isValid: false,
+      isEmpty: false,
+      message: `Needs at least ${formatMinimumWallDimension(minimumValue)}.`,
+      value: 0,
+    };
+  }
+
+  return {
+    isValid: true,
+    isEmpty: false,
+    message: "",
+    value,
+  };
+}
+
+type WallDimensionControlsProps = {
+  inputValues: WallDimensionInputValues;
+  onInputChange: (dimension: WallDimensionId, value: string) => void;
+  validation: Record<WallDimensionId, WallDimensionValidation>;
+};
+
+function WallDimensionControls({
+  inputValues,
+  onInputChange,
+  validation,
+}: WallDimensionControlsProps) {
+  return (
+    <div
+      className="grid w-full max-w-[26rem] grid-cols-2 gap-2 sm:gap-3"
+      aria-label="Wall dimensions"
+    >
+      {WALL_DIMENSION_FIELDS.map((field) => {
+        const fieldValidation = validation[field.id];
+        const isInvalid =
+          !fieldValidation.isValid && !fieldValidation.isEmpty;
+        const messageId = `wall-${field.id}-message`;
+
+        return (
+          <label key={field.id} className="min-w-0">
+            <span className="mb-2 block px-1 font-sans text-xs font-semibold text-[#596d60]">
+              {field.label}
+            </span>
+            <span
+              className={`flex h-14 items-center gap-1.5 rounded-full border bg-[#fdfcf8] px-3 shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors sm:gap-2 sm:px-4 ${
+                isInvalid
+                  ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                  : "border-[#d3ddd0] focus-within:border-[#9aac91] focus-within:ring-2 focus-within:ring-[#dfe8dc]"
+              }`}
+            >
+              <input
+                className={WALL_DIMENSION_INPUT_CLASS}
+                inputMode="decimal"
+                value={inputValues[field.id]}
+                aria-invalid={isInvalid}
+                aria-describedby={messageId}
+                onChange={(event) =>
+                  onInputChange(field.id, event.currentTarget.value)
+                }
+              />
+              <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2.5 py-1 font-sans text-[0.7rem] font-semibold text-[#405a49]">
+                m
+              </span>
+            </span>
+            <span
+              id={messageId}
+              className="block min-h-[1rem] px-1 pt-1 font-sans text-[0.68rem] font-medium leading-tight text-[#9a463a]"
+              aria-live="polite"
+            >
+              {isInvalid ? fieldValidation.message : ""}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export function VerticalWallBedShowcase() {
   const { isOpen, open, close } = useVerticalWallBedControls();
   const [selectedOrientation, setSelectedOrientation] =
@@ -154,12 +330,86 @@ export function VerticalWallBedShowcase() {
   const [selectedSize, setSelectedSize] = useState<VerticalWallBedSize>(
     DEFAULT_VERTICAL_WALL_BED_SIZE,
   );
+  const [wallDimensionInputs, setWallDimensionInputs] =
+    useState<WallDimensionInputValues>({
+      length: formatWallDimensionInputValue(
+        WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS.length,
+      ),
+      height: formatWallDimensionInputValue(
+        WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS.height,
+      ),
+    });
+  const [wallDimensions, setWallDimensions] = useState<WallBedWallDimensions>({
+    ...WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
+  });
   const dimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[selectedSize];
   const { cabinet } = dimensions;
+  const wallDimensionMinimums = getWallDimensionMinimums(dimensions);
+  const safeWallDimensions = {
+    length: Math.max(wallDimensions.length, wallDimensionMinimums.length),
+    height: Math.max(wallDimensions.height, wallDimensionMinimums.height),
+  } satisfies WallBedWallDimensions;
+  const wallDimensionValidation = {
+    length: parseWallDimensionInput(
+      wallDimensionInputs.length,
+      wallDimensionMinimums.length,
+    ),
+    height: parseWallDimensionInput(
+      wallDimensionInputs.height,
+      wallDimensionMinimums.height,
+    ),
+  } satisfies Record<WallDimensionId, WallDimensionValidation>;
   const wallBedZ =
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
     cabinet.depth / 2 +
     CABINET_BACK_WALL_GAP;
+  const wallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
+    const bedPivotZ = wallBedZ + dimensions.hinge.z;
+    const openBedForegroundZ =
+      bedPivotZ +
+      dimensions.bed.length -
+      dimensions.bed.pivotOffsetY +
+      OPEN_BED_CAMERA_FOREGROUND_CLEARANCE;
+    const openBedWidth =
+      Math.max(
+        dimensions.cabinet.width,
+        dimensions.bed.width + dimensions.leg.width * 2,
+      ) +
+      BED_ROOM_CLEARANCE * 2;
+
+    return {
+      foregroundZ: openBedForegroundZ,
+      maxY:
+        WALL_BED_SCENE_LAYOUT.contentYOffset + dimensions.cabinet.height,
+      minY:
+        WALL_BED_SCENE_LAYOUT.floorWorldY -
+        OPEN_BED_CAMERA_VERTICAL_CLEARANCE,
+      width: openBedWidth,
+    };
+  }, [dimensions, wallBedZ]);
+  const updateWallDimensionInput = (
+    dimension: WallDimensionId,
+    value: string,
+  ) => {
+    const parsedValue = parseWallDimensionInput(
+      value,
+      wallDimensionMinimums[dimension],
+    );
+
+    setWallDimensionInputs((currentInputs) => ({
+      ...currentInputs,
+      [dimension]: value,
+    }));
+
+    if (!parsedValue.isValid) {
+      return;
+    }
+
+    setWallDimensions((currentDimensions) => ({
+      ...currentDimensions,
+      [dimension]: parsedValue.value,
+    }));
+  };
 
   return (
     <div className="flex min-h-svh w-full flex-col gap-6 p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
@@ -170,6 +420,8 @@ export function VerticalWallBedShowcase() {
         <WallBedScene
           className="h-full min-h-0 bg-[#fbfaf7]"
           controlsClassName="inset-x-0 top-[2.5%] z-20 flex justify-center px-[4%]"
+          fitBounds={wallBedFitBounds}
+          wallDimensions={safeWallDimensions}
           controls={
             <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
@@ -191,6 +443,11 @@ export function VerticalWallBedShowcase() {
           <BedSizeToggle
             selectedSize={selectedSize}
             onSelectSize={setSelectedSize}
+          />
+          <WallDimensionControls
+            inputValues={wallDimensionInputs}
+            onInputChange={updateWallDimensionInput}
+            validation={wallDimensionValidation}
           />
         </div>
       </aside>

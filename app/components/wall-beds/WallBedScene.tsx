@@ -19,6 +19,20 @@ type WallBedSceneProps = {
   className?: string;
   controls?: ReactNode;
   controlsClassName?: string;
+  fitBounds?: WallBedSceneFitBounds;
+  wallDimensions?: WallBedWallDimensions;
+};
+
+export type WallBedSceneFitBounds = {
+  foregroundZ: number;
+  maxY: number;
+  minY: number;
+  width: number;
+};
+
+export type WallBedWallDimensions = {
+  length: number;
+  height: number;
 };
 
 function clampUnit(value: number) {
@@ -36,23 +50,21 @@ function easeOutSine(value: number) {
 const SCENE_SCALE = 0.6;
 const scaled = (value: number) => value * SCENE_SCALE;
 
-const ROOM_WIDTH = scaled(8.5);
+const DEFAULT_ROOM_LENGTH_METERS = 8.5;
+const DEFAULT_ROOM_HEIGHT_METERS = 4;
+const ROOM_WIDTH = scaled(DEFAULT_ROOM_LENGTH_METERS);
 const ROOM_DEPTH = scaled(8);
-const ROOM_HEIGHT = scaled(4);
+const ROOM_HEIGHT = scaled(DEFAULT_ROOM_HEIGHT_METERS);
 const WALL_SURFACE_Z = scaled(-0.35);
 const ROOM_FRONT_Z = WALL_SURFACE_Z + ROOM_DEPTH;
 const ROOM_CENTER_Z = WALL_SURFACE_Z + ROOM_DEPTH / 2;
-const ROOM_HALF_WIDTH = ROOM_WIDTH / 2;
 const SCENE_CONTENT_Y_OFFSET = 0.24;
 const SCENE_CONTENT_SCALE = 1;
 const CAMERA_TARGET = [0, 1.24, 0.801] as const;
+const CAMERA_FOV_DEGREES = 38;
+const CAMERA_VIEW_ASPECT = 4 / 3;
 const CAMERA_MIN_DISTANCE = 3.2;
 const CAMERA_MAX_DISTANCE = 4.75;
-const CAMERA_INITIAL_POSITION = [
-  0,
-  CAMERA_TARGET[1],
-  CAMERA_TARGET[2] + CAMERA_MAX_DISTANCE,
-] as const;
 const CAMERA_RESET_DURATION_SECONDS = 0.76;
 const CAMERA_FLOOR_CLEARANCE = 0.14;
 const CAMERA_WALL_CLEARANCE = 0;
@@ -63,10 +75,22 @@ const CAMERA_MIN_WORLD_Y = FLOOR_WORLD_Y + CAMERA_FLOOR_CLEARANCE;
 const CAMERA_MIN_WORLD_Z = WALL_WORLD_Z + CAMERA_WALL_CLEARANCE;
 const CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 const CAMERA_BOUNDARY_EPSILON = 0.0001;
-const CEILING_WORLD_Y =
-  SCENE_CONTENT_Y_OFFSET + ROOM_HEIGHT * SCENE_CONTENT_SCALE;
 const CEILING_RAIL_HIDE_CLEARANCE = scaled(0.18);
 const CEILING_RAIL_SHOW_CLEARANCE = scaled(0.32);
+const CAMERA_TARGET_WALL_HEIGHT_RATIO =
+  (CAMERA_TARGET[1] - FLOOR_WORLD_Y) / ROOM_HEIGHT;
+const CAMERA_TARGET_TO_WALL_DISTANCE = CAMERA_TARGET[2] - WALL_SURFACE_Z;
+const CAMERA_DEFAULT_WALL_DISTANCE =
+  CAMERA_MAX_DISTANCE + CAMERA_TARGET_TO_WALL_DISTANCE;
+const CAMERA_VERTICAL_FOV = THREE.MathUtils.degToRad(CAMERA_FOV_DEGREES);
+const CAMERA_HORIZONTAL_FOV =
+  2 * Math.atan(Math.tan(CAMERA_VERTICAL_FOV / 2) * CAMERA_VIEW_ASPECT);
+const CAMERA_WALL_FIT_PADDING =
+  (CAMERA_DEFAULT_WALL_DISTANCE *
+    2 *
+    Math.tan(CAMERA_HORIZONTAL_FOV / 2)) /
+  ROOM_WIDTH;
+const CAMERA_MIN_DISTANCE_RATIO = CAMERA_MIN_DISTANCE / CAMERA_MAX_DISTANCE;
 const ROOM_COLORS = {
   wall: "#ddd8d0",
   floor: "#d0cac1",
@@ -80,19 +104,101 @@ const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
 
+export const WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS = {
+  length: DEFAULT_ROOM_LENGTH_METERS,
+  height: DEFAULT_ROOM_HEIGHT_METERS,
+} satisfies WallBedWallDimensions;
+
 export const WALL_BED_SCENE_LAYOUT = {
   contentScale: SCENE_CONTENT_SCALE,
   contentYOffset: SCENE_CONTENT_Y_OFFSET,
+  floorWorldY: FLOOR_WORLD_Y,
+  wallRenderScale: SCENE_SCALE,
   wallSurfaceZ: WALL_SURFACE_Z,
 } as const;
 
-function getMaxPolarAngleForRadius(radius: number) {
-  const floorRatio = (CAMERA_MIN_WORLD_Y - CAMERA_TARGET[1]) / radius;
+function createRoomLayout(
+  wallDimensions: WallBedWallDimensions,
+  fitBounds?: WallBedSceneFitBounds,
+) {
+  const roomWidth = scaled(Math.max(0.1, wallDimensions.length));
+  const roomHeight = scaled(Math.max(0.1, wallDimensions.height));
+  const cameraTarget = [
+    CAMERA_TARGET[0],
+    FLOOR_WORLD_Y + roomHeight * CAMERA_TARGET_WALL_HEIGHT_RATIO,
+    CAMERA_TARGET[2],
+  ] as const;
+  const ceilingWorldY =
+    SCENE_CONTENT_Y_OFFSET + roomHeight * SCENE_CONTENT_SCALE;
+  const verticalWallExtent = Math.max(
+    cameraTarget[1] - FLOOR_WORLD_Y,
+    ceilingWorldY - cameraTarget[1],
+  );
+  const cameraWallDistance = Math.max(
+    ((roomWidth / 2) * CAMERA_WALL_FIT_PADDING) /
+      Math.tan(CAMERA_HORIZONTAL_FOV / 2),
+    (verticalWallExtent * CAMERA_WALL_FIT_PADDING) /
+      Math.tan(CAMERA_VERTICAL_FOV / 2),
+  );
+
+  const fitDistance = fitBounds
+    ? fitBounds.foregroundZ -
+      CAMERA_TARGET[2] +
+      Math.max(
+        ((fitBounds.width / 2) * CAMERA_WALL_FIT_PADDING) /
+          Math.tan(CAMERA_HORIZONTAL_FOV / 2),
+        (Math.max(
+          Math.abs(fitBounds.maxY - cameraTarget[1]),
+          Math.abs(cameraTarget[1] - fitBounds.minY),
+        ) *
+          CAMERA_WALL_FIT_PADDING) /
+          Math.tan(CAMERA_VERTICAL_FOV / 2),
+      )
+    : 0;
+  const cameraMaxDistance = Math.max(
+    cameraWallDistance - CAMERA_TARGET_TO_WALL_DISTANCE,
+    fitDistance,
+    0.7,
+  );
+  const cameraDistanceRatio =
+    (cameraMaxDistance + CAMERA_TARGET_TO_WALL_DISTANCE) /
+    CAMERA_DEFAULT_WALL_DISTANCE;
+  const cameraMinDistance = Math.max(
+    0.45,
+    Math.min(
+      CAMERA_MIN_DISTANCE * cameraDistanceRatio,
+      cameraMaxDistance * CAMERA_MIN_DISTANCE_RATIO,
+    ),
+  );
+  const cameraInitialPosition = [
+    CAMERA_TARGET[0],
+    cameraTarget[1],
+    cameraTarget[2] + cameraMaxDistance,
+  ] as const;
+
+  return {
+    roomWidth,
+    roomHeight,
+    roomHalfWidth: roomWidth / 2,
+    ceilingWorldY,
+    cameraTarget,
+    cameraInitialPosition,
+    cameraMinDistance,
+    cameraMaxDistance,
+  };
+}
+
+function getMaxPolarAngleForRadius(radius: number, targetY: number) {
+  const floorRatio = (CAMERA_MIN_WORLD_Y - targetY) / radius;
 
   return Math.acos(clampUnit(floorRatio));
 }
 
-function getAzimuthLimitForRadius(radius: number, polarAngle: number) {
+function getAzimuthLimitForRadius(
+  radius: number,
+  polarAngle: number,
+  targetZ: number,
+) {
   const orbitRadiusAtFloor = radius * Math.sin(polarAngle);
 
   if (orbitRadiusAtFloor <= CAMERA_BOUNDARY_EPSILON) {
@@ -100,7 +206,7 @@ function getAzimuthLimitForRadius(radius: number, polarAngle: number) {
   }
 
   const wallRatio =
-    (CAMERA_MIN_WORLD_Z - CAMERA_TARGET[2]) / orbitRadiusAtFloor;
+    (CAMERA_MIN_WORLD_Z - targetZ) / orbitRadiusAtFloor;
 
   return Math.acos(clampUnit(wallRatio));
 }
@@ -132,8 +238,15 @@ function getCameraSphericalPosition(orbitControls: OrbitControls) {
 
 function updateControlBoundaryAngles(orbitControls: OrbitControls) {
   const { radius } = getCameraSphericalPosition(orbitControls);
-  const maxPolarAngle = getMaxPolarAngleForRadius(radius);
-  const azimuthLimit = getAzimuthLimitForRadius(radius, maxPolarAngle);
+  const maxPolarAngle = getMaxPolarAngleForRadius(
+    radius,
+    orbitControls.target.y,
+  );
+  const azimuthLimit = getAzimuthLimitForRadius(
+    radius,
+    maxPolarAngle,
+    orbitControls.target.z,
+  );
 
   orbitControls.minPolarAngle = CAMERA_MIN_POLAR_ANGLE;
   orbitControls.maxPolarAngle = maxPolarAngle;
@@ -149,13 +262,20 @@ function clampCameraToRoomBounds(orbitControls: OrbitControls) {
     return;
   }
 
-  const maxPolarAngle = getMaxPolarAngleForRadius(radius);
+  const maxPolarAngle = getMaxPolarAngleForRadius(
+    radius,
+    orbitControls.target.y,
+  );
   const nextPolarAngle = clamp(
     polarAngle,
     CAMERA_MIN_POLAR_ANGLE,
     maxPolarAngle,
   );
-  const azimuthLimit = getAzimuthLimitForRadius(radius, nextPolarAngle);
+  const azimuthLimit = getAzimuthLimitForRadius(
+    radius,
+    nextPolarAngle,
+    orbitControls.target.z,
+  );
   const nextAzimuthAngle = clamp(azimuthAngle, -azimuthLimit, azimuthLimit);
   const isPastFloor =
     orbitControls.object.position.y < CAMERA_MIN_WORLD_Y - CAMERA_BOUNDARY_EPSILON;
@@ -199,13 +319,13 @@ function clampCameraToRoomBounds(orbitControls: OrbitControls) {
   orbitControls.object.lookAt(orbitControls.target);
 }
 
-function useCeilingRailsVisible() {
+function useCeilingRailsVisible(ceilingWorldY: number) {
   const { camera } = useThree();
   const areRailsHidden = useRef(false);
   const [areRailsVisible, setAreRailsVisible] = useState(true);
 
   useFrame(() => {
-    const distanceFromCeiling = CEILING_WORLD_Y - camera.position.y;
+    const distanceFromCeiling = ceilingWorldY - camera.position.y;
     const shouldHideRails = areRailsHidden.current
       ? distanceFromCeiling < CEILING_RAIL_SHOW_CLEARANCE
       : distanceFromCeiling < CEILING_RAIL_HIDE_CLEARANCE;
@@ -221,29 +341,43 @@ function useCeilingRailsVisible() {
   return areRailsVisible;
 }
 
-function CameraControls() {
+type CameraControlsProps = {
+  cameraInitialPosition: readonly [number, number, number];
+  cameraMaxDistance: number;
+  cameraMinDistance: number;
+  cameraTarget: readonly [number, number, number];
+};
+
+function CameraControls({
+  cameraInitialPosition,
+  cameraMaxDistance,
+  cameraMinDistance,
+  cameraTarget,
+}: CameraControlsProps) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
   const resetProgress = useRef(1);
-  const resetStartPosition = useRef(new THREE.Vector3(...CAMERA_INITIAL_POSITION));
-  const resetEndPosition = useRef(new THREE.Vector3(...CAMERA_INITIAL_POSITION));
+  const resetStartPosition = useRef(new THREE.Vector3(...cameraInitialPosition));
+  const resetEndPosition = useRef(new THREE.Vector3(...cameraInitialPosition));
   const shouldResetOnControlsEnd = useRef(false);
 
   useEffect(() => {
     const orbitControls = new OrbitControls(camera, gl.domElement);
 
-    camera.position.set(...CAMERA_INITIAL_POSITION);
-    orbitControls.target.set(...CAMERA_TARGET);
-    orbitControls.target0.set(...CAMERA_TARGET);
-    orbitControls.position0.set(...CAMERA_INITIAL_POSITION);
+    camera.position.set(...cameraInitialPosition);
+    resetStartPosition.current.set(...cameraInitialPosition);
+    resetEndPosition.current.set(...cameraInitialPosition);
+    orbitControls.target.set(...cameraTarget);
+    orbitControls.target0.set(...cameraTarget);
+    orbitControls.position0.set(...cameraInitialPosition);
     orbitControls.zoom0 = camera.zoom;
     orbitControls.enablePan = false;
     orbitControls.enableRotate = true;
     orbitControls.enableZoom = true;
     orbitControls.enableDamping = true;
     orbitControls.dampingFactor = 0.08;
-    orbitControls.minDistance = CAMERA_MIN_DISTANCE;
-    orbitControls.maxDistance = CAMERA_MAX_DISTANCE;
+    orbitControls.minDistance = cameraMinDistance;
+    orbitControls.maxDistance = cameraMaxDistance;
     updateControlBoundaryAngles(orbitControls);
     orbitControls.update();
 
@@ -290,14 +424,23 @@ function CameraControls() {
       orbitControls.dispose();
       controls.current = null;
     };
-  }, [camera, gl]);
+  }, [
+    camera,
+    cameraInitialPosition,
+    cameraMaxDistance,
+    cameraMinDistance,
+    cameraTarget,
+    gl,
+  ]);
 
   useFrame((_, delta) => {
     if (!controls.current) {
       return;
     }
 
-    controls.current.target.set(...CAMERA_TARGET);
+    controls.current.target.set(...cameraTarget);
+    controls.current.maxDistance = cameraMaxDistance;
+    controls.current.minDistance = cameraMinDistance;
     updateControlBoundaryAngles(controls.current);
 
     if (resetProgress.current < 1) {
@@ -316,7 +459,7 @@ function CameraControls() {
       controls.current.object.lookAt(controls.current.target);
 
       if (resetProgress.current >= 1) {
-        controls.current.object.position.set(...CAMERA_INITIAL_POSITION);
+        controls.current.object.position.set(...cameraInitialPosition);
         controls.current.object.lookAt(controls.current.target);
         shouldResetOnControlsEnd.current = false;
         controls.current.update();
@@ -332,7 +475,7 @@ function CameraControls() {
   return null;
 }
 
-function FloorMaterial() {
+function FloorMaterial({ roomWidth }: { roomWidth: number }) {
   const loadedTexture = useLoader(THREE.TextureLoader, FLOOR_TEXTURE_URL);
 
   const floorTexture = useMemo(() => {
@@ -341,14 +484,17 @@ function FloorMaterial() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...FLOOR_TEXTURE_REPEAT);
+    texture.repeat.set(
+      FLOOR_TEXTURE_REPEAT[0] * (roomWidth / ROOM_WIDTH),
+      FLOOR_TEXTURE_REPEAT[1],
+    );
     texture.center.set(0.5, 0.5);
     texture.rotation = Math.PI / 2;
     texture.anisotropy = 8;
     texture.needsUpdate = true;
 
     return texture;
-  }, [loadedTexture]);
+  }, [loadedTexture, roomWidth]);
 
   useEffect(() => () => floorTexture.dispose(), [floorTexture]);
 
@@ -387,17 +533,29 @@ function PlasterMaterial({ color }: { color: string }) {
   );
 }
 
-function RoomSurfaces() {
+type RoomSurfacesProps = {
+  ceilingWorldY: number;
+  roomHalfWidth: number;
+  roomHeight: number;
+  roomWidth: number;
+};
+
+function RoomSurfaces({
+  ceilingWorldY,
+  roomHalfWidth,
+  roomHeight,
+  roomWidth,
+}: RoomSurfacesProps) {
   const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
-  const areCeilingRailsVisible = useCeilingRailsVisible();
+  const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
   return (
     <group>
       <mesh
         receiveShadow
-        position={[0, ROOM_HEIGHT / 2, WALL_SURFACE_Z]}
+        position={[0, roomHeight / 2, WALL_SURFACE_Z]}
       >
-        <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
+        <planeGeometry args={[roomWidth, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.wall} />
       </mesh>
 
@@ -406,42 +564,42 @@ function RoomSurfaces() {
         position={[0, 0, ROOM_CENTER_Z]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
-        <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
-        <FloorMaterial />
+        <planeGeometry args={[roomWidth, ROOM_DEPTH]} />
+        <FloorMaterial roomWidth={roomWidth} />
       </mesh>
 
       <mesh
-        position={[0, ROOM_HEIGHT, ROOM_CENTER_Z]}
+        position={[0, roomHeight, ROOM_CENTER_Z]}
         rotation={[Math.PI / 2, 0, 0]}
       >
-        <planeGeometry args={[ROOM_WIDTH, ROOM_DEPTH]} />
+        <planeGeometry args={[roomWidth, ROOM_DEPTH]} />
         <PlasterMaterial color={ROOM_COLORS.ceiling} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[-ROOM_HALF_WIDTH, ROOM_HEIGHT / 2, ROOM_CENTER_Z]}
+        position={[-roomHalfWidth, roomHeight / 2, ROOM_CENTER_Z]}
         rotation={[0, Math.PI / 2, 0]}
       >
-        <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
+        <planeGeometry args={[ROOM_DEPTH, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[ROOM_HALF_WIDTH, ROOM_HEIGHT / 2, ROOM_CENTER_Z]}
+        position={[roomHalfWidth, roomHeight / 2, ROOM_CENTER_Z]}
         rotation={[0, -Math.PI / 2, 0]}
       >
-        <planeGeometry args={[ROOM_DEPTH, ROOM_HEIGHT]} />
+        <planeGeometry args={[ROOM_DEPTH, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[0, ROOM_HEIGHT / 2, ROOM_FRONT_Z]}
+        position={[0, roomHeight / 2, ROOM_FRONT_Z]}
         rotation={[0, Math.PI, 0]}
       >
-        <planeGeometry args={[ROOM_WIDTH, ROOM_HEIGHT]} />
+        <planeGeometry args={[roomWidth, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.frontWall} />
       </mesh>
 
@@ -455,7 +613,7 @@ function RoomSurfaces() {
       >
         <BeveledBoxGeometry
           args={[
-            ROOM_WIDTH,
+            roomWidth,
             ROOM_SEAM_BEVEL_SIZE,
             ROOM_SEAM_BEVEL_SIZE,
           ]}
@@ -469,13 +627,13 @@ function RoomSurfaces() {
           receiveShadow
           position={[
             0,
-            ROOM_HEIGHT - seamBevelCenter,
+            roomHeight - seamBevelCenter,
             WALL_SURFACE_Z + seamBevelCenter,
           ]}
         >
           <BeveledBoxGeometry
             args={[
-              ROOM_WIDTH,
+              roomWidth,
               ROOM_SEAM_BEVEL_SIZE,
               ROOM_SEAM_BEVEL_SIZE,
             ]}
@@ -489,8 +647,8 @@ function RoomSurfaces() {
             key={`side-ceiling-seam-${side}`}
             receiveShadow
             position={[
-              side * (ROOM_HALF_WIDTH - seamBevelCenter),
-              ROOM_HEIGHT - seamBevelCenter,
+              side * (roomHalfWidth - seamBevelCenter),
+              roomHeight - seamBevelCenter,
               ROOM_CENTER_Z,
             ]}
           >
@@ -510,13 +668,13 @@ function RoomSurfaces() {
           receiveShadow
           position={[
             0,
-            ROOM_HEIGHT - seamBevelCenter,
+            roomHeight - seamBevelCenter,
             ROOM_FRONT_Z - seamBevelCenter,
           ]}
         >
           <BeveledBoxGeometry
             args={[
-              ROOM_WIDTH,
+              roomWidth,
               ROOM_SEAM_BEVEL_SIZE,
               ROOM_SEAM_BEVEL_SIZE,
             ]}
@@ -531,7 +689,7 @@ function RoomSurfaces() {
           key={`side-seam-${side}`}
           receiveShadow
           position={[
-            side * (ROOM_HALF_WIDTH - seamBevelCenter),
+            side * (roomHalfWidth - seamBevelCenter),
             seamBevelCenter,
             ROOM_CENTER_Z,
           ]}
@@ -554,7 +712,7 @@ function RoomSurfaces() {
       >
         <BeveledBoxGeometry
           args={[
-            ROOM_WIDTH,
+            roomWidth,
             ROOM_SEAM_BEVEL_SIZE,
             ROOM_SEAM_BEVEL_SIZE,
           ]}
@@ -596,10 +754,21 @@ export function WallBedScene({
   className = "h-screen min-h-[560px] bg-white",
   controls,
   controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
+  fitBounds,
+  wallDimensions = WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
 }: WallBedSceneProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   const [sceneContentReady, setSceneContentReady] = useState(false);
   const isSceneReady = canvasReady && sceneContentReady;
+  const { height: wallHeight, length: wallLength } = wallDimensions;
+  const roomLayout = useMemo(
+    () =>
+      createRoomLayout(
+        { height: wallHeight, length: wallLength },
+        fitBounds,
+      ),
+    [fitBounds, wallHeight, wallLength],
+  );
   const markSceneContentReady = useCallback(() => {
     setSceneContentReady(true);
   }, []);
@@ -611,7 +780,12 @@ export function WallBedScene({
       {!isSceneReady && <SceneLoadingOverlay />}
 
       <Canvas
-        camera={{ position: CAMERA_INITIAL_POSITION, fov: 38, near: 0.1, far: 80 }}
+        camera={{
+          position: roomLayout.cameraInitialPosition,
+          fov: CAMERA_FOV_DEGREES,
+          near: 0.1,
+          far: 80,
+        }}
         className={`h-full w-full transition-opacity duration-300 ${
           isSceneReady ? "opacity-100" : "opacity-0"
         }`}
@@ -624,13 +798,18 @@ export function WallBedScene({
           setCanvasReady(true);
         }}
       >
-        <CameraControls />
+        <CameraControls
+          cameraInitialPosition={roomLayout.cameraInitialPosition}
+          cameraMaxDistance={roomLayout.cameraMaxDistance}
+          cameraMinDistance={roomLayout.cameraMinDistance}
+          cameraTarget={roomLayout.cameraTarget}
+        />
         <ambientLight color="#fff8ef" intensity={1.65} />
         <directionalLight
           castShadow
           color="#fff4e6"
           intensity={0.35}
-          position={[0, ROOM_HEIGHT + scaled(1.2), ROOM_CENTER_Z]}
+          position={[0, roomLayout.roomHeight + scaled(1.2), ROOM_CENTER_Z]}
           shadow-mapSize={[2048, 2048]}
           shadow-normalBias={0.025}
           shadow-radius={8}
@@ -641,7 +820,7 @@ export function WallBedScene({
           intensity={1.15}
           angle={0.78}
           penumbra={0.95}
-          position={[0, ROOM_HEIGHT - scaled(0.08), ROOM_CENTER_Z]}
+          position={[0, roomLayout.roomHeight - scaled(0.08), ROOM_CENTER_Z]}
           target-position={[0, 0.95, 0.75]}
           shadow-normalBias={0.025}
           shadow-radius={10}
@@ -651,7 +830,12 @@ export function WallBedScene({
           scale={SCENE_CONTENT_SCALE}
         >
           <Suspense fallback={null}>
-            <RoomSurfaces />
+            <RoomSurfaces
+              ceilingWorldY={roomLayout.ceilingWorldY}
+              roomHalfWidth={roomLayout.roomHalfWidth}
+              roomHeight={roomLayout.roomHeight}
+              roomWidth={roomLayout.roomWidth}
+            />
             {children}
             <SceneReadyMarker onReady={markSceneContentReady} />
           </Suspense>
