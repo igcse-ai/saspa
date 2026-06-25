@@ -63,6 +63,10 @@ const CAMERA_MIN_WORLD_Y = FLOOR_WORLD_Y + CAMERA_FLOOR_CLEARANCE;
 const CAMERA_MIN_WORLD_Z = WALL_WORLD_Z + CAMERA_WALL_CLEARANCE;
 const CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 const CAMERA_BOUNDARY_EPSILON = 0.0001;
+const CEILING_WORLD_Y =
+  SCENE_CONTENT_Y_OFFSET + ROOM_HEIGHT * SCENE_CONTENT_SCALE;
+const CEILING_RAIL_HIDE_CLEARANCE = scaled(0.18);
+const CEILING_RAIL_SHOW_CLEARANCE = scaled(0.32);
 const ROOM_COLORS = {
   wall: "#ddd8d0",
   floor: "#d0cac1",
@@ -72,7 +76,7 @@ const ROOM_COLORS = {
   floorRail: "#e1dcd3",
   ceilingRail: "#e1dcd3",
 } as const;
-const FLOOR_TEXTURE_REPEAT = [2.55, 2.45] as const;
+const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
 
@@ -193,6 +197,28 @@ function clampCameraToRoomBounds(orbitControls: OrbitControls) {
     orbitControls.target.z + orbitZ,
   );
   orbitControls.object.lookAt(orbitControls.target);
+}
+
+function useCeilingRailsVisible() {
+  const { camera } = useThree();
+  const areRailsHidden = useRef(false);
+  const [areRailsVisible, setAreRailsVisible] = useState(true);
+
+  useFrame(() => {
+    const distanceFromCeiling = CEILING_WORLD_Y - camera.position.y;
+    const shouldHideRails = areRailsHidden.current
+      ? distanceFromCeiling < CEILING_RAIL_SHOW_CLEARANCE
+      : distanceFromCeiling < CEILING_RAIL_HIDE_CLEARANCE;
+
+    if (shouldHideRails === areRailsHidden.current) {
+      return;
+    }
+
+    areRailsHidden.current = shouldHideRails;
+    setAreRailsVisible(!shouldHideRails);
+  });
+
+  return areRailsVisible;
 }
 
 function CameraControls() {
@@ -363,6 +389,7 @@ function PlasterMaterial({ color }: { color: string }) {
 
 function RoomSurfaces() {
   const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
+  const areCeilingRailsVisible = useCeilingRailsVisible();
 
   return (
     <group>
@@ -437,24 +464,67 @@ function RoomSurfaces() {
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
 
-      <mesh
-        receiveShadow
-        position={[
-          0,
-          ROOM_HEIGHT - seamBevelCenter,
-          WALL_SURFACE_Z + seamBevelCenter,
-        ]}
-      >
-        <BeveledBoxGeometry
-          args={[
-            ROOM_WIDTH,
-            ROOM_SEAM_BEVEL_SIZE,
-            ROOM_SEAM_BEVEL_SIZE,
+      <group visible={areCeilingRailsVisible}>
+        <mesh
+          receiveShadow
+          position={[
+            0,
+            ROOM_HEIGHT - seamBevelCenter,
+            WALL_SURFACE_Z + seamBevelCenter,
           ]}
-          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
-        />
-        <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
-      </mesh>
+        >
+          <BeveledBoxGeometry
+            args={[
+              ROOM_WIDTH,
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_SEAM_BEVEL_SIZE,
+            ]}
+            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          />
+          <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
+        </mesh>
+
+        {[-1, 1].map((side) => (
+          <mesh
+            key={`side-ceiling-seam-${side}`}
+            receiveShadow
+            position={[
+              side * (ROOM_HALF_WIDTH - seamBevelCenter),
+              ROOM_HEIGHT - seamBevelCenter,
+              ROOM_CENTER_Z,
+            ]}
+          >
+            <BeveledBoxGeometry
+              args={[
+                ROOM_SEAM_BEVEL_SIZE,
+                ROOM_SEAM_BEVEL_SIZE,
+                ROOM_DEPTH,
+              ]}
+              radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+            />
+            <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
+          </mesh>
+        ))}
+
+        <mesh
+          receiveShadow
+          position={[
+            0,
+            ROOM_HEIGHT - seamBevelCenter,
+            ROOM_FRONT_Z - seamBevelCenter,
+          ]}
+        >
+          <BeveledBoxGeometry
+            args={[
+              ROOM_WIDTH,
+              ROOM_SEAM_BEVEL_SIZE,
+              ROOM_SEAM_BEVEL_SIZE,
+            ]}
+            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          />
+          <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
+        </mesh>
+      </group>
 
       {[-1, 1].map((side) => (
         <mesh
@@ -478,28 +548,6 @@ function RoomSurfaces() {
         </mesh>
       ))}
 
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`side-ceiling-seam-${side}`}
-          receiveShadow
-          position={[
-            side * (ROOM_HALF_WIDTH - seamBevelCenter),
-            ROOM_HEIGHT - seamBevelCenter,
-            ROOM_CENTER_Z,
-          ]}
-        >
-          <BeveledBoxGeometry
-            args={[
-              ROOM_SEAM_BEVEL_SIZE,
-              ROOM_SEAM_BEVEL_SIZE,
-              ROOM_DEPTH,
-            ]}
-            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
-          />
-          <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
-        </mesh>
-      ))}
-
       <mesh
         receiveShadow
         position={[0, seamBevelCenter, ROOM_FRONT_Z - seamBevelCenter]}
@@ -515,24 +563,6 @@ function RoomSurfaces() {
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
 
-      <mesh
-        receiveShadow
-        position={[
-          0,
-          ROOM_HEIGHT - seamBevelCenter,
-          ROOM_FRONT_Z - seamBevelCenter,
-        ]}
-      >
-        <BeveledBoxGeometry
-          args={[
-            ROOM_WIDTH,
-            ROOM_SEAM_BEVEL_SIZE,
-            ROOM_SEAM_BEVEL_SIZE,
-          ]}
-          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
-        />
-        <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
-      </mesh>
     </group>
   );
 }

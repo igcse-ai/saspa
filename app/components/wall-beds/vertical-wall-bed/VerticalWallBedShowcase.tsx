@@ -31,12 +31,12 @@ type OpenCloseToggleProps = {
 function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
   return (
     <div
-      className="relative grid aspect-[4.9/1] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.35cqw,0.8125rem)] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)]"
+      className="relative grid aspect-[4.9/1] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.8cqw,0.95rem)] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)]"
       role="group"
       aria-label="Bed position"
     >
       <span
-        className={`absolute inset-y-[8%] left-[2%] w-[48%] rounded-full bg-[#dfe8dc] shadow-[0_8px_22px_rgba(48,72,59,0.16)] transition-transform duration-300 ease-out ${
+        className={`absolute inset-y-[8%] left-[2%] w-[48%] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
         aria-hidden="true"
@@ -79,7 +79,7 @@ function OrientationToggle({
       aria-label="Bed orientation"
     >
       <span
-        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#dfe8dc] shadow-[0_8px_22px_rgba(48,72,59,0.16)] transition-transform duration-300 ease-out ${
+        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
           isVertical ? "translate-x-0" : "translate-x-full"
         }`}
         aria-hidden="true"
@@ -126,7 +126,7 @@ function BedSizeToggle({
       aria-label="Bed size"
     >
       <span
-        className={`absolute inset-y-1 left-1 w-[calc(33.333333%-0.25rem)] rounded-full bg-[#dfe8dc] shadow-[0_8px_22px_rgba(48,72,59,0.16)] transition-transform duration-300 ease-out ${
+        className={`absolute inset-y-1 left-1 w-[calc(33.333333%-0.25rem)] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
           SIZE_TOGGLE_THUMB_TRANSLATE[selectedSize]
         }`}
         aria-hidden="true"
@@ -162,9 +162,9 @@ export function VerticalWallBedShowcase() {
     CABINET_BACK_WALL_GAP;
 
   return (
-    <div className="flex min-h-screen w-full flex-col gap-8 p-4 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
+    <div className="flex min-h-svh w-full flex-col gap-6 p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto aspect-[4/3] w-full max-w-[calc(133.333vh-2.667rem)] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] shadow-[0_24px_70px_rgba(31,28,24,0.14),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(99,87,69,0.08)] ring-1 ring-black/5 sm:max-w-[calc(133.333vh-4rem)] lg:mx-0 lg:w-[min(64vw,calc(133.333vh-5.333rem))] lg:max-w-none xl:w-[min(66vw,calc(133.333vh-6.667rem))]"
+        className="relative mx-auto aspect-[4/3] w-full max-w-[calc(133.333svh-2.667rem)] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] shadow-[0_24px_70px_rgba(31,28,24,0.14),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(99,87,69,0.08)] ring-1 ring-black/5 sm:max-w-[calc(133.333svh-4rem)] lg:mx-0 lg:w-[min(64vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(66vw,calc(133.333svh-6.667rem))]"
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
@@ -182,18 +182,16 @@ export function VerticalWallBedShowcase() {
         </WallBedScene>
       </section>
 
-      <aside className="flex flex-1 items-center justify-center lg:-translate-y-60">
-        <div className="relative h-14 w-full max-w-[26rem]">
+      <aside className="-mt-4.5 w-full min-w-0 sm:-mt-5.5 lg:mt-0 lg:flex lg:flex-1 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
+        <div className="mx-auto flex max-h-[min(30rem,50svh)] w-full max-w-[34rem] flex-col items-center gap-5 overflow-y-auto overscroll-contain px-10 pb-16 pt-8 lg:mx-0 lg:max-h-[calc(100svh-8rem)]">
           <OrientationToggle
             selectedOrientation={selectedOrientation}
             onSelectOrientation={setSelectedOrientation}
           />
-          <div className="absolute left-0 top-[calc(100%+20px)] w-full">
-            <BedSizeToggle
-              selectedSize={selectedSize}
-              onSelectSize={setSelectedSize}
-            />
-          </div>
+          <BedSizeToggle
+            selectedSize={selectedSize}
+            onSelectSize={setSelectedSize}
+          />
         </div>
       </aside>
     </div>

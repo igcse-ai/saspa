@@ -70,12 +70,12 @@ function createVerticalWallBedDimensions(widthCm: number) {
       mountOffsetZ: scaled(0.005),
     },
     handle: {
-      width: scaled(0.32),
-      height: scaled(0.025),
-      depth: scaled(0.032),
-      barRadius: scaled(0.011),
-      postRadius: scaled(0.007),
-      postInsetX: scaled(0.055),
+      width: scaled(0.27),
+      height: scaled(0.02),
+      depth: scaled(0.027),
+      barRadius: scaled(0.009),
+      postRadius: scaled(0.006),
+      postInsetX: scaled(0.047),
       yFromBedEnd: scaled(0.56),
     },
   };
