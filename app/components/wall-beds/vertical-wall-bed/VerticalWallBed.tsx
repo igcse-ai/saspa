@@ -17,11 +17,174 @@ type VerticalWallBedProps = {
   isOpen: boolean;
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
+  showMeasurements?: boolean;
 };
 
 type VerticalWallBedDimensionsProps = {
   dimensions: VerticalWallBedDimensions;
 };
+
+const MEASUREMENT_COLORS = {
+  width: "#dc2626",
+  height: "#16a34a",
+  depth: "#2563eb",
+  projection: "#7c3aed",
+} as const;
+const MEASUREMENT_LINE_THICKNESS = 0.012;
+
+type MeasurementAxis = "x" | "y" | "z";
+
+function formatMeasurementMeters(value: number) {
+  return `${Number(value.toFixed(2))} m`;
+}
+
+function getLineGeometryArgs(
+  axis: MeasurementAxis,
+  length: number,
+): [number, number, number] {
+  if (axis === "x") {
+    return [length, MEASUREMENT_LINE_THICKNESS, MEASUREMENT_LINE_THICKNESS];
+  }
+
+  if (axis === "y") {
+    return [MEASUREMENT_LINE_THICKNESS, length, MEASUREMENT_LINE_THICKNESS];
+  }
+
+  return [MEASUREMENT_LINE_THICKNESS, MEASUREMENT_LINE_THICKNESS, length];
+}
+
+type MeasurementLineProps = {
+  axis: MeasurementAxis;
+  color: string;
+  length: number;
+  position: readonly [number, number, number];
+};
+
+function MeasurementLine({
+  axis,
+  color,
+  length,
+  position,
+}: MeasurementLineProps) {
+  const lineArgs = getLineGeometryArgs(axis, length);
+
+  return (
+    <mesh position={position} renderOrder={20}>
+      <boxGeometry args={lineArgs} />
+      <meshBasicMaterial
+        color={color}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
+function drawRoundRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) {
+  context.beginPath();
+  context.moveTo(x + radius, y);
+  context.lineTo(x + width - radius, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + radius);
+  context.lineTo(x + width, y + height - radius);
+  context.quadraticCurveTo(
+    x + width,
+    y + height,
+    x + width - radius,
+    y + height,
+  );
+  context.lineTo(x + radius, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - radius);
+  context.lineTo(x, y + radius);
+  context.quadraticCurveTo(x, y, x + radius, y);
+  context.closePath();
+}
+
+function useMeasurementLabelTexture(text: string, color: string) {
+  const texture = useMemo(() => {
+    if (typeof document === "undefined") {
+      return null;
+    }
+
+    const canvas = document.createElement("canvas");
+    const width = 420;
+    const height = 132;
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      return null;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    context.clearRect(0, 0, width, height);
+    drawRoundRect(context, 16, 22, width - 32, height - 44, 32);
+    context.fillStyle = "rgba(253, 252, 248, 0.92)";
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = color;
+    context.stroke();
+    context.fillStyle = "#22352b";
+    context.font = "700 38px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, width / 2, height / 2 + 1);
+
+    const nextTexture = new THREE.CanvasTexture(canvas);
+
+    nextTexture.colorSpace = THREE.SRGBColorSpace;
+    nextTexture.anisotropy = 4;
+    nextTexture.needsUpdate = true;
+
+    return nextTexture;
+  }, [color, text]);
+
+  useEffect(
+    () => () => {
+      texture?.dispose();
+    },
+    [texture],
+  );
+
+  return texture;
+}
+
+type MeasurementLabelProps = {
+  color: string;
+  position: readonly [number, number, number];
+  scale?: readonly [number, number, number];
+  text: string;
+};
+
+function MeasurementLabel({
+  color,
+  position,
+  scale = [0.64, 0.2, 1],
+  text,
+}: MeasurementLabelProps) {
+  const texture = useMeasurementLabelTexture(text, color);
+
+  if (!texture) {
+    return null;
+  }
+
+  return (
+    <sprite position={position} scale={scale} renderOrder={30}>
+      <spriteMaterial
+        map={texture}
+        transparent
+        depthTest={false}
+        depthWrite={false}
+      />
+    </sprite>
+  );
+}
 
 function WhiteWoodMaterial({ roughness }: { roughness: number }) {
   const loadedTexture = useLoader(
@@ -233,10 +396,83 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
   );
 }
 
+function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
+  const { bed, cabinet, hinge } = dimensions;
+  const frontZ = cabinet.depth / 2 + 0.026;
+  const cabinetBackZ = -cabinet.depth / 2;
+  const rightSideX = cabinet.width / 2 + 0.042;
+  const leftSideX = -cabinet.width / 2 - 0.042;
+  const widthLineY = cabinet.height + 0.055;
+  const depthLineY = cabinet.height / 2;
+  const projectionEndZ = hinge.z + bed.length - bed.pivotOffsetY;
+  const projectionLength = projectionEndZ - cabinetBackZ;
+  const projectionLineX = rightSideX + 0.055;
+  const projectionLineY = 0.04;
+  const projectionLineZ = cabinetBackZ + projectionLength / 2;
+
+  return (
+    <group>
+      <MeasurementLine
+        axis="x"
+        color={MEASUREMENT_COLORS.width}
+        length={cabinet.width}
+        position={[0, widthLineY, frontZ]}
+      />
+      <MeasurementLabel
+        color={MEASUREMENT_COLORS.width}
+        position={[0, widthLineY - 0.11, frontZ + 0.026]}
+        text={`Width ${formatMeasurementMeters(cabinet.width)}`}
+      />
+
+      <MeasurementLine
+        axis="y"
+        color={MEASUREMENT_COLORS.height}
+        length={cabinet.height}
+        position={[leftSideX, cabinet.height / 2, frontZ]}
+      />
+      <MeasurementLabel
+        color={MEASUREMENT_COLORS.height}
+        position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
+        text={`Height ${formatMeasurementMeters(cabinet.height)}`}
+      />
+
+      <MeasurementLine
+        axis="z"
+        color={MEASUREMENT_COLORS.depth}
+        length={cabinet.depth}
+        position={[rightSideX, depthLineY, 0]}
+      />
+      <MeasurementLabel
+        color={MEASUREMENT_COLORS.depth}
+        position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
+        text={`Depth ${formatMeasurementMeters(cabinet.depth)}`}
+      />
+
+      <MeasurementLine
+        axis="z"
+        color={MEASUREMENT_COLORS.projection}
+        length={projectionLength}
+        position={[projectionLineX, projectionLineY, projectionLineZ]}
+      />
+      <MeasurementLabel
+        color={MEASUREMENT_COLORS.projection}
+        position={[
+          projectionLineX + 0.24,
+          projectionLineY + 0.12,
+          projectionLineZ,
+        ]}
+        scale={[0.78, 0.2, 1]}
+        text={`Projection ${formatMeasurementMeters(projectionLength)}`}
+      />
+    </group>
+  );
+}
+
 export function VerticalWallBed({
   isOpen,
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
+  showMeasurements = true,
 }: VerticalWallBedProps) {
   const { bed, hinge, leg } = dimensions;
   const bedPivot = useRef<THREE.Group>(null);
@@ -258,6 +494,7 @@ export function VerticalWallBed({
   return (
     <group>
       <Cabinet dimensions={dimensions} />
+      {showMeasurements ? <MeasurementGuides dimensions={dimensions} /> : null}
 
       <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
         <BedFrame dimensions={dimensions} />

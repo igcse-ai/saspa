@@ -50,11 +50,11 @@ function easeOutSine(value: number) {
 const SCENE_SCALE = 0.6;
 const scaled = (value: number) => value * SCENE_SCALE;
 
-const DEFAULT_ROOM_LENGTH_METERS = 8.5;
-const DEFAULT_ROOM_HEIGHT_METERS = 4;
-const ROOM_WIDTH = scaled(DEFAULT_ROOM_LENGTH_METERS);
+const DEFAULT_ROOM_LENGTH_METERS = scaled(8.5);
+const DEFAULT_ROOM_HEIGHT_METERS = scaled(4);
+const ROOM_WIDTH = DEFAULT_ROOM_LENGTH_METERS;
 const ROOM_DEPTH = scaled(8);
-const ROOM_HEIGHT = scaled(DEFAULT_ROOM_HEIGHT_METERS);
+const ROOM_HEIGHT = DEFAULT_ROOM_HEIGHT_METERS;
 const WALL_SURFACE_Z = scaled(-0.35);
 const ROOM_FRONT_Z = WALL_SURFACE_Z + ROOM_DEPTH;
 const ROOM_CENTER_Z = WALL_SURFACE_Z + ROOM_DEPTH / 2;
@@ -113,7 +113,7 @@ export const WALL_BED_SCENE_LAYOUT = {
   contentScale: SCENE_CONTENT_SCALE,
   contentYOffset: SCENE_CONTENT_Y_OFFSET,
   floorWorldY: FLOOR_WORLD_Y,
-  wallRenderScale: SCENE_SCALE,
+  wallRenderScale: 1,
   wallSurfaceZ: WALL_SURFACE_Z,
 } as const;
 
@@ -121,8 +121,8 @@ function createRoomLayout(
   wallDimensions: WallBedWallDimensions,
   fitBounds?: WallBedSceneFitBounds,
 ) {
-  const roomWidth = scaled(Math.max(0.1, wallDimensions.length));
-  const roomHeight = scaled(Math.max(0.1, wallDimensions.height));
+  const roomWidth = Math.max(0.1, wallDimensions.length);
+  const roomHeight = Math.max(0.1, wallDimensions.height);
   const cameraTarget = [
     CAMERA_TARGET[0],
     FLOOR_WORLD_Y + roomHeight * CAMERA_TARGET_WALL_HEIGHT_RATIO,

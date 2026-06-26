@@ -41,7 +41,7 @@ type WallDimensionValidation = {
 };
 
 const WALL_DIMENSION_FIELDS = [
-  { id: "length", label: "Wall length" },
+  { id: "length", label: "Wall width" },
   { id: "height", label: "Wall height" },
 ] as const satisfies ReadonlyArray<{
   id: WallDimensionId;
@@ -170,6 +170,28 @@ function BedSizeToggle({
         </button>
       ))}
     </div>
+  );
+}
+
+type MeasurementVisibilityToggleProps = {
+  isChecked: boolean;
+  onChange: (isChecked: boolean) => void;
+};
+
+function MeasurementVisibilityToggle({
+  isChecked,
+  onChange,
+}: MeasurementVisibilityToggleProps) {
+  return (
+    <label className="flex w-full max-w-[26rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b]">
+      <input
+        checked={isChecked}
+        className="h-4 w-4 accent-[#8ca084]"
+        type="checkbox"
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+      <span>Show measurements</span>
+    </label>
   );
 }
 
@@ -330,6 +352,7 @@ export function VerticalWallBedShowcase() {
   const [selectedSize, setSelectedSize] = useState<VerticalWallBedSize>(
     DEFAULT_VERTICAL_WALL_BED_SIZE,
   );
+  const [showMeasurements, setShowMeasurements] = useState(true);
   const [wallDimensionInputs, setWallDimensionInputs] =
     useState<WallDimensionInputValues>({
       length: formatWallDimensionInputValue(
@@ -429,26 +452,39 @@ export function VerticalWallBedShowcase() {
           }
         >
           <group position={[0, 0, wallBedZ]}>
-            <VerticalWallBed isOpen={isOpen} dimensions={dimensions} />
+            <VerticalWallBed
+              isOpen={isOpen}
+              dimensions={dimensions}
+              showMeasurements={showMeasurements}
+            />
           </group>
         </WallBedScene>
       </section>
 
       <aside className="-mt-4.5 w-full min-w-0 sm:-mt-5.5 lg:mt-0 lg:flex lg:flex-1 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
         <div className="mx-auto flex max-h-[min(30rem,50svh)] w-full max-w-[34rem] flex-col items-center gap-5 overflow-y-auto overscroll-contain px-10 pb-16 pt-8 lg:mx-0 lg:max-h-[calc(100svh-8rem)]">
-          <OrientationToggle
-            selectedOrientation={selectedOrientation}
-            onSelectOrientation={setSelectedOrientation}
-          />
-          <BedSizeToggle
-            selectedSize={selectedSize}
-            onSelectSize={setSelectedSize}
-          />
-          <WallDimensionControls
-            inputValues={wallDimensionInputs}
-            onInputChange={updateWallDimensionInput}
-            validation={wallDimensionValidation}
-          />
+          <section className="flex w-full max-w-[26rem] flex-col gap-4">
+            <MeasurementVisibilityToggle
+              isChecked={showMeasurements}
+              onChange={setShowMeasurements}
+            />
+            <OrientationToggle
+              selectedOrientation={selectedOrientation}
+              onSelectOrientation={setSelectedOrientation}
+            />
+            <BedSizeToggle
+              selectedSize={selectedSize}
+              onSelectSize={setSelectedSize}
+            />
+          </section>
+
+          <section className="flex w-full max-w-[26rem] flex-col gap-3">
+            <WallDimensionControls
+              inputValues={wallDimensionInputs}
+              onInputChange={updateWallDimensionInput}
+              validation={wallDimensionValidation}
+            />
+          </section>
         </div>
       </aside>
     </div>
