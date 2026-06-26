@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   WallBedScene,
@@ -10,6 +18,7 @@ import {
 } from "../WallBedScene";
 import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
+  VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
   type VerticalWallBedDimensions,
@@ -19,15 +28,17 @@ import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
 
 const CABINET_BACK_WALL_GAP = 0.051;
-const TOGGLE_BUTTON_CLASS =
-  "relative z-10 rounded-full px-4 text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-6";
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full px-[clamp(0.5rem,1.5cqw,1rem)] text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const ROOM_DIMENSION_INPUT_CLASS =
   "min-w-0 flex-1 bg-transparent text-center font-sans text-[0.78rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
+const BED_CONTROL_FIELD_CLASS =
+  "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
+const OFFSET_STEP_CM = 5;
+const BED_INTERVAL_EPSILON = 0.0001;
 
 type BedOrientation = "vertical" | "horizontal";
 type RoomDimensionId = keyof WallBedRoomDimensions;
@@ -39,15 +50,63 @@ type RoomDimensionValidation = {
   message: string;
   value: number;
 };
+type WallBedConfig = {
+  id: number;
+  name: string;
+  orientation: BedOrientation;
+  size: VerticalWallBedSize;
+  offsetCm: number;
+  textureUrl: string;
+};
+type BedInterval = {
+  center: number;
+  left: number;
+  right: number;
+  width: number;
+};
+type RoomGap = {
+  center: number;
+  left: number;
+  right: number;
+  width: number;
+};
+type NewBedPlacement = {
+  offsetCm: number;
+  size: VerticalWallBedSize;
+};
+type PillSelectOption<TValue extends string> = {
+  disabled?: boolean;
+  disabledReason?: string;
+  label: string;
+  value: TValue;
+};
+type BedTextureOption = {
+  id: string;
+  name: string;
+  url: string;
+};
 
 const ROOM_DIMENSION_FIELDS = [
-  { id: "width", label: "Room width" },
-  { id: "depth", label: "Room depth" },
-  { id: "height", label: "Room height" },
+  { id: "width", label: "Width" },
+  { id: "depth", label: "Depth" },
+  { id: "height", label: "Height" },
 ] as const satisfies ReadonlyArray<{
   id: RoomDimensionId;
   label: string;
 }>;
+const BED_ORIENTATION_OPTIONS = [
+  { id: "vertical", label: "Vertical" },
+  { id: "horizontal", label: "Horizontal" },
+] as const satisfies ReadonlyArray<{
+  id: BedOrientation;
+  label: string;
+}>;
+const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
+const DEFAULT_BED_TEXTURE_OPTION = {
+  id: "white wood.png",
+  name: "white wood.png",
+  url: VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
+} as const satisfies BedTextureOption;
 
 type OpenCloseToggleProps = {
   isOpen: boolean;
@@ -88,92 +147,6 @@ function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
   );
 }
 
-type OrientationToggleProps = {
-  selectedOrientation: BedOrientation;
-  onSelectOrientation: (orientation: BedOrientation) => void;
-};
-
-function OrientationToggle({
-  selectedOrientation,
-  onSelectOrientation,
-}: OrientationToggleProps) {
-  const isVertical = selectedOrientation === "vertical";
-
-  return (
-    <div
-      className="relative grid h-14 w-full max-w-[26rem] grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] p-1 font-sans text-sm font-semibold text-[#30483b] shadow-[0_16px_36px_rgba(48,72,59,0.14)]"
-      role="group"
-      aria-label="Bed orientation"
-    >
-      <span
-        className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
-          isVertical ? "translate-x-0" : "translate-x-full"
-        }`}
-        aria-hidden="true"
-      />
-      <button
-        className={TOGGLE_BUTTON_CLASS}
-        type="button"
-        aria-pressed={isVertical}
-        onClick={() => onSelectOrientation("vertical")}
-      >
-        Vertical
-      </button>
-      <button
-        className={TOGGLE_BUTTON_CLASS}
-        type="button"
-        aria-pressed={!isVertical}
-        onClick={() => onSelectOrientation("horizontal")}
-      >
-        Horizontal
-      </button>
-    </div>
-  );
-}
-
-type BedSizeToggleProps = {
-  selectedSize: VerticalWallBedSize;
-  onSelectSize: (size: VerticalWallBedSize) => void;
-};
-
-const SIZE_TOGGLE_THUMB_TRANSLATE = {
-  single: "translate-x-0",
-  twin: "translate-x-full",
-  queen: "translate-x-[200%]",
-} satisfies Record<VerticalWallBedSize, string>;
-
-function BedSizeToggle({
-  selectedSize,
-  onSelectSize,
-}: BedSizeToggleProps) {
-  return (
-    <div
-      className="relative grid h-14 w-full max-w-[26rem] grid-cols-3 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] p-1 font-sans text-sm font-semibold text-[#30483b] shadow-[0_16px_36px_rgba(48,72,59,0.14)]"
-      role="group"
-      aria-label="Bed size"
-    >
-      <span
-        className={`absolute inset-y-1 left-1 w-[calc(33.333333%-0.25rem)] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
-          SIZE_TOGGLE_THUMB_TRANSLATE[selectedSize]
-        }`}
-        aria-hidden="true"
-      />
-
-      {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => (
-        <button
-          key={option.id}
-          className={TOGGLE_BUTTON_CLASS}
-          type="button"
-          aria-pressed={selectedSize === option.id}
-          onClick={() => onSelectSize(option.id)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 type MeasurementVisibilityToggleProps = {
   isChecked: boolean;
   onChange: (isChecked: boolean) => void;
@@ -184,14 +157,14 @@ function MeasurementVisibilityToggle({
   onChange,
 }: MeasurementVisibilityToggleProps) {
   return (
-    <label className="flex w-full max-w-[26rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b]">
+    <label className="flex w-full max-w-[32rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b]">
       <input
         checked={isChecked}
         className="h-4 w-4 accent-[#8ca084]"
         type="checkbox"
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
-      <span>Show measurements</span>
+      <span>Show dimensions</span>
     </label>
   );
 }
@@ -212,6 +185,85 @@ function roundRoomDimensionMinimum(value: number) {
   return Math.ceil(value * 100) / 100;
 }
 
+function roundOffsetCentimeters(value: number) {
+  return Number(value.toFixed(1));
+}
+
+function formatOffsetCentimeters(value: number) {
+  return Number.isInteger(value)
+    ? String(value)
+    : String(Number(value.toFixed(1)));
+}
+
+function formatTextureDisplayName(filename: string) {
+  return filename.replace(/\.[^/.]+$/, "");
+}
+
+function isBedTextureOption(value: unknown): value is BedTextureOption {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const texture = value as Record<string, unknown>;
+
+  return (
+    typeof texture.id === "string" &&
+    typeof texture.name === "string" &&
+    typeof texture.url === "string"
+  );
+}
+
+function parseBedTextureOptions(payload: unknown) {
+  if (!payload || typeof payload !== "object") {
+    return [];
+  }
+
+  const textures = (payload as { textures?: unknown }).textures;
+
+  return Array.isArray(textures) ? textures.filter(isBedTextureOption) : [];
+}
+
+function createDefaultBed(
+  id: number,
+  offsetCm = 0,
+  size: VerticalWallBedSize = DEFAULT_VERTICAL_WALL_BED_SIZE,
+): WallBedConfig {
+  return {
+    id,
+    name: `Bed ${id}`,
+    orientation: "vertical",
+    size,
+    offsetCm: roundOffsetCentimeters(offsetCm),
+    textureUrl: DEFAULT_BED_TEXTURE_OPTION.url,
+  };
+}
+
+function renameBeds(beds: WallBedConfig[]) {
+  return beds.map((bed, index) => ({
+    ...bed,
+    name: `Bed ${index + 1}`,
+  }));
+}
+
+function removeRecordEntry<TValue>(
+  record: Record<number, TValue>,
+  key: number,
+) {
+  const nextRecord = { ...record };
+
+  delete nextRecord[key];
+
+  return nextRecord;
+}
+
+function getWallBedZ(dimensions: VerticalWallBedDimensions) {
+  return (
+    WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
+    dimensions.cabinet.depth / 2 +
+    CABINET_BACK_WALL_GAP
+  );
+}
+
 function getOpenBedForegroundZ(
   dimensions: VerticalWallBedDimensions,
   wallBedZ: number,
@@ -227,24 +279,223 @@ function getOpenBedForegroundZ(
   );
 }
 
-function getRoomDimensionMinimums(
-  dimensions: VerticalWallBedDimensions,
-  wallBedZ: number,
-): RoomDimensionMinimums {
-  const { cabinet } = dimensions;
-  const wallRenderScale = WALL_BED_SCENE_LAYOUT.wallRenderScale;
+function getBedDimensions(bed: WallBedConfig) {
+  return VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
+}
+
+function getBedWidthForSize(size: VerticalWallBedSize) {
+  return VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[size].cabinet.width;
+}
+
+function getOccupiedBedWidth(bed: WallBedConfig) {
+  return getBedDimensions(bed).cabinet.width;
+}
+
+function getVisualBedWidth(dimensions: VerticalWallBedDimensions) {
+  return Math.max(
+    dimensions.cabinet.width,
+    dimensions.bed.width + dimensions.leg.width * 2,
+  );
+}
+
+function getBedInterval(bed: WallBedConfig): BedInterval {
+  const width = getOccupiedBedWidth(bed);
+  const center = bed.offsetCm / 100;
 
   return {
-    width: roundRoomDimensionMinimum(
-      (cabinet.width + BED_ROOM_CLEARANCE * 2) / wallRenderScale,
-    ),
-    height: roundRoomDimensionMinimum(
-      (cabinet.height + BED_ROOM_CLEARANCE) / wallRenderScale,
-    ),
-    depth: roundRoomDimensionMinimum(
-      getOpenBedForegroundZ(dimensions, wallBedZ) -
-        WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
-    ),
+    center,
+    left: center - width / 2,
+    right: center + width / 2,
+    width,
+  };
+}
+
+function getBedPositionCentimeters(bed: WallBedConfig, roomWidth: number) {
+  const interval = getBedInterval(bed);
+  const roomLeft = -roomWidth / 2;
+
+  return roundOffsetCentimeters((interval.left - roomLeft) * 100);
+}
+
+function getSortedBedIntervals(beds: WallBedConfig[]) {
+  return beds
+    .map((bed) => ({
+      bed,
+      interval: getBedInterval(bed),
+    }))
+    .sort((first, second) => {
+      const offsetDifference = first.interval.left - second.interval.left;
+
+      return offsetDifference === 0
+        ? first.bed.id - second.bed.id
+        : offsetDifference;
+    });
+}
+
+function getPackedRoomWidthForBeds(beds: WallBedConfig[]) {
+  return beds.reduce(
+    (totalWidth, bed) => totalWidth + getOccupiedBedWidth(bed),
+    0,
+  );
+}
+
+function getMinimumRoomWidthForBeds(beds: WallBedConfig[]) {
+  return roundRoomDimensionMinimum(getPackedRoomWidthForBeds(beds));
+}
+
+function normalizeBedOffsetsForRoom(
+  beds: WallBedConfig[],
+  roomWidth: number,
+) {
+  const sortedBeds = [...beds].sort((first, second) => {
+    const offsetDifference = first.offsetCm - second.offsetCm;
+
+    return offsetDifference === 0 ? first.id - second.id : offsetDifference;
+  });
+  const adjustedCenters = new Map<number, number>();
+  const roomLeft = -roomWidth / 2;
+  const roomRight = roomWidth / 2;
+  let nextLeft = roomLeft;
+
+  sortedBeds.forEach((bed) => {
+    const width = getOccupiedBedWidth(bed);
+    const center = Math.max(bed.offsetCm / 100, nextLeft + width / 2);
+
+    adjustedCenters.set(bed.id, center);
+    nextLeft = center + width / 2;
+  });
+
+  let nextRight = roomRight;
+
+  sortedBeds
+    .slice()
+    .reverse()
+    .forEach((bed) => {
+      const width = getOccupiedBedWidth(bed);
+      const currentCenter = adjustedCenters.get(bed.id) ?? bed.offsetCm / 100;
+      const center = Math.min(currentCenter, nextRight - width / 2);
+
+      adjustedCenters.set(bed.id, center);
+      nextRight = center - width / 2;
+    });
+
+  return beds.map((bed) => {
+    const center = adjustedCenters.get(bed.id);
+
+    return center === undefined
+      ? bed
+      : {
+          ...bed,
+          offsetCm: roundOffsetCentimeters(center * 100),
+        };
+  });
+}
+
+function getAvailableBedSlot(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomWidth: number,
+): RoomGap {
+  const sortedBeds = getSortedBedIntervals(beds);
+  const targetIndex = sortedBeds.findIndex(({ bed }) => bed.id === targetBed.id);
+  const roomLeft = -roomWidth / 2;
+  const roomRight = roomWidth / 2;
+  const left =
+    targetIndex > 0 ? sortedBeds[targetIndex - 1].interval.right : roomLeft;
+  const right =
+    targetIndex >= 0 && targetIndex < sortedBeds.length - 1
+      ? sortedBeds[targetIndex + 1].interval.left
+      : roomRight;
+
+  return {
+    center: (left + right) / 2,
+    left,
+    right,
+    width: right - left,
+  };
+}
+
+function getBedPositionBoundsCentimeters(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomWidth: number,
+) {
+  const slot = getAvailableBedSlot(beds, targetBed, roomWidth);
+  const targetWidth = getOccupiedBedWidth(targetBed);
+  const roomLeft = -roomWidth / 2;
+
+  return {
+    max: roundOffsetCentimeters((slot.right - targetWidth - roomLeft) * 100),
+    min: roundOffsetCentimeters((slot.left - roomLeft) * 100),
+  };
+}
+
+function canBedFitSize(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  size: VerticalWallBedSize,
+  roomWidth: number,
+) {
+  return (
+    getBedWidthForSize(size) <=
+    getAvailableBedSlot(beds, targetBed, roomWidth).width + BED_INTERVAL_EPSILON
+  );
+}
+
+function getBedOffsetFromPositionCentimeters(
+  bed: WallBedConfig,
+  positionCm: number,
+  roomWidth: number,
+) {
+  const roomLeft = -roomWidth / 2;
+  const bedLeft = roomLeft + positionCm / 100;
+  const bedCenter = bedLeft + getOccupiedBedWidth(bed) / 2;
+
+  return roundOffsetCentimeters(bedCenter * 100);
+}
+
+function getBedSizeAvailability(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomWidth: number,
+) {
+  return Object.fromEntries(
+    VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => [
+      option.id,
+      option.id === targetBed.size ||
+        canBedFitSize(beds, targetBed, option.id, roomWidth),
+    ]),
+  ) as Record<VerticalWallBedSize, boolean>;
+}
+
+function getRoomDimensionMinimums(
+  beds: WallBedConfig[],
+): RoomDimensionMinimums {
+  const fallbackDimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.single;
+  const dimensions =
+    beds.length > 0 ? beds.map(getBedDimensions) : [fallbackDimensions];
+  const widthMinimum =
+    beds.length > 0
+      ? getMinimumRoomWidthForBeds(beds)
+      : fallbackDimensions.cabinet.width;
+  const heightMinimum = Math.max(
+    ...dimensions.map(({ cabinet }) => cabinet.height + BED_ROOM_CLEARANCE),
+  );
+  const depthMinimum = Math.max(
+    ...dimensions.map((bedDimensions) => {
+      const wallBedZ = getWallBedZ(bedDimensions);
+
+      return (
+        getOpenBedForegroundZ(bedDimensions, wallBedZ) -
+        WALL_BED_SCENE_LAYOUT.wallSurfaceZ
+      );
+    }),
+  );
+
+  return {
+    width: widthMinimum,
+    height: roundRoomDimensionMinimum(heightMinimum),
+    depth: roundRoomDimensionMinimum(depthMinimum),
   };
 }
 
@@ -294,6 +545,99 @@ function parseRoomDimensionInput(
     message: "",
     value,
   };
+}
+
+function parseOffsetInput(input: string) {
+  const normalizedInput = input.trim().replace(",", ".");
+
+  if (!normalizedInput) {
+    return 0;
+  }
+
+  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalizedInput)) {
+    return null;
+  }
+
+  const value = Number(normalizedInput);
+
+  return Number.isFinite(value) ? value : null;
+}
+
+function findNextBedPlacementForSize(
+  beds: WallBedConfig[],
+  roomWidth: number,
+  size: VerticalWallBedSize,
+): number | null {
+  const newBedWidth = getBedWidthForSize(size);
+  const roomLeft = -roomWidth / 2;
+  const roomRight = roomWidth / 2;
+  const gaps: RoomGap[] = [];
+  let previousRight = roomLeft;
+
+  getSortedBedIntervals(beds).forEach(({ interval }) => {
+    const gapLeft = previousRight;
+    const gapRight = interval.left;
+    const width = gapRight - gapLeft;
+
+    if (width >= newBedWidth - BED_INTERVAL_EPSILON) {
+      gaps.push({
+        center: (gapLeft + gapRight) / 2,
+        left: gapLeft,
+        right: gapRight,
+        width,
+      });
+    }
+
+    previousRight = Math.max(previousRight, interval.right);
+  });
+
+  const width = roomRight - previousRight;
+
+  if (width >= newBedWidth - BED_INTERVAL_EPSILON) {
+    gaps.push({
+      center: (previousRight + roomRight) / 2,
+      left: previousRight,
+      right: roomRight,
+      width,
+    });
+  }
+
+  const bestGap = gaps.sort((first, second) => {
+    const widthDifference = second.width - first.width;
+
+    return Math.abs(widthDifference) <= BED_INTERVAL_EPSILON
+      ? second.center - first.center
+      : widthDifference;
+  })[0];
+
+  return bestGap ? roundOffsetCentimeters(bestGap.center * 100) : null;
+}
+
+function findNextBedPlacement(
+  beds: WallBedConfig[],
+  roomWidth: number,
+): NewBedPlacement | null {
+  const preferredOffsetCm = findNextBedPlacementForSize(
+    beds,
+    roomWidth,
+    DEFAULT_VERTICAL_WALL_BED_SIZE,
+  );
+
+  if (preferredOffsetCm !== null) {
+    return {
+      offsetCm: preferredOffsetCm,
+      size: DEFAULT_VERTICAL_WALL_BED_SIZE,
+    };
+  }
+
+  const singleOffsetCm = findNextBedPlacementForSize(beds, roomWidth, "single");
+
+  return singleOffsetCm === null
+    ? null
+    : {
+        offsetCm: singleOffsetCm,
+        size: "single",
+      };
 }
 
 type TopCornerCameraButtonProps = {
@@ -355,7 +699,7 @@ function RoomDimensionControls({
 }: RoomDimensionControlsProps) {
   return (
     <div
-      className="flex w-full max-w-[30rem] items-start gap-1.5 sm:max-w-[26rem] sm:gap-3"
+      className="flex w-full max-w-[32rem] items-start gap-1.5 sm:gap-3"
       role="group"
       aria-label="Room measurements"
     >
@@ -414,13 +758,584 @@ function RoomDimensionControls({
   );
 }
 
+type ArrowIconProps = {
+  direction: "left" | "right";
+};
+
+function ArrowIcon({ direction }: ArrowIconProps) {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {direction === "left" ? (
+        <>
+          <path d="M15 18l-6-6 6-6" />
+          <path d="M9 12h11" />
+        </>
+      ) : (
+        <>
+          <path d="M9 18l6-6-6-6" />
+          <path d="M4 12h11" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+type PillSelectProps<TValue extends string> = {
+  ariaLabel: string;
+  onChange: (value: TValue) => void;
+  options: Array<PillSelectOption<TValue>>;
+  value: TValue;
+};
+
+function PillSelect<TValue extends string>({
+  ariaLabel,
+  onChange,
+  options,
+  value,
+}: PillSelectProps<TValue>) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedOption = options.find((option) => option.value === value);
+
+  return (
+    <div
+      className="relative min-w-0"
+      onBlur={(event) => {
+        const nextFocus = event.relatedTarget;
+
+        if (!(nextFocus instanceof Node) || !event.currentTarget.contains(nextFocus)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <button
+        className={BED_CONTROL_FIELD_CLASS}
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={ariaLabel}
+        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+      >
+        <span className="truncate">{selectedOption?.label ?? value}</span>
+        <span className="shrink-0 text-[#6d7d6f]">
+          <ChevronIcon />
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-30 overflow-hidden rounded-[1.25rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
+          role="listbox"
+          aria-label={ariaLabel}
+        >
+          {options.map((option) => {
+            const isSelected = option.value === value;
+
+            return (
+              <button
+                key={option.value}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-full px-3 text-left font-sans text-[0.8rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                  option.disabled
+                    ? "cursor-not-allowed text-[#a5aca0]"
+                    : isSelected
+                      ? "bg-[#dfe8dc] text-[#22352b]"
+                      : "text-[#30483b] hover:bg-[#eef3eb]"
+                }`}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={option.disabled}
+                disabled={option.disabled}
+                title={option.disabledReason}
+                onClick={() => {
+                  if (option.disabled) {
+                    return;
+                  }
+
+                  onChange(option.value);
+                  setIsOpen(false);
+                }}
+              >
+                <span>{option.label}</span>
+                {option.disabledReason ? (
+                  <span className="shrink-0 text-[0.66rem] font-bold text-[#b86a5d]">
+                    {option.disabledReason}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type TexturePickerProps = {
+  bedName: string;
+  onChange: (textureUrl: string) => void;
+  textures: BedTextureOption[];
+  value: string;
+};
+type TexturePalettePosition = {
+  left: number;
+  maxHeight: number;
+  top: number;
+};
+
+function TexturePicker({
+  bedName,
+  onChange,
+  textures,
+  value,
+}: TexturePickerProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [palettePosition, setPalettePosition] =
+    useState<TexturePalettePosition>({
+      left: 0,
+      maxHeight: 320,
+      top: 0,
+    });
+  const selectedTexture =
+    textures.find((texture) => texture.url === value) ??
+    DEFAULT_BED_TEXTURE_OPTION;
+  const texturePreviewStyle = (textureUrl: string) => ({
+    backgroundImage: `url("${textureUrl}")`,
+    backgroundPosition: "center",
+    backgroundSize: "520%",
+  });
+  const updatePalettePosition = useCallback(() => {
+    const button = buttonRef.current;
+
+    if (!button) {
+      return;
+    }
+
+    const viewportPadding = 12;
+    const paletteWidth = 224;
+    const preferredMaxHeight = 352;
+    const buttonBounds = button.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - buttonBounds.bottom - viewportPadding;
+    const spaceAbove = buttonBounds.top - viewportPadding;
+    const opensUp = spaceBelow < 210 && spaceAbove > spaceBelow;
+    const availableHeight = Math.max(
+      144,
+      Math.min(preferredMaxHeight, opensUp ? spaceAbove : spaceBelow),
+    );
+    const top = opensUp
+      ? Math.max(
+          viewportPadding,
+          buttonBounds.top - availableHeight - viewportPadding,
+        )
+      : buttonBounds.bottom + 8;
+    const maxLeft = Math.max(
+      viewportPadding,
+      window.innerWidth - paletteWidth - viewportPadding,
+    );
+    const left = Math.min(Math.max(viewportPadding, buttonBounds.left), maxLeft);
+
+    setPalettePosition({
+      left,
+      maxHeight: availableHeight,
+      top,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    updatePalettePosition();
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Node)) {
+        return;
+      }
+
+      if (
+        buttonRef.current?.contains(target) ||
+        paletteRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setIsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("resize", updatePalettePosition);
+    window.addEventListener("scroll", updatePalettePosition, true);
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      window.removeEventListener("resize", updatePalettePosition);
+      window.removeEventListener("scroll", updatePalettePosition, true);
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen, updatePalettePosition]);
+  const paletteStyle = {
+    left: `${palettePosition.left}px`,
+    maxHeight: `${palettePosition.maxHeight}px`,
+    top: `${palettePosition.top}px`,
+  } satisfies CSSProperties;
+
+  return (
+    <div className="relative flex justify-center pt-[2rem]">
+      <button
+        ref={buttonRef}
+        className="h-12 w-12 rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16),0_10px_22px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={`${bedName} texture`}
+        style={texturePreviewStyle(selectedTexture.url)}
+        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+      />
+
+      {isOpen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={paletteRef}
+              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 shadow-[0_18px_44px_rgba(48,72,59,0.18)] [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]"
+              style={paletteStyle}
+              role="listbox"
+              aria-label={`${bedName} textures`}
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {textures.map((texture) => {
+                  const isSelected = texture.url === selectedTexture.url;
+
+                  return (
+                    <button
+                      key={texture.id}
+                      className={`min-w-0 rounded-xl p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                        isSelected ? "bg-[#dfe8dc]" : "hover:bg-[#eef3eb]"
+                      }`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        onChange(texture.url);
+                        setIsOpen(false);
+                      }}
+                    >
+                      <span
+                        className="block aspect-square w-full rounded-lg border border-[#c4d0bc] shadow-[inset_0_1px_5px_rgba(255,255,255,0.55),inset_0_-7px_10px_rgba(48,72,59,0.17),0_8px_16px_rgba(48,72,59,0.12)]"
+                        style={texturePreviewStyle(texture.url)}
+                        aria-hidden="true"
+                      />
+                      <span className="mt-1.5 block break-words text-center font-sans text-[0.66rem] font-bold leading-tight text-[#30483b]">
+                        {formatTextureDisplayName(texture.name)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>,
+          document.body,
+        )
+        : null}
+    </div>
+  );
+}
+
+type BedControlCardProps = {
+  bed: WallBedConfig;
+  bedTextures: BedTextureOption[];
+  offsetError: string;
+  offsetInputValue: string;
+  onOffsetInputBlur: (bedId: number) => void;
+  onOffsetInputChange: (bedId: number, value: string) => void;
+  onOffsetStep: (bedId: number, direction: number) => void;
+  onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
+  onRemove: (bedId: number) => void;
+  onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
+  onTextureChange: (bedId: number, textureUrl: string) => void;
+  sizeAvailability: Record<VerticalWallBedSize, boolean>;
+};
+
+function BedControlCard({
+  bed,
+  bedTextures,
+  offsetError,
+  offsetInputValue,
+  onOffsetInputBlur,
+  onOffsetInputChange,
+  onOffsetStep,
+  onOrientationChange,
+  onRemove,
+  onSizeChange,
+  onTextureChange,
+  sizeAvailability,
+}: BedControlCardProps) {
+  const orientationOptions = BED_ORIENTATION_OPTIONS.map((option) => ({
+    label: option.label,
+    value: option.id,
+  }));
+  const sizeOptions = VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => ({
+    disabled: !sizeAvailability[option.id],
+    disabledReason: sizeAvailability[option.id] ? undefined : "Insufficient space",
+    label: option.label,
+    value: option.id,
+  }));
+  const offsetInputId = `bed-${bed.id}-offset-input`;
+
+  return (
+    <article className="relative grid min-h-[8rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] items-start gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-3 pr-10 shadow-[0_18px_42px_rgba(48,72,59,0.13)]">
+      <button
+        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] shadow-[0_8px_18px_rgba(48,72,59,0.1)] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        type="button"
+        aria-label={`Remove ${bed.name}`}
+        title={`Remove ${bed.name}`}
+        onClick={() => onRemove(bed.id)}
+      >
+        <CloseIcon />
+      </button>
+
+      <TexturePicker
+        bedName={bed.name}
+        textures={bedTextures}
+        value={bed.textureUrl}
+        onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
+      />
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="pr-2 text-center font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
+          {bed.name}
+        </div>
+        <div className="-mb-1 grid w-full translate-y-1 grid-cols-1 gap-2.5 min-[520px]:grid-cols-[minmax(5.55rem,0.86fr)_minmax(5.55rem,0.86fr)_minmax(8.1rem,1.2fr)]">
+          <div className="min-w-0">
+            <PillSelect
+              ariaLabel={`${bed.name} type`}
+              value={bed.orientation}
+              options={orientationOptions}
+              onChange={(orientation) =>
+                onOrientationChange(bed.id, orientation)
+              }
+            />
+          </div>
+
+          <PillSelect
+            ariaLabel={`${bed.name} size`}
+            value={bed.size}
+            options={sizeOptions}
+            onChange={(size) => onSizeChange(bed.id, size)}
+          />
+
+          <div className="min-w-0">
+            <label className="sr-only" htmlFor={offsetInputId}>
+              {bed.name} offset
+            </label>
+            <span
+              className={`flex h-11 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1.5 shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors ${
+                offsetError
+                  ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                  : "border-[#ccd9c8] focus-within:border-[#8ca084]"
+              }`}
+            >
+              <button
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+                type="button"
+                aria-label={`Move ${bed.name} left`}
+                onClick={() => onOffsetStep(bed.id, -OFFSET_STEP_CM)}
+              >
+                <ArrowIcon direction="left" />
+              </button>
+              <input
+                id={offsetInputId}
+                className="min-w-0 flex-1 bg-transparent text-center font-sans text-[clamp(0.66rem,2.35vw,0.8rem)] font-semibold text-[#30483b] outline-none"
+                inputMode="decimal"
+                type="text"
+                value={offsetInputValue}
+                aria-invalid={Boolean(offsetError)}
+                aria-label={`${bed.name} position in centimeters from the left wall`}
+                onBlur={() => onOffsetInputBlur(bed.id)}
+                onChange={(event) =>
+                  onOffsetInputChange(bed.id, event.currentTarget.value)
+                }
+              />
+              <span className="ml-1 mr-0.5 flex shrink-0 items-center font-sans text-[0.68rem] font-bold leading-none text-[#7a877a]">
+                cm
+              </span>
+              <button
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+                type="button"
+                aria-label={`Move ${bed.name} right`}
+                onClick={() => onOffsetStep(bed.id, OFFSET_STEP_CM)}
+              >
+                <ArrowIcon direction="right" />
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <span
+          className="min-h-[0.72rem] px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
+          aria-live="polite"
+        >
+          {offsetError}
+        </span>
+
+        <button
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-4 font-sans text-sm font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          type="button"
+          aria-haspopup="menu"
+        >
+          <span>Add cabinet</span>
+          <span className="text-[#6d7d6f]">
+            <ChevronIcon />
+          </span>
+        </button>
+      </div>
+    </article>
+  );
+}
+
+type BedControlsProps = {
+  bedTextures: BedTextureOption[];
+  beds: WallBedConfig[];
+  canAddBed: boolean;
+  getOffsetError: (bedId: number) => string;
+  getOffsetInputValue: (bed: WallBedConfig) => string;
+  onAddBed: () => void;
+  onOffsetInputBlur: (bedId: number) => void;
+  onOffsetInputChange: (bedId: number, value: string) => void;
+  onOffsetStep: (bedId: number, direction: number) => void;
+  onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
+  onRemove: (bedId: number) => void;
+  onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
+  onTextureChange: (bedId: number, textureUrl: string) => void;
+  roomWidth: number;
+};
+
+function BedControls({
+  bedTextures,
+  beds,
+  canAddBed,
+  getOffsetError,
+  getOffsetInputValue,
+  onAddBed,
+  onOffsetInputBlur,
+  onOffsetInputChange,
+  onOffsetStep,
+  onOrientationChange,
+  onRemove,
+  onSizeChange,
+  onTextureChange,
+  roomWidth,
+}: BedControlsProps) {
+  return (
+    <section className="flex w-full max-w-[32rem] flex-col gap-3">
+      <div className="flex flex-col gap-3">
+        {beds.map((bed) => (
+          <BedControlCard
+            key={bed.id}
+            bed={bed}
+            bedTextures={bedTextures}
+            offsetError={getOffsetError(bed.id)}
+            offsetInputValue={getOffsetInputValue(bed)}
+            onOffsetInputBlur={onOffsetInputBlur}
+            onOffsetInputChange={onOffsetInputChange}
+            onOffsetStep={onOffsetStep}
+            onOrientationChange={onOrientationChange}
+            onRemove={onRemove}
+            onSizeChange={onSizeChange}
+            onTextureChange={onTextureChange}
+            sizeAvailability={getBedSizeAvailability(beds, bed, roomWidth)}
+          />
+        ))}
+      </div>
+
+      <button
+        className={`h-12 w-full rounded-full border px-4 font-sans text-sm font-bold shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+          canAddBed
+            ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] hover:bg-[#eef3eb]"
+            : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394] shadow-none"
+        }`}
+        type="button"
+        aria-disabled={!canAddBed}
+        title={canAddBed ? "Add bed" : "Insufficient space"}
+        onClick={() => {
+          if (canAddBed) {
+            onAddBed();
+          }
+        }}
+      >
+        {canAddBed ? "Add bed" : "Insufficient space"}
+      </button>
+    </section>
+  );
+}
+
 export function VerticalWallBedShowcase() {
   const { isOpen, open, close } = useVerticalWallBedControls();
-  const [selectedOrientation, setSelectedOrientation] =
-    useState<BedOrientation>("vertical");
-  const [selectedSize, setSelectedSize] = useState<VerticalWallBedSize>(
-    DEFAULT_VERTICAL_WALL_BED_SIZE,
-  );
+  const [beds, setBeds] = useState<WallBedConfig[]>(() => [createDefaultBed(1)]);
+  const [bedTextures, setBedTextures] = useState<BedTextureOption[]>([
+    DEFAULT_BED_TEXTURE_OPTION,
+  ]);
+  const [offsetInputErrors, setOffsetInputErrors] = useState<
+    Record<number, string>
+  >({});
+  const [offsetInputValues, setOffsetInputValues] = useState<
+    Record<number, string>
+  >({});
   const [showMeasurements, setShowMeasurements] = useState(true);
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
   const [roomDimensionInputs, setRoomDimensionInputs] =
@@ -438,13 +1353,38 @@ export function VerticalWallBedShowcase() {
   const [roomDimensions, setRoomDimensions] = useState<WallBedRoomDimensions>({
     ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   });
-  const dimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[selectedSize];
-  const { cabinet } = dimensions;
-  const wallBedZ =
-    WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
-    cabinet.depth / 2 +
-    CABINET_BACK_WALL_GAP;
-  const roomDimensionMinimums = getRoomDimensionMinimums(dimensions, wallBedZ);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadBedTextures() {
+      try {
+        const response = await fetch(BED_TEXTURES_ENDPOINT, {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const textures = parseBedTextureOptions(await response.json());
+
+        if (isMounted && textures.length > 0) {
+          setBedTextures(textures);
+        }
+      } catch {
+        // The default texture remains available when the folder route fails.
+      }
+    }
+
+    void loadBedTextures();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const roomDimensionMinimums = getRoomDimensionMinimums(beds);
   const safeRoomDimensions = {
     width: Math.max(roomDimensions.width, roomDimensionMinimums.width),
     height: Math.max(roomDimensions.height, roomDimensionMinimums.height),
@@ -464,25 +1404,67 @@ export function VerticalWallBedShowcase() {
       roomDimensionMinimums.depth,
     ),
   } satisfies Record<RoomDimensionId, RoomDimensionValidation>;
+  const nextBedPlacement = useMemo(
+    () => findNextBedPlacement(beds, safeRoomDimensions.width),
+    [beds, safeRoomDimensions.width],
+  );
   const wallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
-    const openBedForegroundZ = getOpenBedForegroundZ(dimensions, wallBedZ);
-    const openBedWidth =
-      Math.max(
-        dimensions.cabinet.width,
-        dimensions.bed.width + dimensions.leg.width * 2,
-      ) +
-      BED_ROOM_CLEARANCE * 2;
+    const fitBeds =
+      beds.length > 0 ? beds : [createDefaultBed(1, 0, "single")];
+    const visualIntervals = fitBeds.map((bed) => {
+      const dimensions = getBedDimensions(bed);
+      const width = getVisualBedWidth(dimensions);
+      const center = bed.offsetCm / 100;
+
+      return {
+        left: center - width / 2,
+        right: center + width / 2,
+      };
+    });
+    const width = Math.max(
+      ...visualIntervals.map((interval) => interval.right),
+    ) - Math.min(...visualIntervals.map((interval) => interval.left));
+    const foregroundZ = Math.max(
+      ...fitBeds.map((bed) => {
+        const dimensions = getBedDimensions(bed);
+
+        return getOpenBedForegroundZ(dimensions, getWallBedZ(dimensions));
+      }),
+    );
+    const maxY = Math.max(
+      ...fitBeds.map(
+        (bed) =>
+          WALL_BED_SCENE_LAYOUT.contentYOffset +
+          getBedDimensions(bed).cabinet.height,
+      ),
+    );
 
     return {
-      foregroundZ: openBedForegroundZ,
-      maxY:
-        WALL_BED_SCENE_LAYOUT.contentYOffset + dimensions.cabinet.height,
+      foregroundZ,
+      maxY,
       minY:
         WALL_BED_SCENE_LAYOUT.floorWorldY -
         OPEN_BED_CAMERA_VERTICAL_CLEARANCE,
-      width: openBedWidth,
+      width,
     };
-  }, [dimensions, wallBedZ]);
+  }, [beds]);
+  const distanceGuideLevels = useMemo(() => {
+    return new Map(
+      beds
+        .slice()
+        .sort((firstBed, secondBed) => {
+          const positionDifference =
+            getBedPositionCentimeters(firstBed, safeRoomDimensions.width) -
+            getBedPositionCentimeters(secondBed, safeRoomDimensions.width);
+
+          return positionDifference === 0
+            ? firstBed.id - secondBed.id
+            : positionDifference;
+        })
+        .map((bed, index) => [bed.id, index]),
+    );
+  }, [beds, safeRoomDimensions.width]);
+
   const updateRoomDimensionInput = (
     dimension: RoomDimensionId,
     value: string,
@@ -505,12 +1487,261 @@ export function VerticalWallBedShowcase() {
       ...currentDimensions,
       [dimension]: parsedValue.value,
     }));
+
+    if (dimension === "width") {
+      setBeds((currentBeds) =>
+        normalizeBedOffsetsForRoom(currentBeds, parsedValue.value),
+      );
+      setOffsetInputErrors({});
+      setOffsetInputValues({});
+    }
+  };
+  const updateBedOrientation = (
+    bedId: number,
+    orientation: BedOrientation,
+  ) => {
+    setBeds((currentBeds) =>
+      currentBeds.map((bed) =>
+        bed.id === bedId
+          ? {
+              ...bed,
+              orientation,
+            }
+          : bed,
+      ),
+    );
+  };
+  const updateBedSize = (bedId: number, size: VerticalWallBedSize) => {
+    setBeds((currentBeds) => {
+      const targetBed = currentBeds.find((bed) => bed.id === bedId);
+
+      if (
+        !targetBed ||
+        !canBedFitSize(currentBeds, targetBed, size, safeRoomDimensions.width)
+      ) {
+        return currentBeds;
+      }
+
+      const slot = getAvailableBedSlot(
+        currentBeds,
+        targetBed,
+        safeRoomDimensions.width,
+      );
+      const targetWidth = getBedWidthForSize(size);
+      const minCenter = slot.left + targetWidth / 2;
+      const maxCenter = slot.right - targetWidth / 2;
+      const center =
+        minCenter > maxCenter
+          ? slot.center
+          : Math.min(
+              maxCenter,
+              Math.max(minCenter, targetBed.offsetCm / 100),
+            );
+
+      return currentBeds.map((bed) =>
+        bed.id === bedId
+          ? {
+              ...bed,
+              offsetCm: roundOffsetCentimeters(center * 100),
+              size,
+            }
+          : bed,
+      );
+    });
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
+  };
+  const updateBedTexture = (bedId: number, textureUrl: string) => {
+    if (!bedTextures.some((texture) => texture.url === textureUrl)) {
+      return;
+    }
+
+    setBeds((currentBeds) =>
+      currentBeds.map((bed) =>
+        bed.id === bedId
+          ? {
+              ...bed,
+              textureUrl,
+            }
+          : bed,
+      ),
+    );
+  };
+  const updateBedPosition = (bedId: number, positionCm: number) => {
+    setBeds((currentBeds) => {
+      const targetBed = currentBeds.find((bed) => bed.id === bedId);
+
+      if (!targetBed) {
+        return currentBeds;
+      }
+
+      return currentBeds.map((bed) =>
+        bed.id === bedId
+          ? {
+              ...bed,
+              offsetCm: getBedOffsetFromPositionCentimeters(
+                targetBed,
+                positionCm,
+                safeRoomDimensions.width,
+              ),
+            }
+          : bed,
+      );
+    });
+  };
+  const getOffsetInputValue = (bed: WallBedConfig) =>
+    offsetInputValues[bed.id] ??
+    formatOffsetCentimeters(
+      getBedPositionCentimeters(bed, safeRoomDimensions.width),
+    );
+  const getOffsetError = (bedId: number) => offsetInputErrors[bedId] ?? "";
+  const clearOffsetInputValue = (bedId: number) => {
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
+  };
+  const updateOffsetInput = (bedId: number, value: string) => {
+    setOffsetInputValues((currentValues) => ({
+      ...currentValues,
+      [bedId]: value,
+    }));
+
+    const targetBed = beds.find((bed) => bed.id === bedId);
+    const parsedPosition = parseOffsetInput(value);
+
+    if (!targetBed || value.trim() === "" || parsedPosition === null) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: "Enter a number.",
+      }));
+
+      return;
+    }
+
+    const bounds = getBedPositionBoundsCentimeters(
+      beds,
+      targetBed,
+      safeRoomDimensions.width,
+    );
+
+    if (
+      parsedPosition < bounds.min - BED_INTERVAL_EPSILON ||
+      parsedPosition > bounds.max + BED_INTERVAL_EPSILON
+    ) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: "Insufficient space.",
+      }));
+
+      return;
+    }
+
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    updateBedPosition(bedId, parsedPosition);
+  };
+  const commitOffsetInput = (bedId: number) => {
+    const inputValue = offsetInputValues[bedId];
+
+    if (inputValue === undefined) {
+      return;
+    }
+
+    const targetBed = beds.find((bed) => bed.id === bedId);
+    const parsedPosition = parseOffsetInput(inputValue);
+
+    if (!targetBed || inputValue.trim() === "" || parsedPosition === null) {
+      return;
+    }
+
+    const bounds = getBedPositionBoundsCentimeters(
+      beds,
+      targetBed,
+      safeRoomDimensions.width,
+    );
+
+    if (
+      parsedPosition < bounds.min - BED_INTERVAL_EPSILON ||
+      parsedPosition > bounds.max + BED_INTERVAL_EPSILON
+    ) {
+      return;
+    }
+
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    clearOffsetInputValue(bedId);
+  };
+  const stepOffsetInput = (bedId: number, direction: number) => {
+    const targetBed = beds.find((bed) => bed.id === bedId);
+
+    if (!targetBed) {
+      return;
+    }
+
+    const bounds = getBedPositionBoundsCentimeters(
+      beds,
+      targetBed,
+      safeRoomDimensions.width,
+    );
+    const currentPosition = getBedPositionCentimeters(
+      targetBed,
+      safeRoomDimensions.width,
+    );
+    const nextPosition = Math.min(
+      bounds.max,
+      Math.max(bounds.min, currentPosition + direction),
+    );
+
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    clearOffsetInputValue(bedId);
+    updateBedPosition(bedId, nextPosition);
+  };
+  const addBed = () => {
+    setBeds((currentBeds) => {
+      const placement = findNextBedPlacement(
+        currentBeds,
+        safeRoomDimensions.width,
+      );
+
+      if (placement === null) {
+        return currentBeds;
+      }
+
+      const nextId =
+        currentBeds.length > 0
+          ? Math.max(...currentBeds.map((bed) => bed.id)) + 1
+          : 1;
+
+      return renameBeds([
+        ...currentBeds,
+        createDefaultBed(nextId, placement.offsetCm, placement.size),
+      ]);
+    });
+  };
+  const removeBed = (bedId: number) => {
+    setBeds((currentBeds) =>
+      renameBeds(currentBeds.filter((bed) => bed.id !== bedId)),
+    );
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
   };
 
   return (
     <div className="flex min-h-svh w-full flex-col gap-6 p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto aspect-[4/3] w-full max-w-[calc(133.333svh-2.667rem)] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] shadow-[0_24px_70px_rgba(31,28,24,0.14),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(99,87,69,0.08)] ring-1 ring-black/5 sm:max-w-[calc(133.333svh-4rem)] lg:mx-0 lg:w-[min(64vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(66vw,calc(133.333svh-6.667rem))]"
+        className="relative mx-auto aspect-[4/3] w-full max-w-[calc(133.333svh-2.667rem)] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] shadow-[0_24px_70px_rgba(31,28,24,0.14),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(99,87,69,0.08)] ring-1 ring-black/5 sm:max-w-[calc(133.333svh-4rem)] lg:mx-0 lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
@@ -525,34 +1756,40 @@ export function VerticalWallBedShowcase() {
             </div>
           }
         >
-          <group position={[0, 0, wallBedZ]}>
-            <VerticalWallBed
-              isOpen={isOpen}
-              dimensions={dimensions}
-              showMeasurements={showMeasurements}
-            />
-          </group>
+          {beds.map((bed) => {
+            const dimensions = getBedDimensions(bed);
+
+            return (
+              <group
+                key={bed.id}
+                position={[bed.offsetCm / 100, 0, getWallBedZ(dimensions)]}
+              >
+                <VerticalWallBed
+                  isOpen={isOpen}
+                  distanceFromLeftWall={
+                    getBedPositionCentimeters(
+                      bed,
+                      safeRoomDimensions.width,
+                    ) / 100
+                  }
+                  distanceGuideLevel={distanceGuideLevels.get(bed.id) ?? 0}
+                  dimensions={dimensions}
+                  label={bed.name}
+                  showMeasurements={showMeasurements}
+                  woodTextureUrl={bed.textureUrl}
+                />
+              </group>
+            );
+          })}
         </WallBedScene>
       </section>
 
       <aside className="-mt-4.5 w-full min-w-0 sm:-mt-5.5 lg:mt-0 lg:flex lg:flex-1 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
-        <div className="mx-auto flex max-h-[min(30rem,50svh)] w-full max-w-[34rem] flex-col items-center gap-5 overflow-y-auto overscroll-contain px-10 pb-16 pt-8 lg:mx-0 lg:max-h-[calc(100svh-8rem)]">
-          <section className="flex w-full max-w-[26rem] flex-col gap-4">
-            <MeasurementVisibilityToggle
-              isChecked={showMeasurements}
-              onChange={setShowMeasurements}
-            />
-            <OrientationToggle
-              selectedOrientation={selectedOrientation}
-              onSelectOrientation={setSelectedOrientation}
-            />
-            <BedSizeToggle
-              selectedSize={selectedSize}
-              onSelectSize={setSelectedSize}
-            />
-          </section>
-
-          <section className="flex w-full max-w-[26rem] flex-col gap-3">
+        <div className="mx-auto flex max-h-[min(64rem,96svh)] w-full max-w-[38rem] flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-16 pt-4 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 sm:pt-8 lg:mx-0 lg:max-h-[calc(100svh-2rem)]">
+          <section className="flex w-full max-w-[32rem] flex-col gap-3">
+            <h2 className="px-1 font-sans text-sm font-bold text-[#22352b]">
+              Room dimensions
+            </h2>
             <RoomDimensionControls
               inputValues={roomDimensionInputs}
               isTopCornerViewActive={isTopCornerViewActive}
@@ -562,7 +1799,28 @@ export function VerticalWallBedShowcase() {
               }
               validation={roomDimensionValidation}
             />
+            <MeasurementVisibilityToggle
+              isChecked={showMeasurements}
+              onChange={setShowMeasurements}
+            />
           </section>
+
+          <BedControls
+            bedTextures={bedTextures}
+            beds={beds}
+            canAddBed={nextBedPlacement !== null}
+            getOffsetError={getOffsetError}
+            getOffsetInputValue={getOffsetInputValue}
+            onAddBed={addBed}
+            onOffsetInputBlur={commitOffsetInput}
+            onOffsetInputChange={updateOffsetInput}
+            onOffsetStep={stepOffsetInput}
+            onOrientationChange={updateBedOrientation}
+            onRemove={removeBed}
+            onSizeChange={updateBedSize}
+            onTextureChange={updateBedTexture}
+            roomWidth={safeRoomDimensions.width}
+          />
         </div>
       </aside>
     </div>

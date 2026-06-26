@@ -20,9 +20,9 @@ const BED_LENGTH =
   WALL_PROJECTION - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
 
 export const VERTICAL_WALL_BED_SIZE_OPTIONS = [
-  { id: "single", label: "Single", widthCm: 103 },
-  { id: "twin", label: "Twin", widthCm: 133 },
-  { id: "queen", label: "Queen", widthCm: 173 },
+  { id: "single", label: "Single", widthCm: 104 },
+  { id: "twin", label: "Twin", widthCm: 134 },
+  { id: "queen", label: "Queen", widthCm: 174 },
 ] as const;
 
 export type VerticalWallBedSize =
@@ -86,9 +86,9 @@ export type VerticalWallBedDimensions = ReturnType<
 >;
 
 export const VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE = {
-  single: createVerticalWallBedDimensions(103),
-  twin: createVerticalWallBedDimensions(133),
-  queen: createVerticalWallBedDimensions(173),
+  single: createVerticalWallBedDimensions(104),
+  twin: createVerticalWallBedDimensions(134),
+  queen: createVerticalWallBedDimensions(174),
 } satisfies Record<VerticalWallBedSize, VerticalWallBedDimensions>;
 
 export const VERTICAL_WALL_BED_DIMENSIONS =
@@ -104,8 +104,9 @@ export const VERTICAL_WALL_BED_COLORS = {
 } as const;
 
 export const VERTICAL_WALL_BED_ASSETS = {
+  bedTextureFolderUrl: "/textures/bed",
   mattressTextureUrl: "/textures/matress%20texture.png",
   mattressTextureRepeat: [0.9, 1.8] as const,
-  whiteWoodTextureUrl: "/textures/white%20wood.png",
+  whiteWoodTextureUrl: "/textures/bed/white%20wood.png",
   whiteWoodTextureRepeat: [0.24, 0.38] as const,
 } as const;

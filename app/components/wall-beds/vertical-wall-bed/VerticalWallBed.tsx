@@ -15,13 +15,20 @@ import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
+  distanceFromLeftWall?: number;
+  distanceGuideLevel?: number;
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
+  label?: string;
   showMeasurements?: boolean;
+  woodTextureUrl?: string;
 };
 
 type VerticalWallBedDimensionsProps = {
   dimensions: VerticalWallBedDimensions;
+};
+type VerticalWallBedWoodProps = {
+  woodTextureUrl: string;
 };
 
 const MEASUREMENT_COLORS = {
@@ -29,8 +36,44 @@ const MEASUREMENT_COLORS = {
   height: "#16a34a",
   depth: "#2563eb",
   projection: "#7c3aed",
+  distance: "#111111",
 } as const;
 const MEASUREMENT_LINE_THICKNESS = 0.012;
+type LabelTextureStyle = {
+  canvasHeight: number;
+  canvasWidth: number;
+  fontSize: number;
+  lineWidth: number;
+  radius: number;
+  rectInsetX: number;
+  rectInsetY: number;
+};
+const MEASUREMENT_LABEL_TEXTURE_STYLE = {
+  canvasHeight: 132,
+  canvasWidth: 420,
+  fontSize: 46,
+  lineWidth: 5,
+  radius: 32,
+  rectInsetX: 16,
+  rectInsetY: 22,
+} as const satisfies LabelTextureStyle;
+const PROJECTION_LABEL_TEXTURE_STYLE = {
+  ...MEASUREMENT_LABEL_TEXTURE_STYLE,
+  fontSize: 38,
+} as const satisfies LabelTextureStyle;
+const DISTANCE_LABEL_TEXTURE_STYLE = {
+  ...MEASUREMENT_LABEL_TEXTURE_STYLE,
+  fontSize: 41,
+} as const satisfies LabelTextureStyle;
+const BED_LABEL_TEXTURE_STYLE = {
+  canvasHeight: 104,
+  canvasWidth: 300,
+  fontSize: 46,
+  lineWidth: 5,
+  radius: 28,
+  rectInsetX: 26,
+  rectInsetY: 18,
+} as const satisfies LabelTextureStyle;
 
 type MeasurementAxis = "x" | "y" | "z";
 
@@ -106,15 +149,19 @@ function drawRoundRect(
   context.closePath();
 }
 
-function useMeasurementLabelTexture(text: string, color: string) {
+function useMeasurementLabelTexture(
+  text: string,
+  color: string,
+  style: LabelTextureStyle,
+) {
   const texture = useMemo(() => {
     if (typeof document === "undefined") {
       return null;
     }
 
     const canvas = document.createElement("canvas");
-    const width = 420;
-    const height = 132;
+    const width = style.canvasWidth;
+    const height = style.canvasHeight;
     const context = canvas.getContext("2d");
 
     if (!context) {
@@ -124,14 +171,21 @@ function useMeasurementLabelTexture(text: string, color: string) {
     canvas.width = width;
     canvas.height = height;
     context.clearRect(0, 0, width, height);
-    drawRoundRect(context, 16, 22, width - 32, height - 44, 32);
+    drawRoundRect(
+      context,
+      style.rectInsetX,
+      style.rectInsetY,
+      width - style.rectInsetX * 2,
+      height - style.rectInsetY * 2,
+      style.radius,
+    );
     context.fillStyle = "rgba(253, 252, 248, 0.92)";
     context.fill();
-    context.lineWidth = 5;
+    context.lineWidth = style.lineWidth;
     context.strokeStyle = color;
     context.stroke();
     context.fillStyle = "#22352b";
-    context.font = "700 38px Arial, sans-serif";
+    context.font = `700 ${style.fontSize}px Arial, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(text, width / 2, height / 2 + 1);
@@ -143,7 +197,17 @@ function useMeasurementLabelTexture(text: string, color: string) {
     nextTexture.needsUpdate = true;
 
     return nextTexture;
-  }, [color, text]);
+  }, [
+    color,
+    style.canvasHeight,
+    style.canvasWidth,
+    style.fontSize,
+    style.lineWidth,
+    style.radius,
+    style.rectInsetX,
+    style.rectInsetY,
+    text,
+  ]);
 
   useEffect(
     () => () => {
@@ -158,24 +222,28 @@ function useMeasurementLabelTexture(text: string, color: string) {
 type MeasurementLabelProps = {
   color: string;
   position: readonly [number, number, number];
+  renderOrder?: number;
   scale?: readonly [number, number, number];
+  style?: LabelTextureStyle;
   text: string;
 };
 
 function MeasurementLabel({
   color,
   position,
+  renderOrder = 30,
   scale = [0.64, 0.2, 1],
+  style = MEASUREMENT_LABEL_TEXTURE_STYLE,
   text,
 }: MeasurementLabelProps) {
-  const texture = useMeasurementLabelTexture(text, color);
+  const texture = useMeasurementLabelTexture(text, color, style);
 
   if (!texture) {
     return null;
   }
 
   return (
-    <sprite position={position} scale={scale} renderOrder={30}>
+    <sprite position={position} scale={scale} renderOrder={renderOrder}>
       <spriteMaterial
         map={texture}
         transparent
@@ -186,11 +254,36 @@ function MeasurementLabel({
   );
 }
 
-function WhiteWoodMaterial({ roughness }: { roughness: number }) {
-  const loadedTexture = useLoader(
-    THREE.TextureLoader,
-    VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
+type BedNameLabelProps = {
+  dimensions: VerticalWallBedDimensions;
+  label: string;
+};
+
+function BedNameLabel({ dimensions, label }: BedNameLabelProps) {
+  const { bed } = dimensions;
+  const labelY = bed.length / 2 - bed.pivotOffsetY;
+  const labelZ = bed.panelThickness / 2 + 0.08;
+
+  return (
+    <MeasurementLabel
+      color="#8ca084"
+      position={[0, labelY, labelZ]}
+      renderOrder={35}
+      scale={[0.56, 0.165, 1]}
+      style={BED_LABEL_TEXTURE_STYLE}
+      text={label}
+    />
   );
+}
+
+function WhiteWoodMaterial({
+  roughness,
+  textureUrl,
+}: {
+  roughness: number;
+  textureUrl: string;
+}) {
+  const loadedTexture = useLoader(THREE.TextureLoader, textureUrl);
 
   const whiteWoodTexture = useMemo(() => {
     const texture = loadedTexture.clone();
@@ -215,7 +308,10 @@ function WhiteWoodMaterial({ roughness }: { roughness: number }) {
   );
 }
 
-function Cabinet({ dimensions }: VerticalWallBedDimensionsProps) {
+function Cabinet({
+  dimensions,
+  woodTextureUrl,
+}: VerticalWallBedDimensionsProps & VerticalWallBedWoodProps) {
   const { cabinet } = dimensions;
 
   return (
@@ -236,7 +332,7 @@ function Cabinet({ dimensions }: VerticalWallBedDimensionsProps) {
             cabinet.backPlankDepth,
           ]}
         />
-        <WhiteWoodMaterial roughness={0.82} />
+        <WhiteWoodMaterial roughness={0.82} textureUrl={woodTextureUrl} />
       </mesh>
 
       {[-1, 1].map((side) => (
@@ -253,7 +349,7 @@ function Cabinet({ dimensions }: VerticalWallBedDimensionsProps) {
           <BeveledBoxGeometry
             args={[cabinet.rail, cabinet.height, cabinet.depth]}
           />
-          <WhiteWoodMaterial roughness={0.78} />
+          <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
         </mesh>
       ))}
 
@@ -263,20 +359,23 @@ function Cabinet({ dimensions }: VerticalWallBedDimensionsProps) {
         position={[0, cabinet.height - cabinet.rail / 2, 0]}
       >
         <BeveledBoxGeometry args={[cabinet.width, cabinet.rail, cabinet.depth]} />
-        <WhiteWoodMaterial roughness={0.78} />
+        <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
       </mesh>
 
       <mesh castShadow receiveShadow position={[0, cabinet.baseHeight / 2, 0]}>
         <BeveledBoxGeometry
           args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
         />
-        <WhiteWoodMaterial roughness={0.78} />
+        <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
       </mesh>
     </group>
   );
 }
 
-function BedFrame({ dimensions }: VerticalWallBedDimensionsProps) {
+function BedFrame({
+  dimensions,
+  woodTextureUrl,
+}: VerticalWallBedDimensionsProps & VerticalWallBedWoodProps) {
   const { bed } = dimensions;
   const bedCenterY = bed.length / 2 - bed.pivotOffsetY;
 
@@ -285,7 +384,7 @@ function BedFrame({ dimensions }: VerticalWallBedDimensionsProps) {
       <BeveledBoxGeometry
         args={[bed.width, bed.length, bed.panelThickness]}
       />
-      <WhiteWoodMaterial roughness={0.72} />
+      <WhiteWoodMaterial roughness={0.72} textureUrl={woodTextureUrl} />
     </mesh>
   );
 }
@@ -396,7 +495,16 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
   );
 }
 
-function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
+type MeasurementGuidesProps = VerticalWallBedDimensionsProps & {
+  distanceFromLeftWall?: number;
+  distanceGuideLevel?: number;
+};
+
+function MeasurementGuides({
+  dimensions,
+  distanceFromLeftWall,
+  distanceGuideLevel = 0,
+}: MeasurementGuidesProps) {
   const { bed, cabinet, hinge } = dimensions;
   const frontZ = cabinet.depth / 2 + 0.026;
   const cabinetBackZ = -cabinet.depth / 2;
@@ -409,9 +517,39 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
   const projectionLineX = rightSideX + 0.055;
   const projectionLineY = 0.04;
   const projectionLineZ = cabinetBackZ + projectionLength / 2;
+  const distanceLineY = cabinet.height + 0.22 + distanceGuideLevel * 0.2;
+  const distanceLineZ = frontZ + 0.035;
+  const distanceGuideLength = distanceFromLeftWall ?? 0;
+  const hasDistanceGuide = distanceGuideLength > 0.005;
 
   return (
     <group>
+      {hasDistanceGuide ? (
+        <>
+          <MeasurementLine
+            axis="x"
+            color={MEASUREMENT_COLORS.distance}
+            length={distanceGuideLength}
+            position={[
+              -cabinet.width / 2 - distanceGuideLength / 2,
+              distanceLineY,
+              distanceLineZ,
+            ]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.distance}
+            position={[
+              -cabinet.width / 2 - distanceGuideLength / 2,
+              distanceLineY + 0.13,
+              distanceLineZ + 0.026,
+            ]}
+            scale={[0.78, 0.22, 1]}
+            style={DISTANCE_LABEL_TEXTURE_STYLE}
+            text={`Distance ${formatMeasurementCentimeters(distanceGuideLength)}`}
+          />
+        </>
+      ) : null}
+
       <MeasurementLine
         axis="x"
         color={MEASUREMENT_COLORS.width}
@@ -461,7 +599,8 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
           projectionLineY + 0.12,
           projectionLineZ,
         ]}
-        scale={[0.78, 0.2, 1]}
+        scale={[0.86, 0.22, 1]}
+        style={PROJECTION_LABEL_TEXTURE_STYLE}
         text={`Projection ${formatMeasurementCentimeters(projectionLength)}`}
       />
     </group>
@@ -470,9 +609,13 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
 
 export function VerticalWallBed({
   isOpen,
+  distanceFromLeftWall,
+  distanceGuideLevel = 0,
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
+  label,
   showMeasurements = true,
+  woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
   const { bed, hinge, leg } = dimensions;
   const bedPivot = useRef<THREE.Group>(null);
@@ -493,12 +636,19 @@ export function VerticalWallBed({
 
   return (
     <group>
-      <Cabinet dimensions={dimensions} />
-      {showMeasurements ? <MeasurementGuides dimensions={dimensions} /> : null}
+      <Cabinet dimensions={dimensions} woodTextureUrl={woodTextureUrl} />
+      {showMeasurements ? (
+        <MeasurementGuides
+          dimensions={dimensions}
+          distanceFromLeftWall={distanceFromLeftWall}
+          distanceGuideLevel={distanceGuideLevel}
+        />
+      ) : null}
 
       <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
-        <BedFrame dimensions={dimensions} />
+        <BedFrame dimensions={dimensions} woodTextureUrl={woodTextureUrl} />
         <Mattress dimensions={dimensions} />
+        {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
         <Handle dimensions={dimensions} />
 
         {[-1, 1].map((side) => (
@@ -513,7 +663,10 @@ export function VerticalWallBed({
           >
             <mesh castShadow receiveShadow position={[0, 0, leg.length / 2]}>
               <BeveledBoxGeometry args={[leg.width, leg.depth, leg.length]} />
-              <WhiteWoodMaterial roughness={0.66} />
+              <WhiteWoodMaterial
+                roughness={0.66}
+                textureUrl={woodTextureUrl}
+              />
             </mesh>
           </group>
         ))}
