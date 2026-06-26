@@ -34,8 +34,8 @@ const MEASUREMENT_LINE_THICKNESS = 0.012;
 
 type MeasurementAxis = "x" | "y" | "z";
 
-function formatMeasurementMeters(value: number) {
-  return `${Number(value.toFixed(2))} m`;
+function formatMeasurementCentimeters(value: number) {
+  return `${Number((value * 100).toFixed(1))} cm`;
 }
 
 function getLineGeometryArgs(
@@ -421,7 +421,7 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
       <MeasurementLabel
         color={MEASUREMENT_COLORS.width}
         position={[0, widthLineY - 0.11, frontZ + 0.026]}
-        text={`Width ${formatMeasurementMeters(cabinet.width)}`}
+        text={`Width ${formatMeasurementCentimeters(cabinet.width)}`}
       />
 
       <MeasurementLine
@@ -433,7 +433,7 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
       <MeasurementLabel
         color={MEASUREMENT_COLORS.height}
         position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
-        text={`Height ${formatMeasurementMeters(cabinet.height)}`}
+        text={`Height ${formatMeasurementCentimeters(cabinet.height)}`}
       />
 
       <MeasurementLine
@@ -445,7 +445,7 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
       <MeasurementLabel
         color={MEASUREMENT_COLORS.depth}
         position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
-        text={`Depth ${formatMeasurementMeters(cabinet.depth)}`}
+        text={`Depth ${formatMeasurementCentimeters(cabinet.depth)}`}
       />
 
       <MeasurementLine
@@ -462,7 +462,7 @@ function MeasurementGuides({ dimensions }: VerticalWallBedDimensionsProps) {
           projectionLineZ,
         ]}
         scale={[0.78, 0.2, 1]}
-        text={`Projection ${formatMeasurementMeters(projectionLength)}`}
+        text={`Projection ${formatMeasurementCentimeters(projectionLength)}`}
       />
     </group>
   );

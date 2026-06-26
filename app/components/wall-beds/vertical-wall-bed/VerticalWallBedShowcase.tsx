@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from "react";
 import {
-  WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
+  WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   WallBedScene,
   WALL_BED_SCENE_LAYOUT,
   type WallBedSceneFitBounds,
-  type WallBedWallDimensions,
+  type WallBedRoomDimensions,
 } from "../WallBedScene";
 import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
@@ -23,28 +23,29 @@ const TOGGLE_BUTTON_CLASS =
   "relative z-10 rounded-full px-4 text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-6";
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full px-[clamp(0.5rem,1.5cqw,1rem)] text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-const WALL_DIMENSION_INPUT_CLASS =
-  "min-w-0 flex-1 bg-transparent font-sans text-[0.95rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
+const ROOM_DIMENSION_INPUT_CLASS =
+  "min-w-0 flex-1 bg-transparent text-center font-sans text-[0.78rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
 
 type BedOrientation = "vertical" | "horizontal";
-type WallDimensionId = keyof WallBedWallDimensions;
-type WallDimensionInputValues = Record<WallDimensionId, string>;
-type WallDimensionMinimums = Record<WallDimensionId, number>;
-type WallDimensionValidation = {
+type RoomDimensionId = keyof WallBedRoomDimensions;
+type RoomDimensionInputValues = Record<RoomDimensionId, string>;
+type RoomDimensionMinimums = Record<RoomDimensionId, number>;
+type RoomDimensionValidation = {
   isValid: boolean;
   isEmpty: boolean;
   message: string;
   value: number;
 };
 
-const WALL_DIMENSION_FIELDS = [
-  { id: "length", label: "Wall width" },
-  { id: "height", label: "Wall height" },
+const ROOM_DIMENSION_FIELDS = [
+  { id: "width", label: "Room width" },
+  { id: "depth", label: "Room depth" },
+  { id: "height", label: "Room height" },
 ] as const satisfies ReadonlyArray<{
-  id: WallDimensionId;
+  id: RoomDimensionId;
   label: string;
 }>;
 
@@ -195,43 +196,67 @@ function MeasurementVisibilityToggle({
   );
 }
 
-function formatWallDimensionInputValue(value: number) {
-  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+function formatRoomDimensionInputValue(value: number) {
+  const centimeters = value * 100;
+
+  return Number.isInteger(centimeters)
+    ? String(centimeters)
+    : String(Number(centimeters.toFixed(1)));
 }
 
-function formatMinimumWallDimension(value: number) {
-  return `${Number(value.toFixed(1))} m`;
+function formatMinimumRoomDimension(value: number) {
+  return `${formatRoomDimensionInputValue(value)} cm`;
 }
 
-function roundWallDimensionMinimum(value: number) {
-  return Math.ceil(value * 10) / 10;
+function roundRoomDimensionMinimum(value: number) {
+  return Math.ceil(value * 100) / 100;
 }
 
-function getWallDimensionMinimums(
+function getOpenBedForegroundZ(
   dimensions: VerticalWallBedDimensions,
-): WallDimensionMinimums {
+  wallBedZ: number,
+) {
+  const { bed, hinge } = dimensions;
+  const bedPivotZ = wallBedZ + hinge.z;
+
+  return (
+    bedPivotZ +
+    bed.length -
+    bed.pivotOffsetY +
+    OPEN_BED_CAMERA_FOREGROUND_CLEARANCE
+  );
+}
+
+function getRoomDimensionMinimums(
+  dimensions: VerticalWallBedDimensions,
+  wallBedZ: number,
+): RoomDimensionMinimums {
   const { cabinet } = dimensions;
   const wallRenderScale = WALL_BED_SCENE_LAYOUT.wallRenderScale;
 
   return {
-    length: roundWallDimensionMinimum(
+    width: roundRoomDimensionMinimum(
       (cabinet.width + BED_ROOM_CLEARANCE * 2) / wallRenderScale,
     ),
-    height: roundWallDimensionMinimum(
+    height: roundRoomDimensionMinimum(
       (cabinet.height + BED_ROOM_CLEARANCE) / wallRenderScale,
+    ),
+    depth: roundRoomDimensionMinimum(
+      getOpenBedForegroundZ(dimensions, wallBedZ) -
+        WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
     ),
   };
 }
 
-function parseWallDimensionInput(
+function parseRoomDimensionInput(
   input: string,
   minimumValue: number,
-): WallDimensionValidation {
+): RoomDimensionValidation {
   const normalizedInput = input.trim().replace(",", ".");
   const invalidValue = {
     isValid: false,
     isEmpty: false,
-    message: "Enter meters only.",
+    message: "Enter centimeters only.",
     value: 0,
   };
 
@@ -248,19 +273,7 @@ function parseWallDimensionInput(
     return invalidValue;
   }
 
-  const hasDecimal = normalizedInput.includes(".");
-  const [wholeMeters] = normalizedInput.split(".");
-
-  if (!hasDecimal && wholeMeters.length >= 3) {
-    return {
-      isValid: false,
-      isEmpty: false,
-      message: "Add a decimal for large meter values.",
-      value: 0,
-    };
-  }
-
-  const value = Number(normalizedInput);
+  const value = Number(normalizedInput) / 100;
 
   if (!Number.isFinite(value) || value <= 0) {
     return invalidValue;
@@ -270,7 +283,7 @@ function parseWallDimensionInput(
     return {
       isValid: false,
       isEmpty: false,
-      message: `Needs at least ${formatMinimumWallDimension(minimumValue)}.`,
+      message: `Needs at least ${formatMinimumRoomDimension(minimumValue)}.`,
       value: 0,
     };
   }
@@ -283,64 +296,120 @@ function parseWallDimensionInput(
   };
 }
 
-type WallDimensionControlsProps = {
-  inputValues: WallDimensionInputValues;
-  onInputChange: (dimension: WallDimensionId, value: string) => void;
-  validation: Record<WallDimensionId, WallDimensionValidation>;
+type TopCornerCameraButtonProps = {
+  isActive: boolean;
+  onToggle: () => void;
 };
 
-function WallDimensionControls({
+function TopCornerCameraButton({
+  isActive,
+  onToggle,
+}: TopCornerCameraButtonProps) {
+  return (
+    <button
+      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-14 sm:w-14 ${
+        isActive
+          ? "border-[#8ca084] bg-[#dfe8dc] text-[#22352b]"
+          : "border-[#d3ddd0] bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
+      }`}
+      type="button"
+      aria-label={isActive ? "Reset room camera view" : "View room from top corner"}
+      aria-pressed={isActive}
+      title={isActive ? "Reset room camera view" : "View room from top corner"}
+      onClick={onToggle}
+    >
+      <svg
+        className="h-5 w-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 4H4v4" />
+        <path d="M16 4h4v4" />
+        <path d="M20 16v4h-4" />
+        <path d="M8 20H4v-4" />
+        <path d="M8.5 12h7" />
+      </svg>
+    </button>
+  );
+}
+
+type RoomDimensionControlsProps = {
+  inputValues: RoomDimensionInputValues;
+  isTopCornerViewActive: boolean;
+  onInputChange: (dimension: RoomDimensionId, value: string) => void;
+  onToggleTopCornerView: () => void;
+  validation: Record<RoomDimensionId, RoomDimensionValidation>;
+};
+
+function RoomDimensionControls({
   inputValues,
+  isTopCornerViewActive,
   onInputChange,
+  onToggleTopCornerView,
   validation,
-}: WallDimensionControlsProps) {
+}: RoomDimensionControlsProps) {
   return (
     <div
-      className="grid w-full max-w-[26rem] grid-cols-2 gap-2 sm:gap-3"
-      aria-label="Wall dimensions"
+      className="flex w-full max-w-[30rem] items-start gap-1.5 sm:max-w-[26rem] sm:gap-3"
+      role="group"
+      aria-label="Room measurements"
     >
-      {WALL_DIMENSION_FIELDS.map((field) => {
-        const fieldValidation = validation[field.id];
-        const isInvalid =
-          !fieldValidation.isValid && !fieldValidation.isEmpty;
-        const messageId = `wall-${field.id}-message`;
+      <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 sm:gap-3">
+        {ROOM_DIMENSION_FIELDS.map((field) => {
+          const fieldValidation = validation[field.id];
+          const isInvalid =
+            !fieldValidation.isValid && !fieldValidation.isEmpty;
+          const messageId = `room-${field.id}-message`;
 
-        return (
-          <label key={field.id} className="min-w-0">
-            <span className="mb-2 block px-1 font-sans text-xs font-semibold text-[#596d60]">
-              {field.label}
-            </span>
-            <span
-              className={`flex h-14 items-center gap-1.5 rounded-full border bg-[#fdfcf8] px-3 shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors sm:gap-2 sm:px-4 ${
-                isInvalid
-                  ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
-                  : "border-[#d3ddd0] focus-within:border-[#9aac91] focus-within:ring-2 focus-within:ring-[#dfe8dc]"
-              }`}
-            >
-              <input
-                className={WALL_DIMENSION_INPUT_CLASS}
-                inputMode="decimal"
-                value={inputValues[field.id]}
-                aria-invalid={isInvalid}
-                aria-describedby={messageId}
-                onChange={(event) =>
-                  onInputChange(field.id, event.currentTarget.value)
-                }
-              />
-              <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2.5 py-1 font-sans text-[0.7rem] font-semibold text-[#405a49]">
-                m
+          return (
+            <label key={field.id} className="min-w-0">
+              <span className="mb-1 block px-0.5 font-sans text-[0.58rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-xs">
+                {field.label}
               </span>
-            </span>
-            <span
-              id={messageId}
-              className="block min-h-[1rem] px-1 pt-1 font-sans text-[0.68rem] font-medium leading-tight text-[#9a463a]"
-              aria-live="polite"
-            >
-              {isInvalid ? fieldValidation.message : ""}
-            </span>
-          </label>
-        );
-      })}
+              <span
+                className={`flex h-12 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors sm:h-14 sm:gap-1.5 sm:px-3 ${
+                  isInvalid
+                    ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                    : "border-[#d3ddd0] focus-within:border-[#9aac91] focus-within:ring-2 focus-within:ring-[#dfe8dc]"
+                }`}
+              >
+                <input
+                  className={ROOM_DIMENSION_INPUT_CLASS}
+                  inputMode="decimal"
+                  value={inputValues[field.id]}
+                  aria-invalid={isInvalid}
+                  aria-describedby={messageId}
+                  onChange={(event) =>
+                    onInputChange(field.id, event.currentTarget.value)
+                  }
+                />
+                <span className="shrink-0 rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.58rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+                  cm
+                </span>
+              </span>
+              <span
+                id={messageId}
+                className="block min-h-[1rem] px-1 pt-1 font-sans text-[0.68rem] font-medium leading-tight text-[#9a463a]"
+                aria-live="polite"
+              >
+                {isInvalid ? fieldValidation.message : ""}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+
+      <div className="pt-4 sm:pt-6">
+        <TopCornerCameraButton
+          isActive={isTopCornerViewActive}
+          onToggle={onToggleTopCornerView}
+        />
+      </div>
     </div>
   );
 }
@@ -353,46 +422,50 @@ export function VerticalWallBedShowcase() {
     DEFAULT_VERTICAL_WALL_BED_SIZE,
   );
   const [showMeasurements, setShowMeasurements] = useState(true);
-  const [wallDimensionInputs, setWallDimensionInputs] =
-    useState<WallDimensionInputValues>({
-      length: formatWallDimensionInputValue(
-        WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS.length,
+  const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
+  const [roomDimensionInputs, setRoomDimensionInputs] =
+    useState<RoomDimensionInputValues>({
+      width: formatRoomDimensionInputValue(
+        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.width,
       ),
-      height: formatWallDimensionInputValue(
-        WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS.height,
+      depth: formatRoomDimensionInputValue(
+        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.depth,
+      ),
+      height: formatRoomDimensionInputValue(
+        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.height,
       ),
     });
-  const [wallDimensions, setWallDimensions] = useState<WallBedWallDimensions>({
-    ...WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
+  const [roomDimensions, setRoomDimensions] = useState<WallBedRoomDimensions>({
+    ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   });
   const dimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[selectedSize];
   const { cabinet } = dimensions;
-  const wallDimensionMinimums = getWallDimensionMinimums(dimensions);
-  const safeWallDimensions = {
-    length: Math.max(wallDimensions.length, wallDimensionMinimums.length),
-    height: Math.max(wallDimensions.height, wallDimensionMinimums.height),
-  } satisfies WallBedWallDimensions;
-  const wallDimensionValidation = {
-    length: parseWallDimensionInput(
-      wallDimensionInputs.length,
-      wallDimensionMinimums.length,
-    ),
-    height: parseWallDimensionInput(
-      wallDimensionInputs.height,
-      wallDimensionMinimums.height,
-    ),
-  } satisfies Record<WallDimensionId, WallDimensionValidation>;
   const wallBedZ =
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
     cabinet.depth / 2 +
     CABINET_BACK_WALL_GAP;
+  const roomDimensionMinimums = getRoomDimensionMinimums(dimensions, wallBedZ);
+  const safeRoomDimensions = {
+    width: Math.max(roomDimensions.width, roomDimensionMinimums.width),
+    height: Math.max(roomDimensions.height, roomDimensionMinimums.height),
+    depth: Math.max(roomDimensions.depth, roomDimensionMinimums.depth),
+  } satisfies WallBedRoomDimensions;
+  const roomDimensionValidation = {
+    width: parseRoomDimensionInput(
+      roomDimensionInputs.width,
+      roomDimensionMinimums.width,
+    ),
+    height: parseRoomDimensionInput(
+      roomDimensionInputs.height,
+      roomDimensionMinimums.height,
+    ),
+    depth: parseRoomDimensionInput(
+      roomDimensionInputs.depth,
+      roomDimensionMinimums.depth,
+    ),
+  } satisfies Record<RoomDimensionId, RoomDimensionValidation>;
   const wallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
-    const bedPivotZ = wallBedZ + dimensions.hinge.z;
-    const openBedForegroundZ =
-      bedPivotZ +
-      dimensions.bed.length -
-      dimensions.bed.pivotOffsetY +
-      OPEN_BED_CAMERA_FOREGROUND_CLEARANCE;
+    const openBedForegroundZ = getOpenBedForegroundZ(dimensions, wallBedZ);
     const openBedWidth =
       Math.max(
         dimensions.cabinet.width,
@@ -410,16 +483,16 @@ export function VerticalWallBedShowcase() {
       width: openBedWidth,
     };
   }, [dimensions, wallBedZ]);
-  const updateWallDimensionInput = (
-    dimension: WallDimensionId,
+  const updateRoomDimensionInput = (
+    dimension: RoomDimensionId,
     value: string,
   ) => {
-    const parsedValue = parseWallDimensionInput(
+    const parsedValue = parseRoomDimensionInput(
       value,
-      wallDimensionMinimums[dimension],
+      roomDimensionMinimums[dimension],
     );
 
-    setWallDimensionInputs((currentInputs) => ({
+    setRoomDimensionInputs((currentInputs) => ({
       ...currentInputs,
       [dimension]: value,
     }));
@@ -428,7 +501,7 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    setWallDimensions((currentDimensions) => ({
+    setRoomDimensions((currentDimensions) => ({
       ...currentDimensions,
       [dimension]: parsedValue.value,
     }));
@@ -444,7 +517,8 @@ export function VerticalWallBedShowcase() {
           className="h-full min-h-0 bg-[#fbfaf7]"
           controlsClassName="inset-x-0 top-[2.5%] z-20 flex justify-center px-[4%]"
           fitBounds={wallBedFitBounds}
-          wallDimensions={safeWallDimensions}
+          isTopCornerViewActive={isTopCornerViewActive}
+          roomDimensions={safeRoomDimensions}
           controls={
             <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
@@ -479,10 +553,14 @@ export function VerticalWallBedShowcase() {
           </section>
 
           <section className="flex w-full max-w-[26rem] flex-col gap-3">
-            <WallDimensionControls
-              inputValues={wallDimensionInputs}
-              onInputChange={updateWallDimensionInput}
-              validation={wallDimensionValidation}
+            <RoomDimensionControls
+              inputValues={roomDimensionInputs}
+              isTopCornerViewActive={isTopCornerViewActive}
+              onInputChange={updateRoomDimensionInput}
+              onToggleTopCornerView={() =>
+                setIsTopCornerViewActive((isActive) => !isActive)
+              }
+              validation={roomDimensionValidation}
             />
           </section>
         </div>

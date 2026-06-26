@@ -20,7 +20,8 @@ type WallBedSceneProps = {
   controls?: ReactNode;
   controlsClassName?: string;
   fitBounds?: WallBedSceneFitBounds;
-  wallDimensions?: WallBedWallDimensions;
+  isTopCornerViewActive?: boolean;
+  roomDimensions?: WallBedRoomDimensions;
 };
 
 export type WallBedSceneFitBounds = {
@@ -30,8 +31,9 @@ export type WallBedSceneFitBounds = {
   width: number;
 };
 
-export type WallBedWallDimensions = {
-  length: number;
+export type WallBedRoomDimensions = {
+  width: number;
+  depth: number;
   height: number;
 };
 
@@ -50,14 +52,14 @@ function easeOutSine(value: number) {
 const SCENE_SCALE = 0.6;
 const scaled = (value: number) => value * SCENE_SCALE;
 
-const DEFAULT_ROOM_LENGTH_METERS = scaled(8.5);
-const DEFAULT_ROOM_HEIGHT_METERS = scaled(4);
-const ROOM_WIDTH = DEFAULT_ROOM_LENGTH_METERS;
-const ROOM_DEPTH = scaled(8);
-const ROOM_HEIGHT = DEFAULT_ROOM_HEIGHT_METERS;
+const DEFAULT_ROOM_WIDTH_METERS = 4;
+const DEFAULT_ROOM_HEIGHT_METERS = 2.7;
+const DEFAULT_ROOM_DEPTH_METERS = 4;
+const CAMERA_REFERENCE_ROOM_WIDTH = scaled(8.5);
+const CAMERA_REFERENCE_ROOM_HEIGHT = scaled(4);
+const ROOM_WIDTH = CAMERA_REFERENCE_ROOM_WIDTH;
+const ROOM_HEIGHT = CAMERA_REFERENCE_ROOM_HEIGHT;
 const WALL_SURFACE_Z = scaled(-0.35);
-const ROOM_FRONT_Z = WALL_SURFACE_Z + ROOM_DEPTH;
-const ROOM_CENTER_Z = WALL_SURFACE_Z + ROOM_DEPTH / 2;
 const SCENE_CONTENT_Y_OFFSET = 0.24;
 const SCENE_CONTENT_SCALE = 1;
 const CAMERA_TARGET = [0, 1.24, 0.801] as const;
@@ -68,6 +70,11 @@ const CAMERA_MAX_DISTANCE = 4.75;
 const CAMERA_RESET_DURATION_SECONDS = 0.76;
 const CAMERA_FLOOR_CLEARANCE = 0.14;
 const CAMERA_WALL_CLEARANCE = 0;
+const TOP_CORNER_CAMERA_CLEARANCE = 0.18;
+const TOP_CORNER_CAMERA_BACK_OFFSET = scaled(6.6);
+const TOP_CORNER_CAMERA_MIN_BACK_OFFSET = scaled(2.5);
+const TOP_CORNER_CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
+const TOP_CORNER_CAMERA_MAX_POLAR_ANGLE = Math.PI * 0.92;
 const ROOM_SEAM_BEVEL_SIZE = scaled(0.07);
 const FLOOR_WORLD_Y = SCENE_CONTENT_Y_OFFSET;
 const WALL_WORLD_Z = WALL_SURFACE_Z * SCENE_CONTENT_SCALE;
@@ -104,10 +111,11 @@ const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
 
-export const WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS = {
-  length: DEFAULT_ROOM_LENGTH_METERS,
+export const WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS = {
+  width: DEFAULT_ROOM_WIDTH_METERS,
+  depth: DEFAULT_ROOM_DEPTH_METERS,
   height: DEFAULT_ROOM_HEIGHT_METERS,
-} satisfies WallBedWallDimensions;
+} satisfies WallBedRoomDimensions;
 
 export const WALL_BED_SCENE_LAYOUT = {
   contentScale: SCENE_CONTENT_SCALE,
@@ -118,11 +126,14 @@ export const WALL_BED_SCENE_LAYOUT = {
 } as const;
 
 function createRoomLayout(
-  wallDimensions: WallBedWallDimensions,
+  roomDimensions: WallBedRoomDimensions,
   fitBounds?: WallBedSceneFitBounds,
 ) {
-  const roomWidth = Math.max(0.1, wallDimensions.length);
-  const roomHeight = Math.max(0.1, wallDimensions.height);
+  const roomWidth = Math.max(0.1, roomDimensions.width);
+  const roomHeight = Math.max(0.1, roomDimensions.height);
+  const roomDepth = Math.max(0.1, roomDimensions.depth);
+  const roomCenterZ = WALL_SURFACE_Z + roomDepth / 2;
+  const roomFrontZ = WALL_SURFACE_Z + roomDepth;
   const cameraTarget = [
     CAMERA_TARGET[0],
     FLOOR_WORLD_Y + roomHeight * CAMERA_TARGET_WALL_HEIGHT_RATIO,
@@ -175,16 +186,44 @@ function createRoomLayout(
     cameraTarget[1],
     cameraTarget[2] + cameraMaxDistance,
   ] as const;
+  const topCornerCameraAnchor = new THREE.Vector3(
+    -roomWidth / 2 + TOP_CORNER_CAMERA_CLEARANCE,
+    SCENE_CONTENT_Y_OFFSET +
+      roomHeight * SCENE_CONTENT_SCALE -
+      TOP_CORNER_CAMERA_CLEARANCE,
+    roomFrontZ - TOP_CORNER_CAMERA_CLEARANCE,
+  );
+  const topCornerCameraTarget = [
+    0,
+    FLOOR_WORLD_Y + roomHeight * 0.45,
+    roomCenterZ,
+  ] as const;
+  const topCornerCameraPosition = topCornerCameraAnchor
+    .clone()
+    .sub(new THREE.Vector3(...topCornerCameraTarget))
+    .normalize()
+    .multiplyScalar(TOP_CORNER_CAMERA_BACK_OFFSET)
+    .add(topCornerCameraAnchor);
+  const topCornerCameraPositionTuple = [
+    topCornerCameraPosition.x,
+    topCornerCameraPosition.y,
+    topCornerCameraPosition.z,
+  ] as const;
 
   return {
     roomWidth,
     roomHeight,
+    roomDepth,
     roomHalfWidth: roomWidth / 2,
+    roomCenterZ,
+    roomFrontZ,
     ceilingWorldY,
     cameraTarget,
     cameraInitialPosition,
     cameraMinDistance,
     cameraMaxDistance,
+    topCornerCameraTarget,
+    topCornerCameraPosition: topCornerCameraPositionTuple,
   };
 }
 
@@ -249,6 +288,27 @@ function updateControlBoundaryAngles(orbitControls: OrbitControls) {
   );
 
   orbitControls.minPolarAngle = CAMERA_MIN_POLAR_ANGLE;
+  orbitControls.maxPolarAngle = maxPolarAngle;
+  orbitControls.minAzimuthAngle = -azimuthLimit;
+  orbitControls.maxAzimuthAngle = azimuthLimit;
+}
+
+function updateTopCornerControlBoundaryAngles(orbitControls: OrbitControls) {
+  const { radius } = getCameraSphericalPosition(orbitControls);
+  const maxPolarAngle = Math.max(
+    TOP_CORNER_CAMERA_MIN_POLAR_ANGLE,
+    Math.min(
+      TOP_CORNER_CAMERA_MAX_POLAR_ANGLE,
+      getMaxPolarAngleForRadius(radius, orbitControls.target.y),
+    ),
+  );
+  const azimuthLimit = getAzimuthLimitForRadius(
+    radius,
+    maxPolarAngle,
+    orbitControls.target.z,
+  );
+
+  orbitControls.minPolarAngle = TOP_CORNER_CAMERA_MIN_POLAR_ANGLE;
   orbitControls.maxPolarAngle = maxPolarAngle;
   orbitControls.minAzimuthAngle = -azimuthLimit;
   orbitControls.maxAzimuthAngle = azimuthLimit;
@@ -346,6 +406,9 @@ type CameraControlsProps = {
   cameraMaxDistance: number;
   cameraMinDistance: number;
   cameraTarget: readonly [number, number, number];
+  isTopCornerViewActive: boolean;
+  topCornerCameraPosition: readonly [number, number, number];
+  topCornerCameraTarget: readonly [number, number, number];
 };
 
 function CameraControls({
@@ -353,31 +416,90 @@ function CameraControls({
   cameraMaxDistance,
   cameraMinDistance,
   cameraTarget,
+  isTopCornerViewActive,
+  topCornerCameraPosition,
+  topCornerCameraTarget,
 }: CameraControlsProps) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
-  const resetProgress = useRef(1);
-  const resetStartPosition = useRef(new THREE.Vector3(...cameraInitialPosition));
-  const resetEndPosition = useRef(new THREE.Vector3(...cameraInitialPosition));
+  const isTopCornerViewActiveRef = useRef(isTopCornerViewActive);
+  const transitionProgress = useRef(1);
+  const transitionStartPosition = useRef(
+    new THREE.Vector3(...cameraInitialPosition),
+  );
+  const transitionEndPosition = useRef(
+    new THREE.Vector3(...cameraInitialPosition),
+  );
+  const transitionStartTarget = useRef(new THREE.Vector3(...cameraTarget));
+  const transitionEndTarget = useRef(new THREE.Vector3(...cameraTarget));
+  const currentTarget = useRef(new THREE.Vector3(...cameraTarget));
   const shouldResetOnControlsEnd = useRef(false);
+  const topCornerCameraMaxDistance = Math.max(
+    0.45,
+    Math.hypot(
+      topCornerCameraPosition[0] - topCornerCameraTarget[0],
+      topCornerCameraPosition[1] - topCornerCameraTarget[1],
+      topCornerCameraPosition[2] - topCornerCameraTarget[2],
+    ),
+  );
+  const topCornerCameraMinDistance = Math.max(
+    0.45,
+    topCornerCameraMaxDistance -
+      TOP_CORNER_CAMERA_BACK_OFFSET +
+      TOP_CORNER_CAMERA_MIN_BACK_OFFSET,
+  );
+  const normalViewRef = useRef({
+    maxDistance: cameraMaxDistance,
+    minDistance: cameraMinDistance,
+    position: new THREE.Vector3(...cameraInitialPosition),
+    target: new THREE.Vector3(...cameraTarget),
+  });
+  const topCornerViewRef = useRef({
+    maxDistance: topCornerCameraMaxDistance,
+    minDistance: topCornerCameraMinDistance,
+    position: new THREE.Vector3(...topCornerCameraPosition),
+    target: new THREE.Vector3(...topCornerCameraTarget),
+  });
+
+  const startViewTransition = useCallback(
+    (
+      endPosition: THREE.Vector3,
+      endTarget: THREE.Vector3,
+    ) => {
+      const orbitControls = controls.current;
+
+      transitionStartPosition.current.copy(camera.position);
+      transitionStartTarget.current.copy(
+        orbitControls?.target ?? currentTarget.current,
+      );
+      transitionEndPosition.current.copy(endPosition);
+      transitionEndTarget.current.copy(endTarget);
+      transitionProgress.current = 0;
+
+      if (orbitControls) {
+        orbitControls.enabled = false;
+      }
+    },
+    [camera],
+  );
 
   useEffect(() => {
     const orbitControls = new OrbitControls(camera, gl.domElement);
+    const normalView = normalViewRef.current;
 
-    camera.position.set(...cameraInitialPosition);
-    resetStartPosition.current.set(...cameraInitialPosition);
-    resetEndPosition.current.set(...cameraInitialPosition);
-    orbitControls.target.set(...cameraTarget);
-    orbitControls.target0.set(...cameraTarget);
-    orbitControls.position0.set(...cameraInitialPosition);
+    camera.position.copy(normalView.position);
+    currentTarget.current.copy(normalView.target);
+    orbitControls.target.copy(normalView.target);
+    orbitControls.target0.copy(normalView.target);
+    orbitControls.position0.copy(normalView.position);
     orbitControls.zoom0 = camera.zoom;
     orbitControls.enablePan = false;
     orbitControls.enableRotate = true;
     orbitControls.enableZoom = true;
     orbitControls.enableDamping = true;
     orbitControls.dampingFactor = 0.08;
-    orbitControls.minDistance = cameraMinDistance;
-    orbitControls.maxDistance = cameraMaxDistance;
+    orbitControls.minDistance = normalView.minDistance;
+    orbitControls.maxDistance = normalView.maxDistance;
     updateControlBoundaryAngles(orbitControls);
     orbitControls.update();
 
@@ -386,15 +508,19 @@ function CameraControls({
         return;
       }
 
-      if (resetProgress.current < 1) {
-        resetProgress.current = 1;
+      if (transitionProgress.current < 1) {
+        transitionProgress.current = 1;
+        orbitControls.enabled = true;
         orbitControls.update();
       }
 
-      shouldResetOnControlsEnd.current = true;
+      shouldResetOnControlsEnd.current = !isTopCornerViewActiveRef.current;
     };
     const startCameraReset = () => {
-      if (!shouldResetOnControlsEnd.current) {
+      if (
+        !shouldResetOnControlsEnd.current ||
+        isTopCornerViewActiveRef.current
+      ) {
         return;
       }
 
@@ -405,8 +531,10 @@ function CameraControls({
       orbitControls.enableDamping = false;
       orbitControls.update();
       orbitControls.enableDamping = wasDampingEnabled;
-      resetStartPosition.current.copy(orbitControls.object.position);
-      resetProgress.current = 0;
+      startViewTransition(
+        normalViewRef.current.position,
+        normalViewRef.current.target,
+      );
     };
 
     gl.domElement.addEventListener("pointerdown", handlePointerDown, {
@@ -426,41 +554,115 @@ function CameraControls({
     };
   }, [
     camera,
+    gl,
+    startViewTransition,
+  ]);
+
+  useEffect(() => {
+    const normalView = normalViewRef.current;
+    const topCornerView = topCornerViewRef.current;
+    const orbitControls = controls.current;
+
+    normalView.position.set(...cameraInitialPosition);
+    normalView.target.set(...cameraTarget);
+    normalView.minDistance = cameraMinDistance;
+    normalView.maxDistance = cameraMaxDistance;
+    topCornerView.position.set(...topCornerCameraPosition);
+    topCornerView.target.set(...topCornerCameraTarget);
+    topCornerView.minDistance = topCornerCameraMinDistance;
+    topCornerView.maxDistance = topCornerCameraMaxDistance;
+
+    if (!orbitControls || transitionProgress.current < 1) {
+      return;
+    }
+
+    if (isTopCornerViewActiveRef.current) {
+      orbitControls.minDistance = topCornerView.minDistance;
+      orbitControls.maxDistance = topCornerView.maxDistance;
+      orbitControls.target.copy(topCornerView.target);
+      updateTopCornerControlBoundaryAngles(orbitControls);
+    } else {
+      orbitControls.minDistance = normalView.minDistance;
+      orbitControls.maxDistance = normalView.maxDistance;
+      orbitControls.target.copy(normalView.target);
+      updateControlBoundaryAngles(orbitControls);
+    }
+
+    currentTarget.current.copy(orbitControls.target);
+    orbitControls.update();
+  }, [
     cameraInitialPosition,
     cameraMaxDistance,
     cameraMinDistance,
     cameraTarget,
-    gl,
+    topCornerCameraMaxDistance,
+    topCornerCameraMinDistance,
+    topCornerCameraPosition,
+    topCornerCameraTarget,
   ]);
+
+  useEffect(() => {
+    const orbitControls = controls.current;
+    const wasTopCornerViewActive = isTopCornerViewActiveRef.current;
+
+    isTopCornerViewActiveRef.current = isTopCornerViewActive;
+    shouldResetOnControlsEnd.current = false;
+
+    if (!orbitControls || wasTopCornerViewActive === isTopCornerViewActive) {
+      return;
+    }
+
+    if (isTopCornerViewActive) {
+      orbitControls.minDistance = topCornerViewRef.current.minDistance;
+      orbitControls.maxDistance = topCornerViewRef.current.maxDistance;
+      startViewTransition(
+        topCornerViewRef.current.position,
+        topCornerViewRef.current.target,
+      );
+
+      return;
+    }
+
+    orbitControls.minDistance = normalViewRef.current.minDistance;
+    orbitControls.maxDistance = normalViewRef.current.maxDistance;
+    startViewTransition(
+      normalViewRef.current.position,
+      normalViewRef.current.target,
+    );
+  }, [isTopCornerViewActive, startViewTransition]);
 
   useFrame((_, delta) => {
     if (!controls.current) {
       return;
     }
 
-    controls.current.target.set(...cameraTarget);
-    controls.current.maxDistance = cameraMaxDistance;
-    controls.current.minDistance = cameraMinDistance;
-    updateControlBoundaryAngles(controls.current);
-
-    if (resetProgress.current < 1) {
-      resetProgress.current = Math.min(
+    if (transitionProgress.current < 1) {
+      transitionProgress.current = Math.min(
         1,
-        resetProgress.current + delta / CAMERA_RESET_DURATION_SECONDS,
+        transitionProgress.current + delta / CAMERA_RESET_DURATION_SECONDS,
       );
 
-      const easedProgress = easeOutSine(resetProgress.current);
+      const easedProgress = easeOutSine(transitionProgress.current);
 
       controls.current.object.position.lerpVectors(
-        resetStartPosition.current,
-        resetEndPosition.current,
+        transitionStartPosition.current,
+        transitionEndPosition.current,
         easedProgress,
       );
+      controls.current.target.lerpVectors(
+        transitionStartTarget.current,
+        transitionEndTarget.current,
+        easedProgress,
+      );
+      currentTarget.current.copy(controls.current.target);
       controls.current.object.lookAt(controls.current.target);
 
-      if (resetProgress.current >= 1) {
-        controls.current.object.position.set(...cameraInitialPosition);
+      if (transitionProgress.current >= 1) {
+        controls.current.object.position.copy(transitionEndPosition.current);
+        controls.current.target.copy(transitionEndTarget.current);
+        currentTarget.current.copy(controls.current.target);
         controls.current.object.lookAt(controls.current.target);
+        controls.current.enabled = true;
         shouldResetOnControlsEnd.current = false;
         controls.current.update();
       }
@@ -468,6 +670,22 @@ function CameraControls({
       return;
     }
 
+    if (isTopCornerViewActive) {
+      controls.current.minDistance = topCornerCameraMinDistance;
+      controls.current.maxDistance = topCornerCameraMaxDistance;
+      updateTopCornerControlBoundaryAngles(controls.current);
+      controls.current.update();
+      clampCameraToRoomBounds(controls.current);
+      currentTarget.current.copy(controls.current.target);
+
+      return;
+    }
+
+    controls.current.maxDistance = cameraMaxDistance;
+    controls.current.minDistance = cameraMinDistance;
+    controls.current.target.set(...cameraTarget);
+    currentTarget.current.copy(controls.current.target);
+    updateControlBoundaryAngles(controls.current);
     controls.current.update();
     clampCameraToRoomBounds(controls.current);
   });
@@ -535,6 +753,9 @@ function PlasterMaterial({ color }: { color: string }) {
 
 type RoomSurfacesProps = {
   ceilingWorldY: number;
+  roomCenterZ: number;
+  roomDepth: number;
+  roomFrontZ: number;
   roomHalfWidth: number;
   roomHeight: number;
   roomWidth: number;
@@ -542,6 +763,9 @@ type RoomSurfacesProps = {
 
 function RoomSurfaces({
   ceilingWorldY,
+  roomCenterZ,
+  roomDepth,
+  roomFrontZ,
   roomHalfWidth,
   roomHeight,
   roomWidth,
@@ -561,42 +785,42 @@ function RoomSurfaces({
 
       <mesh
         receiveShadow
-        position={[0, 0, ROOM_CENTER_Z]}
+        position={[0, 0, roomCenterZ]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
-        <planeGeometry args={[roomWidth, ROOM_DEPTH]} />
+        <planeGeometry args={[roomWidth, roomDepth]} />
         <FloorMaterial roomWidth={roomWidth} />
       </mesh>
 
       <mesh
-        position={[0, roomHeight, ROOM_CENTER_Z]}
+        position={[0, roomHeight, roomCenterZ]}
         rotation={[Math.PI / 2, 0, 0]}
       >
-        <planeGeometry args={[roomWidth, ROOM_DEPTH]} />
+        <planeGeometry args={[roomWidth, roomDepth]} />
         <PlasterMaterial color={ROOM_COLORS.ceiling} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[-roomHalfWidth, roomHeight / 2, ROOM_CENTER_Z]}
+        position={[-roomHalfWidth, roomHeight / 2, roomCenterZ]}
         rotation={[0, Math.PI / 2, 0]}
       >
-        <planeGeometry args={[ROOM_DEPTH, roomHeight]} />
+        <planeGeometry args={[roomDepth, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[roomHalfWidth, roomHeight / 2, ROOM_CENTER_Z]}
+        position={[roomHalfWidth, roomHeight / 2, roomCenterZ]}
         rotation={[0, -Math.PI / 2, 0]}
       >
-        <planeGeometry args={[ROOM_DEPTH, roomHeight]} />
+        <planeGeometry args={[roomDepth, roomHeight]} />
         <PlasterMaterial color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
         receiveShadow
-        position={[0, roomHeight / 2, ROOM_FRONT_Z]}
+        position={[0, roomHeight / 2, roomFrontZ]}
         rotation={[0, Math.PI, 0]}
       >
         <planeGeometry args={[roomWidth, roomHeight]} />
@@ -649,14 +873,14 @@ function RoomSurfaces({
             position={[
               side * (roomHalfWidth - seamBevelCenter),
               roomHeight - seamBevelCenter,
-              ROOM_CENTER_Z,
+              roomCenterZ,
             ]}
           >
             <BeveledBoxGeometry
               args={[
                 ROOM_SEAM_BEVEL_SIZE,
                 ROOM_SEAM_BEVEL_SIZE,
-                ROOM_DEPTH,
+                roomDepth,
               ]}
               radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
             />
@@ -669,7 +893,7 @@ function RoomSurfaces({
           position={[
             0,
             roomHeight - seamBevelCenter,
-            ROOM_FRONT_Z - seamBevelCenter,
+            roomFrontZ - seamBevelCenter,
           ]}
         >
           <BeveledBoxGeometry
@@ -691,14 +915,14 @@ function RoomSurfaces({
           position={[
             side * (roomHalfWidth - seamBevelCenter),
             seamBevelCenter,
-            ROOM_CENTER_Z,
+            roomCenterZ,
           ]}
         >
           <BeveledBoxGeometry
             args={[
               ROOM_SEAM_BEVEL_SIZE,
               ROOM_SEAM_BEVEL_SIZE,
-              ROOM_DEPTH,
+              roomDepth,
             ]}
             radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
           />
@@ -708,7 +932,7 @@ function RoomSurfaces({
 
       <mesh
         receiveShadow
-        position={[0, seamBevelCenter, ROOM_FRONT_Z - seamBevelCenter]}
+        position={[0, seamBevelCenter, roomFrontZ - seamBevelCenter]}
       >
         <BeveledBoxGeometry
           args={[
@@ -755,19 +979,28 @@ export function WallBedScene({
   controls,
   controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
   fitBounds,
-  wallDimensions = WALL_BED_SCENE_DEFAULT_WALL_DIMENSIONS,
+  isTopCornerViewActive = false,
+  roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
 }: WallBedSceneProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   const [sceneContentReady, setSceneContentReady] = useState(false);
   const isSceneReady = canvasReady && sceneContentReady;
-  const { height: wallHeight, length: wallLength } = wallDimensions;
+  const {
+    depth: roomDepth,
+    height: roomHeight,
+    width: roomWidth,
+  } = roomDimensions;
   const roomLayout = useMemo(
     () =>
       createRoomLayout(
-        { height: wallHeight, length: wallLength },
+        {
+          depth: roomDepth,
+          height: roomHeight,
+          width: roomWidth,
+        },
         fitBounds,
       ),
-    [fitBounds, wallHeight, wallLength],
+    [fitBounds, roomDepth, roomHeight, roomWidth],
   );
   const markSceneContentReady = useCallback(() => {
     setSceneContentReady(true);
@@ -803,13 +1036,20 @@ export function WallBedScene({
           cameraMaxDistance={roomLayout.cameraMaxDistance}
           cameraMinDistance={roomLayout.cameraMinDistance}
           cameraTarget={roomLayout.cameraTarget}
+          isTopCornerViewActive={isTopCornerViewActive}
+          topCornerCameraPosition={roomLayout.topCornerCameraPosition}
+          topCornerCameraTarget={roomLayout.topCornerCameraTarget}
         />
         <ambientLight color="#fff8ef" intensity={1.65} />
         <directionalLight
           castShadow
           color="#fff4e6"
           intensity={0.35}
-          position={[0, roomLayout.roomHeight + scaled(1.2), ROOM_CENTER_Z]}
+          position={[
+            0,
+            roomLayout.roomHeight + scaled(1.2),
+            roomLayout.roomCenterZ,
+          ]}
           shadow-mapSize={[2048, 2048]}
           shadow-normalBias={0.025}
           shadow-radius={8}
@@ -820,7 +1060,11 @@ export function WallBedScene({
           intensity={1.15}
           angle={0.78}
           penumbra={0.95}
-          position={[0, roomLayout.roomHeight - scaled(0.08), ROOM_CENTER_Z]}
+          position={[
+            0,
+            roomLayout.roomHeight - scaled(0.08),
+            roomLayout.roomCenterZ,
+          ]}
           target-position={[0, 0.95, 0.75]}
           shadow-normalBias={0.025}
           shadow-radius={10}
@@ -832,6 +1076,9 @@ export function WallBedScene({
           <Suspense fallback={null}>
             <RoomSurfaces
               ceilingWorldY={roomLayout.ceilingWorldY}
+              roomCenterZ={roomLayout.roomCenterZ}
+              roomDepth={roomLayout.roomDepth}
+              roomFrontZ={roomLayout.roomFrontZ}
               roomHalfWidth={roomLayout.roomHalfWidth}
               roomHeight={roomLayout.roomHeight}
               roomWidth={roomLayout.roomWidth}
