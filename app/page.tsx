@@ -2,7 +2,7 @@ import { VerticalWallBedShowcase } from "./components/wall-beds/vertical-wall-be
 
 export default function Home() {
   return (
-    <main className="min-h-screen flex-1 bg-background">
+    <main className="h-svh flex-1 overflow-hidden bg-background">
       <VerticalWallBedShowcase />
     </main>
   );
