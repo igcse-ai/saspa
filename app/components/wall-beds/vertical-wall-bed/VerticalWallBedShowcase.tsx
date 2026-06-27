@@ -47,6 +47,7 @@ type BedOrientation = "vertical" | "horizontal";
 type RoomDimensionId = keyof WallBedRoomDimensions;
 type RoomDimensionInputValues = Record<RoomDimensionId, string>;
 type RoomDimensionMinimums = Record<RoomDimensionId, number>;
+type CabinetPlacement = "left" | "top" | "right";
 type RoomDimensionValidation = {
   isValid: boolean;
   isEmpty: boolean;
@@ -102,6 +103,14 @@ const BED_ORIENTATION_OPTIONS = [
   { id: "horizontal", label: "Horizontal" },
 ] as const satisfies ReadonlyArray<{
   id: BedOrientation;
+  label: string;
+}>;
+const CABINET_PLACEMENT_OPTIONS = [
+  { id: "left", label: "Left side" },
+  { id: "top", label: "Top" },
+  { id: "right", label: "Right side" },
+] as const satisfies ReadonlyArray<{
+  id: CabinetPlacement;
   label: string;
 }>;
 const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
@@ -167,7 +176,7 @@ function MeasurementVisibilityToggle({
         type="checkbox"
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
-      <span>Show dimensions</span>
+      <span>Show bed dimensions</span>
     </label>
   );
 }
@@ -502,15 +511,155 @@ function getRoomDimensionMinimums(
   };
 }
 
+function evaluateArithmeticExpression(input: string) {
+  const expression = input.trim().replace(/,/g, ".").replace(/[xX]/g, "*");
+  let index = 0;
+
+  const skipWhitespace = () => {
+    while (/\s/.test(expression[index] ?? "")) {
+      index += 1;
+    }
+  };
+
+  const parseNumber = () => {
+    skipWhitespace();
+
+    const startIndex = index;
+    let hasDigit = false;
+
+    while (/\d/.test(expression[index] ?? "")) {
+      hasDigit = true;
+      index += 1;
+    }
+
+    if (expression[index] === ".") {
+      index += 1;
+
+      while (/\d/.test(expression[index] ?? "")) {
+        hasDigit = true;
+        index += 1;
+      }
+    }
+
+    if (!hasDigit) {
+      return null;
+    }
+
+    const value = Number(expression.slice(startIndex, index));
+
+    return Number.isFinite(value) ? value : null;
+  };
+
+  const parseExpression = (): number | null => {
+    let value = parseTerm();
+
+    if (value === null) {
+      return null;
+    }
+
+    while (true) {
+      skipWhitespace();
+
+      const operator = expression[index];
+
+      if (operator !== "+" && operator !== "-") {
+        return value;
+      }
+
+      index += 1;
+
+      const nextValue = parseTerm();
+
+      if (nextValue === null) {
+        return null;
+      }
+
+      value = operator === "+" ? value + nextValue : value - nextValue;
+    }
+  };
+
+  const parseFactor = (): number | null => {
+    skipWhitespace();
+
+    const operator = expression[index];
+
+    if (operator === "+" || operator === "-") {
+      index += 1;
+
+      const value = parseFactor();
+
+      return value === null ? null : operator === "-" ? -value : value;
+    }
+
+    if (operator === "(") {
+      index += 1;
+
+      const value = parseExpression();
+
+      skipWhitespace();
+
+      if (value === null || expression[index] !== ")") {
+        return null;
+      }
+
+      index += 1;
+
+      return value;
+    }
+
+    return parseNumber();
+  };
+
+  function parseTerm(): number | null {
+    let value = parseFactor();
+
+    if (value === null) {
+      return null;
+    }
+
+    while (true) {
+      skipWhitespace();
+
+      const operator = expression[index];
+
+      if (operator !== "*" && operator !== "/") {
+        return value;
+      }
+
+      index += 1;
+
+      const nextValue = parseFactor();
+
+      if (nextValue === null || (operator === "/" && nextValue === 0)) {
+        return null;
+      }
+
+      value = operator === "*" ? value * nextValue : value / nextValue;
+    }
+  }
+
+  if (!expression) {
+    return null;
+  }
+
+  const value = parseExpression();
+
+  skipWhitespace();
+
+  return value !== null && index === expression.length && Number.isFinite(value)
+    ? value
+    : null;
+}
+
 function parseRoomDimensionInput(
   input: string,
   minimumValue: number,
 ): RoomDimensionValidation {
-  const normalizedInput = input.trim().replace(",", ".");
+  const normalizedInput = input.trim();
   const invalidValue = {
     isValid: false,
     isEmpty: false,
-    message: "Enter centimeters only.",
+    message: "Enter a number.",
     value: 0,
   };
 
@@ -523,11 +672,13 @@ function parseRoomDimensionInput(
     };
   }
 
-  if (!/^\d+(?:\.\d*)?$/.test(normalizedInput)) {
+  const centimeters = evaluateArithmeticExpression(normalizedInput);
+
+  if (centimeters === null) {
     return invalidValue;
   }
 
-  const value = Number(normalizedInput) / 100;
+  const value = centimeters / 100;
 
   if (!Number.isFinite(value) || value <= 0) {
     return invalidValue;
@@ -551,19 +702,15 @@ function parseRoomDimensionInput(
 }
 
 function parseOffsetInput(input: string) {
-  const normalizedInput = input.trim().replace(",", ".");
+  const normalizedInput = input.trim();
 
   if (!normalizedInput) {
     return 0;
   }
 
-  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalizedInput)) {
-    return null;
-  }
+  const value = evaluateArithmeticExpression(normalizedInput);
 
-  const value = Number(normalizedInput);
-
-  return Number.isFinite(value) ? value : null;
+  return value;
 }
 
 function findNextBedPlacementForSize(
@@ -666,7 +813,7 @@ function TopCornerCameraButton({
       onClick={onToggle}
     >
       <svg
-        className="h-5 w-5"
+        className="h-6 w-6 sm:h-7 sm:w-7"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -679,7 +826,11 @@ function TopCornerCameraButton({
         <path d="M16 4h4v4" />
         <path d="M20 16v4h-4" />
         <path d="M8 20H4v-4" />
-        <path d="M8.5 12h7" />
+        <path d="M8 16 16 8" />
+        <path d="M16 8h-4" />
+        <path d="M16 8v4" />
+        <path d="M8 16h4" />
+        <path d="M8 16v-4" />
       </svg>
     </button>
   );
@@ -688,6 +839,7 @@ function TopCornerCameraButton({
 type RoomDimensionControlsProps = {
   inputValues: RoomDimensionInputValues;
   isTopCornerViewActive: boolean;
+  onInputCommit: (dimension: RoomDimensionId) => void;
   onInputChange: (dimension: RoomDimensionId, value: string) => void;
   onToggleTopCornerView: () => void;
   useStackedLayout: boolean;
@@ -697,6 +849,7 @@ type RoomDimensionControlsProps = {
 function RoomDimensionControls({
   inputValues,
   isTopCornerViewActive,
+  onInputCommit,
   onInputChange,
   onToggleTopCornerView,
   useStackedLayout,
@@ -739,13 +892,20 @@ function RoomDimensionControls({
               >
                 <input
                   className={ROOM_DIMENSION_INPUT_CLASS}
-                  inputMode="decimal"
+                  inputMode="text"
                   value={inputValues[field.id]}
                   aria-invalid={isInvalid}
                   aria-describedby={messageId}
+                  onBlur={() => onInputCommit(field.id)}
                   onChange={(event) =>
                     onInputChange(field.id, event.currentTarget.value)
                   }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      onInputCommit(field.id);
+                    }
+                  }}
                 />
                 <span className="shrink-0 rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.58rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
                   cm
@@ -861,7 +1021,7 @@ function PillSelect<TValue extends string>({
 
   return (
     <div
-      className="relative min-w-0"
+      className={`relative min-w-0 ${isOpen ? "z-50" : "z-0"}`}
       onBlur={(event) => {
         const nextFocus = event.relatedTarget;
 
@@ -886,7 +1046,7 @@ function PillSelect<TValue extends string>({
 
       {isOpen ? (
         <div
-          className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-30 overflow-hidden rounded-[1.25rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
+          className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 flex flex-col gap-1 overflow-hidden rounded-[1.25rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
           role="listbox"
           aria-label={ariaLabel}
         >
@@ -1115,6 +1275,99 @@ function TexturePicker({
   );
 }
 
+type CabinetPlacementToggleProps = {
+  onChange: (placement: CabinetPlacement) => void;
+  value: CabinetPlacement;
+};
+
+function CabinetPlacementToggle({
+  onChange,
+  value,
+}: CabinetPlacementToggleProps) {
+  const selectedIndex = Math.max(
+    0,
+    CABINET_PLACEMENT_OPTIONS.findIndex((option) => option.id === value),
+  );
+  const sliderStyle = {
+    left: `calc(${selectedIndex * 33.333333}% + 0.25rem)`,
+    width: "calc(33.333333% - 0.5rem)",
+  } satisfies CSSProperties;
+
+  return (
+    <div
+      className="relative grid h-12 w-full grid-cols-3 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[0.72rem] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)] sm:text-[0.84rem]"
+      role="group"
+      aria-label="Cabinet position"
+    >
+      <span
+        className="absolute inset-y-1 rounded-full bg-[#dfe8dc] transition-[left] duration-300 ease-out"
+        style={sliderStyle}
+        aria-hidden="true"
+      />
+      {CABINET_PLACEMENT_OPTIONS.map((option) => (
+        <button
+          key={option.id}
+          className="relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-1 text-center leading-[1.05] transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-2"
+          type="button"
+          aria-pressed={option.id === value}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type AddCabinetDropdownProps = {
+  bedName: string;
+};
+
+function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [cabinetPlacement, setCabinetPlacement] =
+    useState<CabinetPlacement>("left");
+
+  return (
+    <div
+      className="relative col-start-2 row-start-4 min-w-0"
+      onBlur={(event) => {
+        const nextFocus = event.relatedTarget;
+
+        if (!(nextFocus instanceof Node) || !event.currentTarget.contains(nextFocus)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <button
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-4 font-sans text-sm font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+      >
+        <span>Add cabinet</span>
+        <span className="text-[#6d7d6f]">
+          <ChevronIcon />
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          className="absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
+          role="dialog"
+          aria-label={`${bedName} cabinet options`}
+        >
+          <CabinetPlacementToggle
+            value={cabinetPlacement}
+            onChange={setCabinetPlacement}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 type BedControlCardProps = {
   bed: WallBedConfig;
   bedTextures: BedTextureOption[];
@@ -1170,11 +1423,14 @@ function BedControlCard({
         <CloseIcon />
       </button>
 
-      <div className="col-start-2 row-start-1 pr-2 text-center font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
-        {bed.name}
+      <div className="col-start-2 row-start-1 flex items-center justify-center gap-2 font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
+        <span>{bed.name}</span>
+        <span className="invisible text-[#6d7d6f]" aria-hidden="true">
+          <ChevronIcon />
+        </span>
       </div>
 
-      <div className="col-start-1 row-start-2 flex h-11 items-center justify-center">
+      <div className="col-start-1 row-start-2 flex h-11 translate-y-2 items-center justify-center">
         <TexturePicker
           bedName={bed.name}
           textures={bedTextures}
@@ -1184,7 +1440,7 @@ function BedControlCard({
       </div>
 
       <div
-        className={`col-start-2 row-start-2 grid w-full gap-2.5 ${
+        className={`relative z-20 col-start-2 row-start-2 grid w-full translate-y-2 gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(5.55rem,0.86fr)_minmax(5.55rem,0.86fr)_minmax(8.1rem,1.2fr)]"
@@ -1230,7 +1486,7 @@ function BedControlCard({
             <input
               id={offsetInputId}
               className="min-w-0 flex-1 bg-transparent text-center font-sans text-[clamp(0.66rem,2.35vw,0.8rem)] font-semibold text-[#30483b] outline-none"
-              inputMode="decimal"
+              inputMode="text"
               type="text"
               value={offsetInputValue}
               aria-invalid={Boolean(offsetError)}
@@ -1239,6 +1495,12 @@ function BedControlCard({
               onChange={(event) =>
                 onOffsetInputChange(bed.id, event.currentTarget.value)
               }
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onOffsetInputBlur(bed.id);
+                }
+              }}
             />
             <span className="ml-1 mr-0.5 flex shrink-0 items-center font-sans text-[0.68rem] font-bold leading-none text-[#7a877a]">
               cm
@@ -1262,16 +1524,7 @@ function BedControlCard({
         {offsetError}
       </span>
 
-      <button
-        className="col-start-2 row-start-4 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-4 font-sans text-sm font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        type="button"
-        aria-haspopup="menu"
-      >
-        <span>Add cabinet</span>
-        <span className="text-[#6d7d6f]">
-          <ChevronIcon />
-        </span>
-      </button>
+      <AddCabinetDropdown bedName={bed.name} />
     </article>
   );
 }
@@ -1570,6 +1823,23 @@ export function VerticalWallBedShowcase() {
     );
   }, [beds, safeRoomDimensions.width]);
 
+  const applyRoomDimensionValue = (
+    dimension: RoomDimensionId,
+    value: number,
+  ) => {
+    setRoomDimensions((currentDimensions) => ({
+      ...currentDimensions,
+      [dimension]: value,
+    }));
+
+    if (dimension === "width") {
+      setBeds((currentBeds) =>
+        normalizeBedOffsetsForRoom(currentBeds, value),
+      );
+      setOffsetInputErrors({});
+      setOffsetInputValues({});
+    }
+  };
   const updateRoomDimensionInput = (
     dimension: RoomDimensionId,
     value: string,
@@ -1588,18 +1858,23 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    setRoomDimensions((currentDimensions) => ({
-      ...currentDimensions,
-      [dimension]: parsedValue.value,
-    }));
+    applyRoomDimensionValue(dimension, parsedValue.value);
+  };
+  const commitRoomDimensionInput = (dimension: RoomDimensionId) => {
+    const parsedValue = parseRoomDimensionInput(
+      roomDimensionInputs[dimension],
+      roomDimensionMinimums[dimension],
+    );
 
-    if (dimension === "width") {
-      setBeds((currentBeds) =>
-        normalizeBedOffsetsForRoom(currentBeds, parsedValue.value),
-      );
-      setOffsetInputErrors({});
-      setOffsetInputValues({});
+    if (!parsedValue.isValid) {
+      return;
     }
+
+    applyRoomDimensionValue(dimension, parsedValue.value);
+    setRoomDimensionInputs((currentInputs) => ({
+      ...currentInputs,
+      [dimension]: formatRoomDimensionInputValue(parsedValue.value),
+    }));
   };
   const updateBedOrientation = (
     bedId: number,
@@ -1901,6 +2176,7 @@ export function VerticalWallBedShowcase() {
             <RoomDimensionControls
               inputValues={roomDimensionInputs}
               isTopCornerViewActive={isTopCornerViewActive}
+              onInputCommit={commitRoomDimensionInput}
               onInputChange={updateRoomDimensionInput}
               onToggleTopCornerView={() =>
                 setIsTopCornerViewActive((isActive) => !isActive)
