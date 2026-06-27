@@ -12,8 +12,8 @@ const BASE_HEIGHT = FRAME_THICKNESS;
 
 const HINGE_Y = BASE_HEIGHT + scaled(0.23);
 const HINGE_Z = scaled(0.13);
-const LEG_WIDTH = scaled(0.018);
-const LEG_DEPTH = scaled(0.105);
+const LEG_THICKNESS = scaled(0.018);
+const LEG_FACE_WIDTH = scaled(0.075);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
 const BED_LENGTH =
@@ -33,7 +33,7 @@ export const DEFAULT_VERTICAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);
   const bedWidth =
-    cabinetWidth - RAIL * 2 - LEG_WIDTH * 2 - BED_SIDE_CLEARANCE;
+    cabinetWidth - RAIL * 2 - LEG_THICKNESS * 2 - BED_SIDE_CLEARANCE;
 
   return {
     cabinet: {
@@ -63,10 +63,10 @@ function createVerticalWallBedDimensions(widthCm: number) {
       mattressDrop: scaled(0.05),
     },
     leg: {
-      width: LEG_WIDTH,
-      depth: LEG_DEPTH,
+      width: LEG_THICKNESS,
+      depth: LEG_FACE_WIDTH,
       length: scaled(0.26),
-      yFromBedEnd: scaled(0.38),
+      yFromBedEnd: scaled(0.35),
       mountOffsetZ: scaled(0.005),
     },
     handle: {
