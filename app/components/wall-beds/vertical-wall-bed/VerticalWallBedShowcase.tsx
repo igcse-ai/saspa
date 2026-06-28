@@ -33,8 +33,12 @@ const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full px-[clamp(0.5rem,1.5cqw,1rem)] text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const ROOM_DIMENSION_INPUT_CLASS =
   "min-w-0 flex-1 bg-transparent text-center font-sans text-[0.78rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
+const ROOM_DIMENSION_LABEL_CLASS =
+  "mb-1 block px-0.5 font-sans text-[0.66rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-[0.8rem]";
 const BED_CONTROL_FIELD_CLASS =
   "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
+const BED_PARAMETER_LABEL_CLASS =
+  "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
@@ -880,7 +884,7 @@ function RoomDimensionControls({
 
           return (
             <label key={field.id} className="min-w-0">
-              <span className="mb-1 block px-0.5 font-sans text-[0.58rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-xs">
+              <span className={ROOM_DIMENSION_LABEL_CLASS}>
                 {field.label}
               </span>
               <span
@@ -968,10 +972,17 @@ function ArrowIcon({ direction }: ArrowIconProps) {
   );
 }
 
-function ChevronIcon() {
+type ChevronIconProps = {
+  className?: string;
+  isOpen?: boolean;
+};
+
+function ChevronIcon({ className = "", isOpen = false }: ChevronIconProps) {
   return (
     <svg
-      className="h-4 w-4"
+      className={`h-4 w-4 transition-transform duration-200 ease-out ${
+        isOpen ? "rotate-180" : "rotate-0"
+      } ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -1040,7 +1051,7 @@ function PillSelect<TValue extends string>({
       >
         <span className="truncate">{selectedOption?.label ?? value}</span>
         <span className="shrink-0 text-[#6d7d6f]">
-          <ChevronIcon />
+          <ChevronIcon isOpen={isOpen} />
         </span>
       </button>
 
@@ -1219,14 +1230,18 @@ function TexturePicker({
     <div className="relative flex justify-center">
       <button
         ref={buttonRef}
-        className="h-12 w-12 rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16),0_10px_22px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
+        className="relative h-12 w-12 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16),0_10px_22px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-label={`${bedName} texture`}
         style={texturePreviewStyle(selectedTexture.url)}
         onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
-      />
+      >
+        <span className="pointer-events-none absolute left-1/2 top-[calc(100%+0.1rem)] -translate-x-1/2 text-[#6d7d6f] drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]">
+          <ChevronIcon className="h-3.5 w-3.5" isOpen={isOpen} />
+        </span>
+      </button>
 
       {isOpen && typeof document !== "undefined"
         ? createPortal(
@@ -1330,7 +1345,7 @@ function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
 
   return (
     <div
-      className="relative col-start-2 row-start-4 min-w-0"
+      className="relative col-start-2 row-start-3 min-w-0"
       onBlur={(event) => {
         const nextFocus = event.relatedTarget;
 
@@ -1348,7 +1363,7 @@ function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
       >
         <span>Add cabinet</span>
         <span className="text-[#6d7d6f]">
-          <ChevronIcon />
+          <ChevronIcon isOpen={isOpen} />
         </span>
       </button>
 
@@ -1412,7 +1427,7 @@ function BedControlCard({
   const offsetInputId = `bed-${bed.id}-offset-input`;
 
   return (
-    <article className="relative grid min-h-[8rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-3 pr-10 shadow-[0_18px_42px_rgba(48,72,59,0.13)]">
+    <article className="relative grid min-h-[9.5rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 pr-10 shadow-[0_18px_42px_rgba(48,72,59,0.13)] sm:min-h-[9.75rem] sm:pl-4">
       <button
         className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] shadow-[0_8px_18px_rgba(48,72,59,0.1)] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
@@ -1430,23 +1445,33 @@ function BedControlCard({
         </span>
       </div>
 
-      <div className="col-start-1 row-start-2 flex h-11 translate-y-2 items-center justify-center">
-        <TexturePicker
-          bedName={bed.name}
-          textures={bedTextures}
-          value={bed.textureUrl}
-          onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
-        />
+      <div
+        className={`col-start-1 row-start-2 flex min-w-0 flex-col items-center gap-1.5 ${
+          useStackedLayout ? "self-start" : "self-center"
+        }`}
+      >
+        <span className={`${BED_PARAMETER_LABEL_CLASS} invisible`} aria-hidden="true">
+          Texture
+        </span>
+        <div className="flex h-11 items-center justify-center">
+          <TexturePicker
+            bedName={bed.name}
+            textures={bedTextures}
+            value={bed.textureUrl}
+            onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
+          />
+        </div>
       </div>
 
       <div
-        className={`relative z-20 col-start-2 row-start-2 grid w-full translate-y-2 gap-2.5 ${
+        className={`relative z-20 col-start-2 row-start-2 grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(5.55rem,0.86fr)_minmax(5.55rem,0.86fr)_minmax(8.1rem,1.2fr)]"
         }`}
       >
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
           <PillSelect
             ariaLabel={`${bed.name} type`}
             value={bed.orientation}
@@ -1457,16 +1482,19 @@ function BedControlCard({
           />
         </div>
 
-        <PillSelect
-          ariaLabel={`${bed.name} size`}
-          value={bed.size}
-          options={sizeOptions}
-          onChange={(size) => onSizeChange(bed.id, size)}
-        />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className={BED_PARAMETER_LABEL_CLASS}>Size</span>
+          <PillSelect
+            ariaLabel={`${bed.name} size`}
+            value={bed.size}
+            options={sizeOptions}
+            onChange={(size) => onSizeChange(bed.id, size)}
+          />
+        </div>
 
-        <div className="min-w-0">
-          <label className="sr-only" htmlFor={offsetInputId}>
-            {bed.name} offset
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label className={BED_PARAMETER_LABEL_CLASS} htmlFor={offsetInputId}>
+            Offset
           </label>
           <span
             className={`flex h-11 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1.5 shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors ${
@@ -1518,7 +1546,11 @@ function BedControlCard({
       </div>
 
       <span
-        className="col-start-2 row-start-3 min-h-[0.72rem] px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
+        className={
+          offsetError
+            ? "col-start-2 row-start-2 self-end px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
+            : "sr-only"
+        }
         aria-live="polite"
       >
         {offsetError}
