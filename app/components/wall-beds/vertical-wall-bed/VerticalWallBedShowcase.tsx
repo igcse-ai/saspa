@@ -39,6 +39,10 @@ const BED_CONTROL_FIELD_CLASS =
   "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
+const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
+const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
+const OFFSET_INPUT_MAX_FONT_SIZE_PX = 12.8;
+const OFFSET_INPUT_MIN_FONT_SIZE_PX = 6.5;
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
@@ -173,7 +177,7 @@ function MeasurementVisibilityToggle({
   onChange,
 }: MeasurementVisibilityToggleProps) {
   return (
-    <label className="flex w-full max-w-[32rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b]">
+    <label className="flex w-full max-w-[32rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b] lg:max-w-[36rem]">
       <input
         checked={isChecked}
         className="h-4 w-4 accent-[#8ca084]"
@@ -861,7 +865,7 @@ function RoomDimensionControls({
 }: RoomDimensionControlsProps) {
   return (
     <div
-      className={`flex w-full max-w-[32rem] ${
+      className={`flex w-full max-w-[32rem] lg:max-w-[36rem] ${
         useStackedLayout
           ? "flex-col items-stretch gap-2.5"
           : "items-start gap-1 sm:gap-2"
@@ -1021,6 +1025,113 @@ type PillSelectProps<TValue extends string> = {
   value: TValue;
 };
 
+type AdaptivePillLabelProps = {
+  text: string;
+};
+
+function AdaptivePillLabel({ text }: AdaptivePillLabelProps) {
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [fontSize, setFontSize] = useState(PILL_LABEL_MAX_FONT_SIZE_PX);
+
+  const updateFontSize = useCallback(() => {
+    const container = containerRef.current;
+    const textElement = textRef.current;
+
+    if (!container || !textElement) {
+      return;
+    }
+
+    const availableWidth = container.clientWidth;
+
+    if (availableWidth <= 0) {
+      return;
+    }
+
+    const computedStyle = window.getComputedStyle(textElement);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    let textWidthAtMaxFontSize = textElement.scrollWidth;
+
+    if (context) {
+      context.font = `${computedStyle.fontStyle} ${computedStyle.fontWeight} ${PILL_LABEL_MAX_FONT_SIZE_PX}px ${computedStyle.fontFamily}`;
+      textWidthAtMaxFontSize = context.measureText(text).width + 1;
+    }
+
+    const nextFontSize =
+      textWidthAtMaxFontSize <= availableWidth
+        ? PILL_LABEL_MAX_FONT_SIZE_PX
+        : Math.max(
+            PILL_LABEL_MIN_FONT_SIZE_PX,
+            Math.min(
+              PILL_LABEL_MAX_FONT_SIZE_PX,
+              (availableWidth / textWidthAtMaxFontSize) *
+                PILL_LABEL_MAX_FONT_SIZE_PX,
+            ),
+          );
+
+    setFontSize((currentFontSize) =>
+      Math.abs(currentFontSize - nextFontSize) < 0.2
+        ? currentFontSize
+        : nextFontSize,
+    );
+  }, [text]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    let animationFrameId: number | null = null;
+
+    const scheduleFontSizeUpdate = () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      animationFrameId = requestAnimationFrame(() => {
+        animationFrameId = null;
+        updateFontSize();
+      });
+    };
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(scheduleFontSizeUpdate);
+
+    scheduleFontSizeUpdate();
+
+    if (container) {
+      resizeObserver?.observe(container);
+    }
+
+    window.addEventListener("resize", scheduleFontSizeUpdate);
+    window.visualViewport?.addEventListener("resize", scheduleFontSizeUpdate);
+
+    return () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", scheduleFontSizeUpdate);
+      window.visualViewport?.removeEventListener(
+        "resize",
+        scheduleFontSizeUpdate,
+      );
+    };
+  }, [updateFontSize]);
+
+  return (
+    <span ref={containerRef} className="min-w-0 flex-1 overflow-hidden">
+      <span
+        ref={textRef}
+        className="block truncate whitespace-nowrap text-center leading-none"
+        style={{ fontSize: `${fontSize}px` }}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
 function PillSelect<TValue extends string>({
   ariaLabel,
   onChange,
@@ -1029,6 +1140,7 @@ function PillSelect<TValue extends string>({
 }: PillSelectProps<TValue>) {
   const [isOpen, setIsOpen] = useState(false);
   const selectedOption = options.find((option) => option.value === value);
+  const selectedLabel = selectedOption?.label ?? value;
 
   return (
     <div
@@ -1047,9 +1159,10 @@ function PillSelect<TValue extends string>({
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        title={selectedLabel}
         onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
       >
-        <span className="truncate">{selectedOption?.label ?? value}</span>
+        <AdaptivePillLabel text={selectedLabel} />
         <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon isOpen={isOpen} />
         </span>
@@ -1101,6 +1214,134 @@ function PillSelect<TValue extends string>({
         </div>
       ) : null}
     </div>
+  );
+}
+
+type AdaptiveOffsetInputProps = {
+  ariaLabel: string;
+  id: string;
+  isInvalid: boolean;
+  onBlur: () => void;
+  onChange: (value: string) => void;
+  value: string;
+};
+
+function AdaptiveOffsetInput({
+  ariaLabel,
+  id,
+  isInvalid,
+  onBlur,
+  onChange,
+  value,
+}: AdaptiveOffsetInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fontSize, setFontSize] = useState(OFFSET_INPUT_MAX_FONT_SIZE_PX);
+
+  const updateFontSize = useCallback(() => {
+    const input = inputRef.current;
+
+    if (!input) {
+      return;
+    }
+
+    const availableWidth = input.clientWidth;
+
+    if (availableWidth <= 0) {
+      return;
+    }
+
+    const measuredText = value.trim() || "0";
+    const computedStyle = window.getComputedStyle(input);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    let textWidthAtMaxFontSize = input.scrollWidth;
+
+    if (context) {
+      context.font = `${computedStyle.fontStyle} ${computedStyle.fontWeight} ${OFFSET_INPUT_MAX_FONT_SIZE_PX}px ${computedStyle.fontFamily}`;
+      textWidthAtMaxFontSize = context.measureText(measuredText).width + 1;
+    }
+
+    const nextFontSize =
+      textWidthAtMaxFontSize <= availableWidth
+        ? OFFSET_INPUT_MAX_FONT_SIZE_PX
+        : Math.max(
+            OFFSET_INPUT_MIN_FONT_SIZE_PX,
+            Math.min(
+              OFFSET_INPUT_MAX_FONT_SIZE_PX,
+              (availableWidth / textWidthAtMaxFontSize) *
+                OFFSET_INPUT_MAX_FONT_SIZE_PX,
+            ),
+          );
+
+    setFontSize((currentFontSize) =>
+      Math.abs(currentFontSize - nextFontSize) < 0.2
+        ? currentFontSize
+        : nextFontSize,
+    );
+  }, [value]);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    let animationFrameId: number | null = null;
+
+    const scheduleFontSizeUpdate = () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      animationFrameId = requestAnimationFrame(() => {
+        animationFrameId = null;
+        updateFontSize();
+      });
+    };
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(scheduleFontSizeUpdate);
+
+    scheduleFontSizeUpdate();
+
+    if (input) {
+      resizeObserver?.observe(input);
+    }
+
+    window.addEventListener("resize", scheduleFontSizeUpdate);
+    window.visualViewport?.addEventListener("resize", scheduleFontSizeUpdate);
+
+    return () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", scheduleFontSizeUpdate);
+      window.visualViewport?.removeEventListener(
+        "resize",
+        scheduleFontSizeUpdate,
+      );
+    };
+  }, [updateFontSize]);
+
+  return (
+    <input
+      ref={inputRef}
+      id={id}
+      className="min-w-0 flex-1 bg-transparent text-center font-sans font-semibold leading-none text-[#30483b] outline-none"
+      inputMode="text"
+      type="text"
+      value={value}
+      aria-invalid={isInvalid}
+      aria-label={ariaLabel}
+      style={{ fontSize: `${fontSize}px` }}
+      onBlur={onBlur}
+      onChange={(event) => onChange(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          onBlur();
+        }
+      }}
+    />
   );
 }
 
@@ -1511,24 +1752,13 @@ function BedControlCard({
             >
               <ArrowIcon direction="left" />
             </button>
-            <input
+            <AdaptiveOffsetInput
               id={offsetInputId}
-              className="min-w-0 flex-1 bg-transparent text-center font-sans text-[clamp(0.66rem,2.35vw,0.8rem)] font-semibold text-[#30483b] outline-none"
-              inputMode="text"
-              type="text"
               value={offsetInputValue}
-              aria-invalid={Boolean(offsetError)}
               aria-label={`${bed.name} position in centimeters from the left wall`}
+              isInvalid={Boolean(offsetError)}
               onBlur={() => onOffsetInputBlur(bed.id)}
-              onChange={(event) =>
-                onOffsetInputChange(bed.id, event.currentTarget.value)
-              }
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  onOffsetInputBlur(bed.id);
-                }
-              }}
+              onChange={(value) => onOffsetInputChange(bed.id, value)}
             />
             <span className="ml-1 mr-0.5 flex shrink-0 items-center font-sans text-[0.68rem] font-bold leading-none text-[#7a877a]">
               cm
@@ -1597,7 +1827,7 @@ function BedControls({
   useStackedLayout,
 }: BedControlsProps) {
   return (
-    <section className="flex w-full max-w-[32rem] flex-col gap-3">
+    <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
       <div className="flex flex-col gap-3">
         {beds.map((bed) => (
           <BedControlCard
@@ -2199,9 +2429,9 @@ export function VerticalWallBedShowcase() {
       <aside className="flex min-h-0 w-full min-w-0 flex-1 lg:mt-0 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
         <div
           ref={parameterPanelRef}
-          className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-16 pt-4 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 sm:pt-8 lg:mx-0 lg:max-h-[calc(100svh-2rem)]"
+          className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-16 pt-4 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 sm:pt-8 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]"
         >
-          <section className="flex w-full max-w-[32rem] flex-col gap-3">
+          <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
             <h2 className="px-1 font-sans text-sm font-bold text-[#22352b]">
               Room dimensions
             </h2>
