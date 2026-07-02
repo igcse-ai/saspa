@@ -1572,7 +1572,7 @@ function TexturePicker({
     <div className="relative flex justify-center">
       <button
         ref={buttonRef}
-        className="relative h-12 w-12 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
+        className="relative h-11 w-11 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_2px_rgba(255,255,255,0.55),inset_0_-2px_4px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
