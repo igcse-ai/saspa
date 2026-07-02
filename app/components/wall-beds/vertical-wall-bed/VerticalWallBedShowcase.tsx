@@ -71,6 +71,12 @@ const BED_CONTROL_GRID_GAP_PX = 10;
 const CABINET_DROPDOWN_HORIZONTAL_INSET_PX = 32;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
+const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
+  single: 225,
+  twin: 275,
+  queen: 330,
+  simple: 275,
+} satisfies Record<VerticalWallBedSize, number>;
 
 type BedOrientation = WallBedOrientation;
 type RoomDimensionId = keyof WallBedRoomDimensions;
@@ -91,6 +97,23 @@ type WallBedConfig = {
   size: VerticalWallBedSize;
   offsetCm: number;
   textureUrl: string;
+};
+type OrderReviewChildItem = {
+  id: string;
+  label: string;
+  priceKwd: number;
+};
+type OrderReviewBedItem = {
+  id: string;
+  name: string;
+  description: string;
+  basePriceKwd: number;
+  childItems: OrderReviewChildItem[];
+  subtotalKwd: number;
+};
+type OrderReviewSummary = {
+  bedItems: OrderReviewBedItem[];
+  totalKwd: number;
 };
 type BedInterval = {
   center: number;
@@ -229,6 +252,55 @@ function formatOffsetCentimeters(value: number) {
 
 function formatTextureDisplayName(filename: string) {
   return filename.replace(/\.[^/.]+$/, "");
+}
+
+function formatKwdPrice(value: number) {
+  return `${value.toLocaleString("en-US")} KWD`;
+}
+
+function getOrientationLabel(orientation: BedOrientation) {
+  return (
+    WALL_BED_ORIENTATION_OPTIONS.find((option) => option.id === orientation)
+      ?.label ?? orientation
+  );
+}
+
+function getSizeLabel(size: VerticalWallBedSize) {
+  return (
+    VERTICAL_WALL_BED_SIZE_OPTIONS.find((option) => option.id === size)
+      ?.label ?? size
+  );
+}
+
+function getWallBedBasePriceKwd(bed: WallBedConfig) {
+  return WALL_BED_BASE_PRICE_BY_SIZE_KWD[bed.size];
+}
+
+function createOrderReviewBedItem(bed: WallBedConfig): OrderReviewBedItem {
+  const childItems: OrderReviewChildItem[] = [];
+  const basePriceKwd = getWallBedBasePriceKwd(bed);
+
+  return {
+    id: `bed-${bed.id}`,
+    name: bed.name,
+    description: `${getOrientationLabel(bed.orientation)} ${getSizeLabel(
+      bed.size,
+    )}`,
+    basePriceKwd,
+    childItems,
+    subtotalKwd:
+      basePriceKwd +
+      childItems.reduce((total, item) => total + item.priceKwd, 0),
+  };
+}
+
+function createOrderReviewSummary(beds: WallBedConfig[]): OrderReviewSummary {
+  const bedItems = beds.map(createOrderReviewBedItem);
+
+  return {
+    bedItems,
+    totalKwd: bedItems.reduce((total, item) => total + item.subtotalKwd, 0),
+  };
 }
 
 function isBedTextureOption(value: unknown): value is BedTextureOption {
@@ -1053,15 +1125,26 @@ function ArrowIcon({ direction }: ArrowIconProps) {
 
 type ChevronIconProps = {
   className?: string;
+  direction?: "down" | "right" | "up";
   isOpen?: boolean;
 };
 
-function ChevronIcon({ className = "", isOpen = false }: ChevronIconProps) {
+function ChevronIcon({
+  className = "",
+  direction = "down",
+  isOpen = false,
+}: ChevronIconProps) {
+  const effectiveDirection = isOpen ? "up" : direction;
+  const rotationClass =
+    effectiveDirection === "right"
+      ? "rotate-[270deg]"
+      : effectiveDirection === "up"
+        ? "rotate-180"
+        : "rotate-0";
+
   return (
     <svg
-      className={`h-4 w-4 transition-transform duration-200 ease-out ${
-        isOpen ? "rotate-180" : "rotate-0"
-      } ${className}`}
+      className={`h-4 w-4 transition-transform duration-200 ease-out ${rotationClass} ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -2148,27 +2231,154 @@ function BedControls({
   );
 }
 
-function PricePaySection() {
+type PricePaySectionProps = {
+  beds: WallBedConfig[];
+};
+
+function PricePaySection({ beds }: PricePaySectionProps) {
+  const reviewRootRef = useRef<HTMLDivElement>(null);
+  const reviewButtonRef = useRef<HTMLButtonElement>(null);
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const orderReview = useMemo(() => createOrderReviewSummary(beds), [beds]);
+
+  useEffect(() => {
+    if (!isReviewOpen) {
+      return;
+    }
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (
+        target instanceof Node &&
+        !reviewRootRef.current?.contains(target)
+      ) {
+        setIsReviewOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsReviewOpen(false);
+        reviewButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isReviewOpen]);
+
   return (
     <section
       className="w-full shrink-0 px-5 pt-3 sm:px-8"
       aria-label="Price and payment"
     >
-      <div className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-4 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
+      <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
         <div className="min-w-0">
           <span className="block font-sans text-xs font-semibold leading-none text-[#6b7a6b]">
             Total
           </span>
           <span className="mt-1 block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
-            200 KWD
+            {formatKwdPrice(orderReview.totalKwd)}
           </span>
         </div>
-        <button
-          className="h-12 shrink-0 cursor-pointer rounded-full bg-[#30483b] px-8 font-sans text-base font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
-          type="button"
+        <div
+          ref={reviewRootRef}
+          className="relative ml-auto flex shrink-0 items-center justify-end gap-3"
         >
-          Order
-        </button>
+          <button
+            ref={reviewButtonRef}
+            className="flex h-10 cursor-pointer items-center gap-1.5 px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+            type="button"
+            aria-controls={isReviewOpen ? "wall-bed-order-review" : undefined}
+            aria-expanded={isReviewOpen}
+            aria-haspopup="dialog"
+            onClick={() => setIsReviewOpen((currentIsOpen) => !currentIsOpen)}
+          >
+            <span>Review order</span>
+            <span className="text-[#6d7d6f]">
+              <ChevronIcon
+                className="h-3.5 w-3.5"
+                direction={isReviewOpen ? "down" : "up"}
+              />
+            </span>
+          </button>
+
+          {isReviewOpen ? (
+            <div
+              id="wall-bed-order-review"
+              className="absolute bottom-[calc(100%+0.65rem)] right-0 z-[1200] w-[min(20rem,calc(100vw-2rem))] rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+              role="dialog"
+              aria-label="Order review"
+            >
+              <div className="max-h-[min(18rem,55svh)] overflow-y-auto pr-1 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]">
+                {orderReview.bedItems.length > 0 ? (
+                  orderReview.bedItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="border-t border-[#d8e2d4] px-1 py-2 first:border-t-0 first:pt-0"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate font-sans text-sm font-bold leading-tight text-[#22352b]">
+                            {item.name}
+                          </span>
+                          <span className="mt-0.5 block truncate font-sans text-[0.72rem] font-semibold leading-tight text-[#6b7a6b]">
+                            {item.description}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-sans text-sm font-bold text-[#30483b]">
+                          {formatKwdPrice(item.basePriceKwd)}
+                        </span>
+                      </div>
+
+                      {item.childItems.length > 0 ? (
+                        <div className="mt-2 space-y-1 border-l border-[#d8e2d4] pl-3">
+                          {item.childItems.map((childItem) => (
+                            <div
+                              key={childItem.id}
+                              className="flex items-start justify-between gap-3 font-sans text-xs font-semibold text-[#596d60]"
+                            >
+                              <span className="min-w-0 truncate">
+                                {childItem.label}
+                              </span>
+                              <span className="shrink-0">
+                                {formatKwdPrice(childItem.priceKwd)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <p className="px-1 py-3 font-sans text-sm font-semibold text-[#6b7a6b]">
+                    No beds selected
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-2 flex items-center justify-between gap-4 border-t border-[#d8e2d4] px-1 pt-3 font-sans text-sm font-bold text-[#22352b]">
+                <span>Total</span>
+                <span>{formatKwdPrice(orderReview.totalKwd)}</span>
+              </div>
+            </div>
+          ) : null}
+
+          <button
+            className="h-12 shrink-0 cursor-pointer rounded-full bg-[#30483b] px-8 font-sans text-base font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+            type="button"
+            onClick={() => setIsReviewOpen(false)}
+          >
+            Order
+          </button>
+        </div>
       </div>
     </section>
   );
@@ -2877,7 +3087,7 @@ export function VerticalWallBedShowcase() {
             />
           </div>
 
-          <PricePaySection />
+          <PricePaySection beds={beds} />
         </div>
       </aside>
     </div>
