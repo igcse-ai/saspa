@@ -23,12 +23,36 @@ export const VERTICAL_WALL_BED_SIZE_OPTIONS = [
   { id: "single", label: "Single", widthCm: 104 },
   { id: "twin", label: "Twin", widthCm: 134 },
   { id: "queen", label: "Queen", widthCm: 174 },
+  { id: "simple", label: "Simple", widthCm: 134 },
 ] as const;
 
 export type VerticalWallBedSize =
   (typeof VERTICAL_WALL_BED_SIZE_OPTIONS)[number]["id"];
 
 export const DEFAULT_VERTICAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
+
+export const WALL_BED_ORIENTATION_OPTIONS = [
+  { id: "vertical", label: "Vertical" },
+  { id: "horizontal", label: "Horizontal" },
+] as const;
+
+export type WallBedOrientation =
+  (typeof WALL_BED_ORIENTATION_OPTIONS)[number]["id"];
+
+export const WALL_BED_CABINET_PLACEMENT_OPTIONS = [
+  { id: "left", label: "Left side" },
+  { id: "top", label: "Top" },
+  { id: "right", label: "Right side" },
+] as const;
+
+export type WallBedCabinetPlacement =
+  (typeof WALL_BED_CABINET_PLACEMENT_OPTIONS)[number]["id"];
+
+export const WALL_BED_CABINET_OPTIONS = [
+  { id: "cabinet-1", label: "Cabinet 1" },
+  { id: "cabinet-2", label: "Cabinet 2" },
+  { id: "cabinet-3", label: "Cabinet 3" },
+] as const;
 
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);
@@ -89,6 +113,7 @@ export const VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE = {
   single: createVerticalWallBedDimensions(104),
   twin: createVerticalWallBedDimensions(134),
   queen: createVerticalWallBedDimensions(174),
+  simple: createVerticalWallBedDimensions(134),
 } satisfies Record<VerticalWallBedSize, VerticalWallBedDimensions>;
 
 export const VERTICAL_WALL_BED_DIMENSIONS =
@@ -105,8 +130,10 @@ export const VERTICAL_WALL_BED_COLORS = {
 
 export const VERTICAL_WALL_BED_ASSETS = {
   bedTextureFolderUrl: "/textures/bed",
+  cabinetThumbnailFolderUrl: "/thumbnails/cabinets",
   mattressTextureUrl: "/textures/matress%20texture.png",
   mattressTextureRepeat: [0.9, 1.8] as const,
+  typeThumbnailFolderUrl: "/thumbnails/types",
   whiteWoodTextureUrl: "/textures/bed/white%20wood.png",
   whiteWoodTextureRepeat: [0.24, 0.38] as const,
 } as const;

@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -22,6 +23,11 @@ import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
+  WALL_BED_CABINET_OPTIONS,
+  WALL_BED_CABINET_PLACEMENT_OPTIONS,
+  WALL_BED_ORIENTATION_OPTIONS,
+  type WallBedCabinetPlacement,
+  type WallBedOrientation,
   type VerticalWallBedDimensions,
   type VerticalWallBedSize,
 } from "./constants";
@@ -36,13 +42,23 @@ const ROOM_DIMENSION_INPUT_CLASS =
 const ROOM_DIMENSION_LABEL_CLASS =
   "mb-1 block px-0.5 font-sans text-[0.66rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-[0.8rem]";
 const BED_CONTROL_FIELD_CLASS =
-  "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
+  "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
+const BED_OPTION_PALETTE_CLASS =
+  "fixed z-[1100] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]";
+const BED_OPTION_GRID_CLASS =
+  "mt-3 grid grid-cols-3 gap-2";
+const BED_OPTION_BUTTON_CLASS =
+  "min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]";
+const BED_OPTION_THUMBNAIL_CLASS =
+  "block aspect-square w-full rounded-lg border border-[#c4d0bc] bg-white";
+const BED_OPTION_LABEL_CLASS =
+  "mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight text-[#30483b]";
 const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
-const OFFSET_INPUT_MAX_FONT_SIZE_PX = 12.8;
-const OFFSET_INPUT_MIN_FONT_SIZE_PX = 6.5;
+const OFFSET_INPUT_MAX_FONT_SIZE_PX = 16;
+const OFFSET_INPUT_MIN_FONT_SIZE_PX = 9;
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
@@ -50,12 +66,18 @@ const OFFSET_STEP_CM = 5;
 const BED_INTERVAL_EPSILON = 0.0001;
 const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
 const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
+const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
+const BED_CONTROL_GRID_GAP_PX = 10;
+const CABINET_DROPDOWN_HORIZONTAL_INSET_PX = 32;
+const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
+  'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 
-type BedOrientation = "vertical" | "horizontal";
+type BedOrientation = WallBedOrientation;
 type RoomDimensionId = keyof WallBedRoomDimensions;
 type RoomDimensionInputValues = Record<RoomDimensionId, string>;
 type RoomDimensionMinimums = Record<RoomDimensionId, number>;
-type CabinetPlacement = "left" | "top" | "right";
+type CabinetPlacement = WallBedCabinetPlacement;
+type CabinetOptionId = (typeof WALL_BED_CABINET_OPTIONS)[number]["id"];
 type RoomDimensionValidation = {
   isValid: boolean;
   isEmpty: boolean;
@@ -86,16 +108,20 @@ type NewBedPlacement = {
   offsetCm: number;
   size: VerticalWallBedSize;
 };
-type PillSelectOption<TValue extends string> = {
-  disabled?: boolean;
-  disabledReason?: string;
-  label: string;
-  value: TValue;
-};
 type BedTextureOption = {
   id: string;
   name: string;
   url: string;
+};
+type ThumbnailUrlMap = Record<string, string>;
+type WallBedThumbnailGroups = {
+  cabinets: Record<CabinetPlacement, ThumbnailUrlMap>;
+  types: Record<BedOrientation, ThumbnailUrlMap>;
+};
+type ParameterDragScrollState = {
+  pointerId: number;
+  scrollTop: number;
+  startY: number;
 };
 
 const ROOM_DIMENSION_FIELDS = [
@@ -106,22 +132,8 @@ const ROOM_DIMENSION_FIELDS = [
   id: RoomDimensionId;
   label: string;
 }>;
-const BED_ORIENTATION_OPTIONS = [
-  { id: "vertical", label: "Vertical" },
-  { id: "horizontal", label: "Horizontal" },
-] as const satisfies ReadonlyArray<{
-  id: BedOrientation;
-  label: string;
-}>;
-const CABINET_PLACEMENT_OPTIONS = [
-  { id: "left", label: "Left side" },
-  { id: "top", label: "Top" },
-  { id: "right", label: "Right side" },
-] as const satisfies ReadonlyArray<{
-  id: CabinetPlacement;
-  label: string;
-}>;
 const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
+const WALL_BED_THUMBNAILS_ENDPOINT = "/api/wall-bed-thumbnails";
 const DEFAULT_BED_TEXTURE_OPTION = {
   id: "white wood.png",
   name: "white wood.png",
@@ -137,7 +149,7 @@ type OpenCloseToggleProps = {
 function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
   return (
     <div
-      className="relative grid h-[clamp(2.15rem,6.5cqw,3.25rem)] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.8cqw,0.95rem)] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)]"
+      className="relative grid h-[clamp(2.15rem,6.5cqw,3.25rem)] w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[clamp(0.68rem,1.8cqw,0.95rem)] font-semibold text-[#30483b]"
       role="group"
       aria-label="Bed position"
     >
@@ -241,6 +253,70 @@ function parseBedTextureOptions(payload: unknown) {
   const textures = (payload as { textures?: unknown }).textures;
 
   return Array.isArray(textures) ? textures.filter(isBedTextureOption) : [];
+}
+
+function createEmptyWallBedThumbnailGroups(): WallBedThumbnailGroups {
+  return {
+    cabinets: {
+      left: {},
+      right: {},
+      top: {},
+    },
+    types: {
+      horizontal: {},
+      vertical: {},
+    },
+  };
+}
+
+function isThumbnailUrlMap(value: unknown): value is ThumbnailUrlMap {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  return Object.values(value).every((url) => typeof url === "string");
+}
+
+function parseWallBedThumbnailGroups(payload: unknown): WallBedThumbnailGroups {
+  const emptyGroups = createEmptyWallBedThumbnailGroups();
+
+  if (!payload || typeof payload !== "object") {
+    return emptyGroups;
+  }
+
+  const thumbnailGroups = payload as {
+    cabinets?: Record<string, unknown>;
+    types?: Record<string, unknown>;
+  };
+
+  return {
+    cabinets: {
+      left: isThumbnailUrlMap(thumbnailGroups.cabinets?.left)
+        ? thumbnailGroups.cabinets.left
+        : {},
+      right: isThumbnailUrlMap(thumbnailGroups.cabinets?.right)
+        ? thumbnailGroups.cabinets.right
+        : {},
+      top: isThumbnailUrlMap(thumbnailGroups.cabinets?.top)
+        ? thumbnailGroups.cabinets.top
+        : {},
+    },
+    types: {
+      horizontal: isThumbnailUrlMap(thumbnailGroups.types?.horizontal)
+        ? thumbnailGroups.types.horizontal
+        : {},
+      vertical: isThumbnailUrlMap(thumbnailGroups.types?.vertical)
+        ? thumbnailGroups.types.vertical
+        : {},
+    },
+  };
+}
+
+function shouldIgnoreParameterDragScroll(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    Boolean(target.closest(PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR))
+  );
 }
 
 function createDefaultBed(
@@ -809,7 +885,7 @@ function TopCornerCameraButton({
 }: TopCornerCameraButtonProps) {
   return (
     <button
-      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-14 sm:w-14 ${
+      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-14 sm:w-14 ${
         isActive
           ? "border-[#8ca084] bg-[#dfe8dc] text-[#22352b]"
           : "border-[#d3ddd0] bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
@@ -817,7 +893,6 @@ function TopCornerCameraButton({
       type="button"
       aria-label={isActive ? "Reset room camera view" : "View room from top corner"}
       aria-pressed={isActive}
-      title={isActive ? "Reset room camera view" : "View room from top corner"}
       onClick={onToggle}
     >
       <svg
@@ -892,7 +967,7 @@ function RoomDimensionControls({
                 {field.label}
               </span>
               <span
-                className={`flex h-12 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors sm:h-14 sm:gap-1.5 sm:px-3 ${
+                className={`flex h-12 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:h-14 sm:gap-1.5 sm:px-3 ${
                   isInvalid
                     ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
                     : "border-[#d3ddd0] focus-within:border-[#9aac91] focus-within:ring-2 focus-within:ring-[#dfe8dc]"
@@ -1018,13 +1093,6 @@ function CloseIcon() {
   );
 }
 
-type PillSelectProps<TValue extends string> = {
-  ariaLabel: string;
-  onChange: (value: TValue) => void;
-  options: Array<PillSelectOption<TValue>>;
-  value: TValue;
-};
-
 type AdaptivePillLabelProps = {
   text: string;
 };
@@ -1123,97 +1191,12 @@ function AdaptivePillLabel({ text }: AdaptivePillLabelProps) {
     <span ref={containerRef} className="min-w-0 flex-1 overflow-hidden">
       <span
         ref={textRef}
-        className="block truncate whitespace-nowrap text-center leading-none"
+        className="block truncate whitespace-nowrap text-center leading-[1.2]"
         style={{ fontSize: `${fontSize}px` }}
       >
         {text}
       </span>
     </span>
-  );
-}
-
-function PillSelect<TValue extends string>({
-  ariaLabel,
-  onChange,
-  options,
-  value,
-}: PillSelectProps<TValue>) {
-  const [isOpen, setIsOpen] = useState(false);
-  const selectedOption = options.find((option) => option.value === value);
-  const selectedLabel = selectedOption?.label ?? value;
-
-  return (
-    <div
-      className={`relative min-w-0 ${isOpen ? "z-50" : "z-0"}`}
-      onBlur={(event) => {
-        const nextFocus = event.relatedTarget;
-
-        if (!(nextFocus instanceof Node) || !event.currentTarget.contains(nextFocus)) {
-          setIsOpen(false);
-        }
-      }}
-    >
-      <button
-        className={BED_CONTROL_FIELD_CLASS}
-        type="button"
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label={ariaLabel}
-        title={selectedLabel}
-        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
-      >
-        <AdaptivePillLabel text={selectedLabel} />
-        <span className="shrink-0 text-[#6d7d6f]">
-          <ChevronIcon isOpen={isOpen} />
-        </span>
-      </button>
-
-      {isOpen ? (
-        <div
-          className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 flex flex-col gap-1 overflow-hidden rounded-[1.25rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
-          role="listbox"
-          aria-label={ariaLabel}
-        >
-          {options.map((option) => {
-            const isSelected = option.value === value;
-
-            return (
-              <button
-                key={option.value}
-                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-full px-3 text-left font-sans text-[0.8rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
-                  option.disabled
-                    ? "cursor-not-allowed text-[#a5aca0]"
-                    : isSelected
-                      ? "bg-[#dfe8dc] text-[#22352b]"
-                      : "text-[#30483b] hover:bg-[#eef3eb]"
-                }`}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                aria-disabled={option.disabled}
-                disabled={option.disabled}
-                title={option.disabledReason}
-                onClick={() => {
-                  if (option.disabled) {
-                    return;
-                  }
-
-                  onChange(option.value);
-                  setIsOpen(false);
-                }}
-              >
-                <span>{option.label}</span>
-                {option.disabledReason ? (
-                  <span className="shrink-0 text-[0.66rem] font-bold text-[#b86a5d]">
-                    {option.disabledReason}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -1356,6 +1339,41 @@ type TexturePalettePosition = {
   maxHeight: number;
   top: number;
 };
+type FloatingDropdownPosition = TexturePalettePosition & {
+  width: number;
+};
+
+function getFloatingDropdownPosition(
+  triggerBounds: DOMRect,
+  preferredWidth: number,
+  preferredLeft: number,
+): FloatingDropdownPosition {
+  const viewportPadding = FLOATING_DROPDOWN_VIEWPORT_PADDING_PX;
+  const availableWidth = Math.max(
+    triggerBounds.width,
+    window.innerWidth - viewportPadding * 2,
+  );
+  const width = Math.min(Math.max(triggerBounds.width, preferredWidth), availableWidth);
+  const maxLeft = Math.max(
+    viewportPadding,
+    window.innerWidth - width - viewportPadding,
+  );
+  const left = Math.min(Math.max(viewportPadding, preferredLeft), maxLeft);
+  const preferredMaxHeight = 420;
+  const spaceBelow = window.innerHeight - triggerBounds.bottom - viewportPadding;
+  const maxHeight = Math.max(
+    180,
+    Math.min(preferredMaxHeight, spaceBelow),
+  );
+  const top = triggerBounds.bottom + 8;
+
+  return {
+    left,
+    maxHeight,
+    top,
+    width,
+  };
+}
 
 function TexturePicker({
   bedName,
@@ -1471,7 +1489,7 @@ function TexturePicker({
     <div className="relative flex justify-center">
       <button
         ref={buttonRef}
-        className="relative h-12 w-12 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16),0_10px_22px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
+        className="relative h-12 w-12 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_4px_rgba(255,255,255,0.55),inset_0_-5px_8px_rgba(48,72,59,0.16)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -1479,7 +1497,7 @@ function TexturePicker({
         style={texturePreviewStyle(selectedTexture.url)}
         onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
       >
-        <span className="pointer-events-none absolute left-1/2 top-[calc(100%+0.1rem)] -translate-x-1/2 text-[#6d7d6f] drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]">
+        <span className="pointer-events-none absolute left-1/2 top-[calc(100%+0.1rem)] -translate-x-1/2 text-[#6d7d6f]">
           <ChevronIcon className="h-3.5 w-3.5" isOpen={isOpen} />
         </span>
       </button>
@@ -1488,7 +1506,7 @@ function TexturePicker({
         ? createPortal(
             <div
               ref={paletteRef}
-              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 shadow-[0_18px_44px_rgba(48,72,59,0.18)] [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]"
+              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]"
               style={paletteStyle}
               role="listbox"
               aria-label={`${bedName} textures`}
@@ -1512,7 +1530,7 @@ function TexturePicker({
                       }}
                     >
                       <span
-                        className="block aspect-square w-full rounded-lg border border-[#c4d0bc] shadow-[0_8px_16px_rgba(48,72,59,0.12)]"
+                        className="block aspect-square w-full rounded-lg border border-[#c4d0bc]"
                         style={texturePreviewStyle(texture.url)}
                         aria-hidden="true"
                       />
@@ -1531,36 +1549,58 @@ function TexturePicker({
   );
 }
 
-type CabinetPlacementToggleProps = {
-  onChange: (placement: CabinetPlacement) => void;
-  value: CabinetPlacement;
+function createThumbnailPreviewStyle(thumbnailUrl?: string) {
+  return thumbnailUrl
+    ? ({
+        backgroundImage: `url("${thumbnailUrl}")`,
+        backgroundPosition: "center",
+        backgroundSize: "cover",
+      } satisfies CSSProperties)
+    : undefined;
+}
+
+type PaletteSegmentedToggleProps<TValue extends string> = {
+  ariaLabel: string;
+  onChange: (value: TValue) => void;
+  options: ReadonlyArray<{
+    id: TValue;
+    label: string;
+  }>;
+  value: TValue;
 };
 
-function CabinetPlacementToggle({
+function PaletteSegmentedToggle<TValue extends string>({
+  ariaLabel,
   onChange,
+  options,
   value,
-}: CabinetPlacementToggleProps) {
+}: PaletteSegmentedToggleProps<TValue>) {
   const selectedIndex = Math.max(
     0,
-    CABINET_PLACEMENT_OPTIONS.findIndex((option) => option.id === value),
+    options.findIndex((option) => option.id === value),
   );
+  const optionWidth = 100 / options.length;
   const sliderStyle = {
-    left: `calc(${selectedIndex * 33.333333}% + 0.25rem)`,
-    width: "calc(33.333333% - 0.5rem)",
+    left: `calc(${selectedIndex * optionWidth}% + 0.25rem)`,
+    width: `calc(${optionWidth}% - 0.5rem)`,
+  } satisfies CSSProperties;
+  const gridStyle = {
+    gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
   } satisfies CSSProperties;
 
   return (
     <div
-      className="relative grid h-12 w-full grid-cols-3 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[0.72rem] font-semibold text-[#30483b] shadow-[0_14px_32px_rgba(48,72,59,0.13)] sm:text-[0.84rem]"
+      className="relative grid h-12 w-full overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[0.72rem] font-semibold text-[#30483b] sm:text-[0.84rem]"
+      style={gridStyle}
       role="group"
-      aria-label="Cabinet position"
+      aria-label={ariaLabel}
     >
       <span
         className="absolute inset-y-1 rounded-full bg-[#dfe8dc] transition-[left] duration-300 ease-out"
         style={sliderStyle}
         aria-hidden="true"
       />
-      {CABINET_PLACEMENT_OPTIONS.map((option) => (
+      {options.map((option) => (
         <button
           key={option.id}
           className="relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-1 text-center leading-[1.05] transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-2"
@@ -1575,14 +1615,234 @@ function CabinetPlacementToggle({
   );
 }
 
-type AddCabinetDropdownProps = {
+type WallBedTypeDropdownProps = {
   bedName: string;
+  onOrientationChange: (orientation: BedOrientation) => void;
+  onSizeChange: (size: VerticalWallBedSize) => void;
+  orientation: BedOrientation;
+  size: VerticalWallBedSize;
+  sizeAvailability: Record<VerticalWallBedSize, boolean>;
+  thumbnails: WallBedThumbnailGroups["types"];
+  useStackedLayout: boolean;
 };
 
-function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
+function WallBedTypeDropdown({
+  bedName,
+  onOrientationChange,
+  onSizeChange,
+  orientation,
+  size,
+  sizeAvailability,
+  thumbnails,
+  useStackedLayout,
+}: WallBedTypeDropdownProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [palettePosition, setPalettePosition] =
+    useState<FloatingDropdownPosition>({
+      left: 0,
+      maxHeight: 360,
+      top: 0,
+      width: 320,
+    });
+  const selectedOrientationLabel =
+    WALL_BED_ORIENTATION_OPTIONS.find((option) => option.id === orientation)
+      ?.label ?? orientation;
+  const selectedSizeLabel =
+    VERTICAL_WALL_BED_SIZE_OPTIONS.find((option) => option.id === size)?.label ??
+    size;
+  const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
+  const currentThumbnails = thumbnails[orientation] ?? {};
+  const updatePalettePosition = useCallback(() => {
+    const button = buttonRef.current;
+
+    if (!button) {
+      return;
+    }
+
+    const buttonBounds = button.getBoundingClientRect();
+    const preferredWidth = useStackedLayout
+      ? buttonBounds.width + CABINET_DROPDOWN_HORIZONTAL_INSET_PX * 2
+      : buttonBounds.width * 2 +
+        BED_CONTROL_GRID_GAP_PX +
+        CABINET_DROPDOWN_HORIZONTAL_INSET_PX * 2;
+    const preferredLeft =
+      buttonBounds.left - CABINET_DROPDOWN_HORIZONTAL_INSET_PX;
+
+    setPalettePosition(
+      getFloatingDropdownPosition(buttonBounds, preferredWidth, preferredLeft),
+    );
+  }, [useStackedLayout]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    updatePalettePosition();
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Node)) {
+        return;
+      }
+
+      if (
+        buttonRef.current?.contains(target) ||
+        paletteRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setIsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("resize", updatePalettePosition);
+    window.addEventListener("scroll", updatePalettePosition, true);
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      window.removeEventListener("resize", updatePalettePosition);
+      window.removeEventListener("scroll", updatePalettePosition, true);
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen, updatePalettePosition]);
+  const paletteStyle = {
+    left: `${palettePosition.left}px`,
+    maxHeight: `${palettePosition.maxHeight}px`,
+    top: `${palettePosition.top}px`,
+    width: `${palettePosition.width}px`,
+  } satisfies CSSProperties;
+
+  return (
+    <div className={`relative min-w-0 ${isOpen ? "z-[1100]" : "z-0"}`}>
+      <button
+        ref={buttonRef}
+        className={BED_CONTROL_FIELD_CLASS}
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        aria-label={`${bedName} type`}
+        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+      >
+        <AdaptivePillLabel text={selectedLabel} />
+        <span className="shrink-0 text-[#6d7d6f]">
+          <ChevronIcon isOpen={isOpen} />
+        </span>
+      </button>
+
+      {isOpen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={paletteRef}
+              className={BED_OPTION_PALETTE_CLASS}
+              style={paletteStyle}
+              role="dialog"
+              aria-label={`${bedName} type options`}
+            >
+              <PaletteSegmentedToggle
+                ariaLabel={`${bedName} orientation`}
+                value={orientation}
+                options={WALL_BED_ORIENTATION_OPTIONS}
+                onChange={onOrientationChange}
+              />
+
+              <div className={BED_OPTION_GRID_CLASS}>
+                {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
+                  const isSelected = option.id === size;
+                  const isAvailable = sizeAvailability[option.id];
+                  const thumbnailUrl = currentThumbnails[option.label];
+
+                  return (
+                    <button
+                      key={option.id}
+                      className={`${BED_OPTION_BUTTON_CLASS} ${
+                        !isAvailable
+                          ? "cursor-not-allowed opacity-55"
+                          : isSelected
+                            ? "bg-[#dfe8dc]"
+                            : "hover:bg-[#eef3eb]"
+                      }`}
+                      type="button"
+                      aria-disabled={!isAvailable}
+                      aria-pressed={isSelected}
+                      disabled={!isAvailable}
+                      onClick={() => {
+                        if (!isAvailable) {
+                          return;
+                        }
+
+                        onSizeChange(option.id);
+                        setIsOpen(false);
+                      }}
+                    >
+                      <span
+                        className={BED_OPTION_THUMBNAIL_CLASS}
+                        style={createThumbnailPreviewStyle(thumbnailUrl)}
+                        aria-hidden="true"
+                      />
+                      <span className={BED_OPTION_LABEL_CLASS}>
+                        {option.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+type CabinetPlacementToggleProps = {
+  onChange: (placement: CabinetPlacement) => void;
+  value: CabinetPlacement;
+};
+
+function CabinetPlacementToggle({
+  onChange,
+  value,
+}: CabinetPlacementToggleProps) {
+  return (
+    <PaletteSegmentedToggle
+      ariaLabel="Cabinet position"
+      value={value}
+      options={WALL_BED_CABINET_PLACEMENT_OPTIONS}
+      onChange={onChange}
+    />
+  );
+}
+
+type AddCabinetDropdownProps = {
+  bedName: string;
+  thumbnails: WallBedThumbnailGroups["cabinets"];
+};
+
+function AddCabinetDropdown({
+  bedName,
+  thumbnails,
+}: AddCabinetDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [cabinetPlacement, setCabinetPlacement] =
     useState<CabinetPlacement>("left");
+  const [selectedCabinetId, setSelectedCabinetId] = useState<CabinetOptionId>(
+    WALL_BED_CABINET_OPTIONS[0].id,
+  );
+  const currentThumbnails = thumbnails[cabinetPlacement] ?? {};
 
   return (
     <div
@@ -1596,7 +1856,7 @@ function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
       }}
     >
       <button
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-4 font-sans text-sm font-bold text-[#30483b] shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-4 font-sans text-sm font-bold text-[#30483b] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="dialog"
@@ -1610,7 +1870,7 @@ function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
 
       {isOpen ? (
         <div
-          className="absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_44px_rgba(48,72,59,0.18)]"
+          className="absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3"
           role="dialog"
           aria-label={`${bedName} cabinet options`}
         >
@@ -1618,6 +1878,34 @@ function AddCabinetDropdown({ bedName }: AddCabinetDropdownProps) {
             value={cabinetPlacement}
             onChange={setCabinetPlacement}
           />
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {WALL_BED_CABINET_OPTIONS.map((option) => {
+              const isSelected = option.id === selectedCabinetId;
+              const thumbnailUrl = currentThumbnails[option.label];
+
+              return (
+                <button
+                  key={option.id}
+                  className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                    isSelected ? "bg-[#dfe8dc]" : "hover:bg-[#eef3eb]"
+                  }`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedCabinetId(option.id)}
+                >
+                  <span
+                    className="block aspect-square w-full rounded-lg border border-[#c4d0bc] bg-white"
+                    style={createThumbnailPreviewStyle(thumbnailUrl)}
+                    aria-hidden="true"
+                  />
+                  <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight text-[#30483b]">
+                    {option.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>
@@ -1637,6 +1925,7 @@ type BedControlCardProps = {
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
   onTextureChange: (bedId: number, textureUrl: string) => void;
   sizeAvailability: Record<VerticalWallBedSize, boolean>;
+  thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
 };
 
@@ -1653,27 +1942,17 @@ function BedControlCard({
   onSizeChange,
   onTextureChange,
   sizeAvailability,
+  thumbnails,
   useStackedLayout,
 }: BedControlCardProps) {
-  const orientationOptions = BED_ORIENTATION_OPTIONS.map((option) => ({
-    label: option.label,
-    value: option.id,
-  }));
-  const sizeOptions = VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => ({
-    disabled: !sizeAvailability[option.id],
-    disabledReason: sizeAvailability[option.id] ? undefined : "Insufficient space",
-    label: option.label,
-    value: option.id,
-  }));
   const offsetInputId = `bed-${bed.id}-offset-input`;
 
   return (
-    <article className="relative grid min-h-[9.5rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 pr-10 shadow-[0_18px_42px_rgba(48,72,59,0.13)] sm:min-h-[9.75rem] sm:pl-4">
+    <article className="relative grid min-h-[9.5rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 pr-10 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.75rem] sm:pl-4">
       <button
-        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] shadow-[0_8px_18px_rgba(48,72,59,0.1)] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-label={`Remove ${bed.name}`}
-        title={`Remove ${bed.name}`}
         onClick={() => onRemove(bed.id)}
       >
         <CloseIcon />
@@ -1708,37 +1987,31 @@ function BedControlCard({
         className={`relative z-20 col-start-2 row-start-2 grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
-            : "grid-cols-[minmax(5.55rem,0.86fr)_minmax(5.55rem,0.86fr)_minmax(8.1rem,1.2fr)]"
+            : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
         }`}
       >
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
-          <PillSelect
-            ariaLabel={`${bed.name} type`}
-            value={bed.orientation}
-            options={orientationOptions}
-            onChange={(orientation) =>
+          <WallBedTypeDropdown
+            bedName={bed.name}
+            orientation={bed.orientation}
+            size={bed.size}
+            sizeAvailability={sizeAvailability}
+            thumbnails={thumbnails.types}
+            useStackedLayout={useStackedLayout}
+            onOrientationChange={(orientation) =>
               onOrientationChange(bed.id, orientation)
             }
-          />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className={BED_PARAMETER_LABEL_CLASS}>Size</span>
-          <PillSelect
-            ariaLabel={`${bed.name} size`}
-            value={bed.size}
-            options={sizeOptions}
-            onChange={(size) => onSizeChange(bed.id, size)}
+            onSizeChange={(size) => onSizeChange(bed.id, size)}
           />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <label className={BED_PARAMETER_LABEL_CLASS} htmlFor={offsetInputId}>
-            Offset
+            Bed offset
           </label>
           <span
-            className={`flex h-11 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1.5 shadow-[0_10px_22px_rgba(48,72,59,0.1)] transition-colors ${
+            className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
               offsetError
                 ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
                 : "border-[#ccd9c8] focus-within:border-[#8ca084]"
@@ -1755,12 +2028,12 @@ function BedControlCard({
             <AdaptiveOffsetInput
               id={offsetInputId}
               value={offsetInputValue}
-              aria-label={`${bed.name} position in centimeters from the left wall`}
+              ariaLabel={`${bed.name} position in centimeters from the left wall`}
               isInvalid={Boolean(offsetError)}
               onBlur={() => onOffsetInputBlur(bed.id)}
               onChange={(value) => onOffsetInputChange(bed.id, value)}
             />
-            <span className="ml-1 mr-0.5 flex shrink-0 items-center font-sans text-[0.68rem] font-bold leading-none text-[#7a877a]">
+            <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
               cm
             </span>
             <button
@@ -1786,7 +2059,10 @@ function BedControlCard({
         {offsetError}
       </span>
 
-      <AddCabinetDropdown bedName={bed.name} />
+      <AddCabinetDropdown
+        bedName={bed.name}
+        thumbnails={thumbnails.cabinets}
+      />
     </article>
   );
 }
@@ -1806,6 +2082,7 @@ type BedControlsProps = {
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
   onTextureChange: (bedId: number, textureUrl: string) => void;
   roomWidth: number;
+  thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
 };
 
@@ -1824,6 +2101,7 @@ function BedControls({
   onSizeChange,
   onTextureChange,
   roomWidth,
+  thumbnails,
   useStackedLayout,
 }: BedControlsProps) {
   return (
@@ -1844,20 +2122,20 @@ function BedControls({
             onSizeChange={onSizeChange}
             onTextureChange={onTextureChange}
             sizeAvailability={getBedSizeAvailability(beds, bed, roomWidth)}
+            thumbnails={thumbnails}
             useStackedLayout={useStackedLayout}
           />
         ))}
       </div>
 
       <button
-        className={`h-12 w-full rounded-full border px-4 font-sans text-sm font-bold shadow-[0_14px_32px_rgba(48,72,59,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+        className={`h-12 w-full rounded-full border px-4 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
           canAddBed
-            ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] hover:bg-[#eef3eb]"
-            : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394] shadow-none"
+            ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] hover:bg-[#eef3eb]"
+            : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
         }`}
         type="button"
         aria-disabled={!canAddBed}
-        title={canAddBed ? "Add bed" : "Insufficient space"}
         onClick={() => {
           if (canAddBed) {
             onAddBed();
@@ -1870,13 +2148,42 @@ function BedControls({
   );
 }
 
+function PricePaySection() {
+  return (
+    <section
+      className="w-full shrink-0 px-5 pt-3 sm:px-8"
+      aria-label="Price and payment"
+    >
+      <div className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-4 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
+        <div className="min-w-0">
+          <span className="block font-sans text-xs font-semibold leading-none text-[#6b7a6b]">
+            Total
+          </span>
+          <span className="mt-1 block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
+            200 KWD
+          </span>
+        </div>
+        <button
+          className="h-12 shrink-0 cursor-pointer rounded-full bg-[#30483b] px-8 font-sans text-base font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+          type="button"
+        >
+          Order
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function VerticalWallBedShowcase() {
   const { isOpen, open, close } = useVerticalWallBedControls();
   const parameterPanelRef = useRef<HTMLDivElement>(null);
+  const parameterDragScrollRef = useRef<ParameterDragScrollState | null>(null);
   const [beds, setBeds] = useState<WallBedConfig[]>(() => [createDefaultBed(1)]);
   const [bedTextures, setBedTextures] = useState<BedTextureOption[]>([
     DEFAULT_BED_TEXTURE_OPTION,
   ]);
+  const [wallBedThumbnails, setWallBedThumbnails] =
+    useState<WallBedThumbnailGroups>(() => createEmptyWallBedThumbnailGroups());
   const [offsetInputErrors, setOffsetInputErrors] = useState<
     Record<number, string>
   >({});
@@ -1885,6 +2192,8 @@ export function VerticalWallBedShowcase() {
   >({});
   const [showMeasurements, setShowMeasurements] = useState(true);
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
+  const [isParameterDragScrolling, setIsParameterDragScrolling] =
+    useState(false);
   const [useStackedParameterControls, setUseStackedParameterControls] =
     useState(false);
   const [roomDimensionInputs, setRoomDimensionInputs] =
@@ -1971,6 +2280,36 @@ export function VerticalWallBedShowcase() {
         "resize",
         scheduleParameterControlLayoutUpdate,
       );
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadWallBedThumbnails() {
+      try {
+        const response = await fetch(WALL_BED_THUMBNAILS_ENDPOINT, {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const thumbnails = parseWallBedThumbnailGroups(await response.json());
+
+        if (isMounted) {
+          setWallBedThumbnails(thumbnails);
+        }
+      } catch {
+        // Placeholder swatches stay white when thumbnail discovery fails.
+      }
+    }
+
+    void loadWallBedThumbnails();
+
+    return () => {
+      isMounted = false;
     };
   }, []);
 
@@ -2379,6 +2718,61 @@ export function VerticalWallBedShowcase() {
       removeRecordEntry(currentValues, bedId),
     );
   };
+  const startParameterDragScroll = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (
+        event.button !== 0 ||
+        event.pointerType === "touch" ||
+        shouldIgnoreParameterDragScroll(event.target)
+      ) {
+        return;
+      }
+
+      parameterDragScrollRef.current = {
+        pointerId: event.pointerId,
+        scrollTop: event.currentTarget.scrollTop,
+        startY: event.clientY,
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setIsParameterDragScrolling(true);
+    },
+    [],
+  );
+  const moveParameterDragScroll = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const dragScroll = parameterDragScrollRef.current;
+
+      if (!dragScroll || dragScroll.pointerId !== event.pointerId) {
+        return;
+      }
+
+      const deltaY = event.clientY - dragScroll.startY;
+
+      if (Math.abs(deltaY) > 1) {
+        event.preventDefault();
+      }
+
+      event.currentTarget.scrollTop = dragScroll.scrollTop - deltaY;
+    },
+    [],
+  );
+  const endParameterDragScroll = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const dragScroll = parameterDragScrollRef.current;
+
+      if (!dragScroll || dragScroll.pointerId !== event.pointerId) {
+        return;
+      }
+
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+
+      parameterDragScrollRef.current = null;
+      setIsParameterDragScrolling(false);
+    },
+    [],
+  );
 
   return (
     <div className="flex h-svh max-h-svh w-full flex-col gap-6 overflow-hidden p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
@@ -2398,7 +2792,7 @@ export function VerticalWallBedShowcase() {
             </div>
           }
         >
-          {beds.map((bed) => {
+          {beds.map((bed, index) => {
             const dimensions = getBedDimensions(bed);
 
             return (
@@ -2417,6 +2811,7 @@ export function VerticalWallBedShowcase() {
                   distanceGuideLevel={distanceGuideLevels.get(bed.id) ?? 0}
                   dimensions={dimensions}
                   label={bed.name}
+                  showExtendedMeasurements={beds.length === 1 || index === 0}
                   showMeasurements={showMeasurements}
                   woodTextureUrl={bed.textureUrl}
                 />
@@ -2427,48 +2822,62 @@ export function VerticalWallBedShowcase() {
       </section>
 
       <aside className="flex min-h-0 w-full min-w-0 flex-1 lg:mt-0 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
-        <div
-          ref={parameterPanelRef}
-          className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-16 pt-4 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 sm:pt-8 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]"
-        >
-          <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
-            <h2 className="px-1 font-sans text-sm font-bold text-[#22352b]">
-              Room dimensions
-            </h2>
-            <RoomDimensionControls
-              inputValues={roomDimensionInputs}
-              isTopCornerViewActive={isTopCornerViewActive}
-              onInputCommit={commitRoomDimensionInput}
-              onInputChange={updateRoomDimensionInput}
-              onToggleTopCornerView={() =>
-                setIsTopCornerViewActive((isActive) => !isActive)
-              }
-              useStackedLayout={useStackedParameterControls}
-              validation={roomDimensionValidation}
-            />
-            <MeasurementVisibilityToggle
-              isChecked={showMeasurements}
-              onChange={setShowMeasurements}
-            />
-          </section>
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-4 sm:pt-8 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
+          <div
+            ref={parameterPanelRef}
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 ${
+              isParameterDragScrolling
+                ? "cursor-grabbing select-none"
+                : "cursor-grab"
+            }`}
+            onLostPointerCapture={endParameterDragScroll}
+            onPointerCancel={endParameterDragScroll}
+            onPointerDown={startParameterDragScroll}
+            onPointerMove={moveParameterDragScroll}
+            onPointerUp={endParameterDragScroll}
+          >
+            <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
+              <h2 className="px-1 font-sans text-sm font-bold text-[#22352b]">
+                Room dimensions
+              </h2>
+              <RoomDimensionControls
+                inputValues={roomDimensionInputs}
+                isTopCornerViewActive={isTopCornerViewActive}
+                onInputCommit={commitRoomDimensionInput}
+                onInputChange={updateRoomDimensionInput}
+                onToggleTopCornerView={() =>
+                  setIsTopCornerViewActive((isActive) => !isActive)
+                }
+                useStackedLayout={useStackedParameterControls}
+                validation={roomDimensionValidation}
+              />
+              <MeasurementVisibilityToggle
+                isChecked={showMeasurements}
+                onChange={setShowMeasurements}
+              />
+            </section>
 
-          <BedControls
-            bedTextures={bedTextures}
-            beds={beds}
-            canAddBed={nextBedPlacement !== null}
-            getOffsetError={getOffsetError}
-            getOffsetInputValue={getOffsetInputValue}
-            onAddBed={addBed}
-            onOffsetInputBlur={commitOffsetInput}
-            onOffsetInputChange={updateOffsetInput}
-            onOffsetStep={stepOffsetInput}
-            onOrientationChange={updateBedOrientation}
-            onRemove={removeBed}
-            onSizeChange={updateBedSize}
-            onTextureChange={updateBedTexture}
-            roomWidth={safeRoomDimensions.width}
-            useStackedLayout={useStackedParameterControls}
-          />
+            <BedControls
+              bedTextures={bedTextures}
+              beds={beds}
+              canAddBed={nextBedPlacement !== null}
+              getOffsetError={getOffsetError}
+              getOffsetInputValue={getOffsetInputValue}
+              onAddBed={addBed}
+              onOffsetInputBlur={commitOffsetInput}
+              onOffsetInputChange={updateOffsetInput}
+              onOffsetStep={stepOffsetInput}
+              onOrientationChange={updateBedOrientation}
+              onRemove={removeBed}
+              onSizeChange={updateBedSize}
+              onTextureChange={updateBedTexture}
+              roomWidth={safeRoomDimensions.width}
+              thumbnails={wallBedThumbnails}
+              useStackedLayout={useStackedParameterControls}
+            />
+          </div>
+
+          <PricePaySection />
         </div>
       </aside>
     </div>

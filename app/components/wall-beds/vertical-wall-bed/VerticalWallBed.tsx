@@ -20,6 +20,7 @@ type VerticalWallBedProps = {
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
   label?: string;
+  showExtendedMeasurements?: boolean;
   showMeasurements?: boolean;
   woodTextureUrl?: string;
 };
@@ -498,12 +499,14 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
 type MeasurementGuidesProps = VerticalWallBedDimensionsProps & {
   distanceFromLeftWall?: number;
   distanceGuideLevel?: number;
+  showExtendedMeasurements?: boolean;
 };
 
 function MeasurementGuides({
   dimensions,
   distanceFromLeftWall,
   distanceGuideLevel = 0,
+  showExtendedMeasurements = true,
 }: MeasurementGuidesProps) {
   const { bed, cabinet, hinge } = dimensions;
   const frontZ = cabinet.depth / 2 + 0.026;
@@ -562,47 +565,51 @@ function MeasurementGuides({
         text={`Width ${formatMeasurementCentimeters(cabinet.width)}`}
       />
 
-      <MeasurementLine
-        axis="y"
-        color={MEASUREMENT_COLORS.height}
-        length={cabinet.height}
-        position={[leftSideX, cabinet.height / 2, frontZ]}
-      />
-      <MeasurementLabel
-        color={MEASUREMENT_COLORS.height}
-        position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
-        text={`Height ${formatMeasurementCentimeters(cabinet.height)}`}
-      />
+      {showExtendedMeasurements ? (
+        <>
+          <MeasurementLine
+            axis="y"
+            color={MEASUREMENT_COLORS.height}
+            length={cabinet.height}
+            position={[leftSideX, cabinet.height / 2, frontZ]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.height}
+            position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
+            text={`Height ${formatMeasurementCentimeters(cabinet.height)}`}
+          />
 
-      <MeasurementLine
-        axis="z"
-        color={MEASUREMENT_COLORS.depth}
-        length={cabinet.depth}
-        position={[rightSideX, depthLineY, 0]}
-      />
-      <MeasurementLabel
-        color={MEASUREMENT_COLORS.depth}
-        position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
-        text={`Depth ${formatMeasurementCentimeters(cabinet.depth)}`}
-      />
+          <MeasurementLine
+            axis="z"
+            color={MEASUREMENT_COLORS.depth}
+            length={cabinet.depth}
+            position={[rightSideX, depthLineY, 0]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.depth}
+            position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
+            text={`Depth ${formatMeasurementCentimeters(cabinet.depth)}`}
+          />
 
-      <MeasurementLine
-        axis="z"
-        color={MEASUREMENT_COLORS.projection}
-        length={projectionLength}
-        position={[projectionLineX, projectionLineY, projectionLineZ]}
-      />
-      <MeasurementLabel
-        color={MEASUREMENT_COLORS.projection}
-        position={[
-          projectionLineX + 0.24,
-          projectionLineY + 0.12,
-          projectionLineZ,
-        ]}
-        scale={[0.86, 0.22, 1]}
-        style={PROJECTION_LABEL_TEXTURE_STYLE}
-        text={`Projection ${formatMeasurementCentimeters(projectionLength)}`}
-      />
+          <MeasurementLine
+            axis="z"
+            color={MEASUREMENT_COLORS.projection}
+            length={projectionLength}
+            position={[projectionLineX, projectionLineY, projectionLineZ]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.projection}
+            position={[
+              projectionLineX + 0.24,
+              projectionLineY + 0.12,
+              projectionLineZ,
+            ]}
+            scale={[0.86, 0.22, 1]}
+            style={PROJECTION_LABEL_TEXTURE_STYLE}
+            text={`Projection ${formatMeasurementCentimeters(projectionLength)}`}
+          />
+        </>
+      ) : null}
     </group>
   );
 }
@@ -614,6 +621,7 @@ export function VerticalWallBed({
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
   label,
+  showExtendedMeasurements = true,
   showMeasurements = true,
   woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
@@ -642,6 +650,7 @@ export function VerticalWallBed({
           dimensions={dimensions}
           distanceFromLeftWall={distanceFromLeftWall}
           distanceGuideLevel={distanceGuideLevel}
+          showExtendedMeasurements={showExtendedMeasurements}
         />
       ) : null}
 
