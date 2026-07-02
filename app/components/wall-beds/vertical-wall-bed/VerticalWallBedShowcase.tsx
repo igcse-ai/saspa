@@ -2091,7 +2091,7 @@ function BedControlCard({
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <label className={BED_PARAMETER_LABEL_CLASS} htmlFor={offsetInputId}>
-            Bed offset
+            Distance
           </label>
           <span
             className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
@@ -2281,11 +2281,11 @@ function PricePaySection({ beds }: PricePaySectionProps) {
     >
       <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
         <div className="min-w-0">
-          <span className="block font-sans text-xs font-semibold leading-none text-[#6b7a6b]">
-            Total
-          </span>
-          <span className="mt-1 block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
+          <span className="block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
             {formatKwdPrice(orderReview.totalKwd)}
+          </span>
+          <span className="mt-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
+            Includes delivery + installation
           </span>
         </div>
         <div
