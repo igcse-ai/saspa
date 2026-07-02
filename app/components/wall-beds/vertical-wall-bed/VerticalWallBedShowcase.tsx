@@ -212,7 +212,7 @@ function MeasurementVisibilityToggle({
   onChange,
 }: MeasurementVisibilityToggleProps) {
   return (
-    <label className="flex w-full max-w-[32rem] items-center gap-2 px-1 font-sans text-sm font-semibold text-[#30483b] lg:max-w-[36rem]">
+    <label className="flex min-w-[11rem] flex-1 items-center gap-2 font-sans text-sm font-semibold text-[#30483b]">
       <input
         checked={isChecked}
         className="h-4 w-4 accent-[#8ca084]"
@@ -221,6 +221,42 @@ function MeasurementVisibilityToggle({
       />
       <span>Show bed dimensions</span>
     </label>
+  );
+}
+
+type MeasurementAndTextureControlsProps = {
+  bedTextures: BedTextureOption[];
+  beds: WallBedConfig[];
+  isMeasurementsChecked: boolean;
+  onMeasurementChange: (isChecked: boolean) => void;
+  onTextureChange: (bedId: number, textureUrl: string) => void;
+};
+
+function MeasurementAndTextureControls({
+  bedTextures,
+  beds,
+  isMeasurementsChecked,
+  onMeasurementChange,
+  onTextureChange,
+}: MeasurementAndTextureControlsProps) {
+  return (
+    <div className="flex w-full max-w-[32rem] flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between lg:max-w-[36rem]">
+      <MeasurementVisibilityToggle
+        isChecked={isMeasurementsChecked}
+        onChange={onMeasurementChange}
+      />
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+        {beds.map((bed) => (
+          <TexturePicker
+            key={bed.id}
+            bedName={bed.name}
+            textures={bedTextures}
+            value={bed.textureUrl}
+            onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1177,10 +1213,14 @@ function CloseIcon() {
 }
 
 type AdaptivePillLabelProps = {
+  align?: "center" | "left";
   text: string;
 };
 
-function AdaptivePillLabel({ text }: AdaptivePillLabelProps) {
+function AdaptivePillLabel({
+  align = "center",
+  text,
+}: AdaptivePillLabelProps) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
   const [fontSize, setFontSize] = useState(PILL_LABEL_MAX_FONT_SIZE_PX);
@@ -1274,7 +1314,9 @@ function AdaptivePillLabel({ text }: AdaptivePillLabelProps) {
     <span ref={containerRef} className="min-w-0 flex-1 overflow-hidden">
       <span
         ref={textRef}
-        className="block truncate whitespace-nowrap text-center leading-[1.2]"
+        className={`block truncate whitespace-nowrap leading-[1.2] ${
+          align === "left" ? "text-left" : "text-center"
+        }`}
         style={{ fontSize: `${fontSize}px` }}
       >
         {text}
@@ -1413,6 +1455,7 @@ function AdaptiveOffsetInput({
 
 type TexturePickerProps = {
   bedName: string;
+  className?: string;
   onChange: (textureUrl: string) => void;
   textures: BedTextureOption[];
   value: string;
@@ -1460,6 +1503,7 @@ function getFloatingDropdownPosition(
 
 function TexturePicker({
   bedName,
+  className = "max-w-full",
   onChange,
   textures,
   value,
@@ -1476,6 +1520,7 @@ function TexturePicker({
   const selectedTexture =
     textures.find((texture) => texture.url === value) ??
     DEFAULT_BED_TEXTURE_OPTION;
+  const selectedTextureName = formatTextureDisplayName(selectedTexture.name);
   const texturePreviewStyle = (textureUrl: string) => ({
     backgroundImage: `url("${textureUrl}")`,
     backgroundPosition: "center",
@@ -1569,18 +1614,20 @@ function TexturePicker({
   } satisfies CSSProperties;
 
   return (
-    <div className="relative flex justify-center">
+    <div className={`relative min-w-0 ${className}`}>
       <button
         ref={buttonRef}
-        className="relative h-11 w-11 overflow-visible rounded-full border border-[#c4d0bc] bg-[#fdfcf8] shadow-[inset_0_1px_2px_rgba(255,255,255,0.55),inset_0_-2px_4px_rgba(48,72,59,0.12)] ring-1 ring-white/70 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7f5ef]"
+        className="flex h-10 max-w-full min-w-0 items-center gap-2 rounded-full px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        aria-label={`${bedName} texture`}
-        style={texturePreviewStyle(selectedTexture.url)}
+        aria-label={`${bedName} texture: ${selectedTextureName}`}
         onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
       >
-        <span className="pointer-events-none absolute left-1/2 top-[calc(100%+0.1rem)] -translate-x-1/2 text-[#6d7d6f]">
+        <span className="min-w-0 max-w-[9.5rem] truncate text-left">
+          {selectedTextureName}
+        </span>
+        <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon className="h-3.5 w-3.5" isOpen={isOpen} />
         </span>
       </button>
@@ -1929,7 +1976,7 @@ function AddCabinetDropdown({
 
   return (
     <div
-      className="relative col-start-2 row-start-3 min-w-0"
+      className="relative col-start-1 row-start-3 min-w-0"
       onBlur={(event) => {
         const nextFocus = event.relatedTarget;
 
@@ -1997,7 +2044,6 @@ function AddCabinetDropdown({
 
 type BedControlCardProps = {
   bed: WallBedConfig;
-  bedTextures: BedTextureOption[];
   offsetError: string;
   offsetInputValue: string;
   onOffsetInputBlur: (bedId: number) => void;
@@ -2006,7 +2052,6 @@ type BedControlCardProps = {
   onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
-  onTextureChange: (bedId: number, textureUrl: string) => void;
   sizeAvailability: Record<VerticalWallBedSize, boolean>;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
@@ -2014,7 +2059,6 @@ type BedControlCardProps = {
 
 function BedControlCard({
   bed,
-  bedTextures,
   offsetError,
   offsetInputValue,
   onOffsetInputBlur,
@@ -2023,7 +2067,6 @@ function BedControlCard({
   onOrientationChange,
   onRemove,
   onSizeChange,
-  onTextureChange,
   sizeAvailability,
   thumbnails,
   useStackedLayout,
@@ -2031,7 +2074,7 @@ function BedControlCard({
   const offsetInputId = `bed-${bed.id}-offset-input`;
 
   return (
-    <article className="relative grid min-h-[9.5rem] w-full grid-cols-[3.2rem_minmax(0,1fr)] grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 pr-10 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.75rem] sm:pl-4">
+    <article className="relative grid min-h-[9rem] w-full grid-cols-1 grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem]">
       <button
         className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
@@ -2041,33 +2084,12 @@ function BedControlCard({
         <CloseIcon />
       </button>
 
-      <div className="col-start-2 row-start-1 flex items-center justify-center gap-2 font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
+      <div className="col-start-1 row-start-1 flex items-center justify-center font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
         <span>{bed.name}</span>
-        <span className="invisible text-[#6d7d6f]" aria-hidden="true">
-          <ChevronIcon />
-        </span>
       </div>
 
       <div
-        className={`col-start-1 row-start-2 flex min-w-0 flex-col items-center gap-1.5 ${
-          useStackedLayout ? "self-start" : "self-center"
-        }`}
-      >
-        <span className={`${BED_PARAMETER_LABEL_CLASS} invisible`} aria-hidden="true">
-          Texture
-        </span>
-        <div className="flex h-11 items-center justify-center">
-          <TexturePicker
-            bedName={bed.name}
-            textures={bedTextures}
-            value={bed.textureUrl}
-            onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
-          />
-        </div>
-      </div>
-
-      <div
-        className={`relative z-20 col-start-2 row-start-2 grid w-full self-center gap-2.5 ${
+        className={`relative z-20 col-start-1 row-start-2 grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
@@ -2134,7 +2156,7 @@ function BedControlCard({
       <span
         className={
           offsetError
-            ? "col-start-2 row-start-2 self-end px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
+            ? "col-start-1 row-start-2 self-end px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
             : "sr-only"
         }
         aria-live="polite"
@@ -2151,7 +2173,6 @@ function BedControlCard({
 }
 
 type BedControlsProps = {
-  bedTextures: BedTextureOption[];
   beds: WallBedConfig[];
   canAddBed: boolean;
   getOffsetError: (bedId: number) => string;
@@ -2163,14 +2184,12 @@ type BedControlsProps = {
   onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
-  onTextureChange: (bedId: number, textureUrl: string) => void;
   roomWidth: number;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
 };
 
 function BedControls({
-  bedTextures,
   beds,
   canAddBed,
   getOffsetError,
@@ -2182,7 +2201,6 @@ function BedControls({
   onOrientationChange,
   onRemove,
   onSizeChange,
-  onTextureChange,
   roomWidth,
   thumbnails,
   useStackedLayout,
@@ -2194,7 +2212,6 @@ function BedControls({
           <BedControlCard
             key={bed.id}
             bed={bed}
-            bedTextures={bedTextures}
             offsetError={getOffsetError(bed.id)}
             offsetInputValue={getOffsetInputValue(bed)}
             onOffsetInputBlur={onOffsetInputBlur}
@@ -2203,7 +2220,6 @@ function BedControls({
             onOrientationChange={onOrientationChange}
             onRemove={onRemove}
             onSizeChange={onSizeChange}
-            onTextureChange={onTextureChange}
             sizeAvailability={getBedSizeAvailability(beds, bed, roomWidth)}
             thumbnails={thumbnails}
             useStackedLayout={useStackedLayout}
@@ -3061,14 +3077,16 @@ export function VerticalWallBedShowcase() {
                 useStackedLayout={useStackedParameterControls}
                 validation={roomDimensionValidation}
               />
-              <MeasurementVisibilityToggle
-                isChecked={showMeasurements}
-                onChange={setShowMeasurements}
+              <MeasurementAndTextureControls
+                bedTextures={bedTextures}
+                beds={beds}
+                isMeasurementsChecked={showMeasurements}
+                onMeasurementChange={setShowMeasurements}
+                onTextureChange={updateBedTexture}
               />
             </section>
 
             <BedControls
-              bedTextures={bedTextures}
               beds={beds}
               canAddBed={nextBedPlacement !== null}
               getOffsetError={getOffsetError}
@@ -3080,7 +3098,6 @@ export function VerticalWallBedShowcase() {
               onOrientationChange={updateBedOrientation}
               onRemove={removeBed}
               onSizeChange={updateBedSize}
-              onTextureChange={updateBedTexture}
               roomWidth={safeRoomDimensions.width}
               thumbnails={wallBedThumbnails}
               useStackedLayout={useStackedParameterControls}
