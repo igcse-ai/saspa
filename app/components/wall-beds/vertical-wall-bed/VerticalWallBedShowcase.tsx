@@ -46,7 +46,7 @@ const BED_CONTROL_FIELD_CLASS =
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_OPTION_PALETTE_CLASS =
-  "fixed z-[1100] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]";
+  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]";
 const BED_OPTION_GRID_CLASS =
   "mt-3 grid grid-cols-3 gap-2";
 const BED_OPTION_BUTTON_CLASS =
@@ -67,8 +67,6 @@ const BED_INTERVAL_EPSILON = 0.0001;
 const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
 const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
-const BED_CONTROL_GRID_GAP_PX = 10;
-const CABINET_DROPDOWN_HORIZONTAL_INSET_PX = 32;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
@@ -1465,41 +1463,6 @@ type TexturePalettePosition = {
   maxHeight: number;
   top: number;
 };
-type FloatingDropdownPosition = TexturePalettePosition & {
-  width: number;
-};
-
-function getFloatingDropdownPosition(
-  triggerBounds: DOMRect,
-  preferredWidth: number,
-  preferredLeft: number,
-): FloatingDropdownPosition {
-  const viewportPadding = FLOATING_DROPDOWN_VIEWPORT_PADDING_PX;
-  const availableWidth = Math.max(
-    triggerBounds.width,
-    window.innerWidth - viewportPadding * 2,
-  );
-  const width = Math.min(Math.max(triggerBounds.width, preferredWidth), availableWidth);
-  const maxLeft = Math.max(
-    viewportPadding,
-    window.innerWidth - width - viewportPadding,
-  );
-  const left = Math.min(Math.max(viewportPadding, preferredLeft), maxLeft);
-  const preferredMaxHeight = 420;
-  const spaceBelow = window.innerHeight - triggerBounds.bottom - viewportPadding;
-  const maxHeight = Math.max(
-    180,
-    Math.min(preferredMaxHeight, spaceBelow),
-  );
-  const top = triggerBounds.bottom + 8;
-
-  return {
-    left,
-    maxHeight,
-    top,
-    width,
-  };
-}
 
 function TexturePicker({
   bedName,
@@ -1533,7 +1496,7 @@ function TexturePicker({
       return;
     }
 
-    const viewportPadding = 12;
+    const viewportPadding = FLOATING_DROPDOWN_VIEWPORT_PADDING_PX;
     const paletteWidth = 224;
     const preferredMaxHeight = 352;
     const buttonBounds = button.getBoundingClientRect();
@@ -1769,13 +1732,6 @@ function WallBedTypeDropdown({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [palettePosition, setPalettePosition] =
-    useState<FloatingDropdownPosition>({
-      left: 0,
-      maxHeight: 360,
-      top: 0,
-      width: 320,
-    });
   const selectedOrientationLabel =
     WALL_BED_ORIENTATION_OPTIONS.find((option) => option.id === orientation)
       ?.label ?? orientation;
@@ -1784,33 +1740,16 @@ function WallBedTypeDropdown({
     size;
   const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
   const currentThumbnails = thumbnails[orientation] ?? {};
-  const updatePalettePosition = useCallback(() => {
-    const button = buttonRef.current;
-
-    if (!button) {
-      return;
-    }
-
-    const buttonBounds = button.getBoundingClientRect();
-    const preferredWidth = useStackedLayout
-      ? buttonBounds.width + CABINET_DROPDOWN_HORIZONTAL_INSET_PX * 2
-      : buttonBounds.width * 2 +
-        BED_CONTROL_GRID_GAP_PX +
-        CABINET_DROPDOWN_HORIZONTAL_INSET_PX * 2;
-    const preferredLeft =
-      buttonBounds.left - CABINET_DROPDOWN_HORIZONTAL_INSET_PX;
-
-    setPalettePosition(
-      getFloatingDropdownPosition(buttonBounds, preferredWidth, preferredLeft),
-    );
-  }, [useStackedLayout]);
+  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
+    useStackedLayout
+      ? "inset-x-[-2rem]"
+      : "left-[-2rem] w-[calc(200%+4.625rem)]"
+  }`;
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
-
-    updatePalettePosition();
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -1835,26 +1774,16 @@ function WallBedTypeDropdown({
       }
     };
 
-    window.addEventListener("resize", updatePalettePosition);
-    window.addEventListener("scroll", updatePalettePosition, true);
     document.addEventListener("pointerdown", closeIfOutside);
     document.addEventListener("focusin", closeIfOutside);
     document.addEventListener("keydown", closeOnEscape);
 
     return () => {
-      window.removeEventListener("resize", updatePalettePosition);
-      window.removeEventListener("scroll", updatePalettePosition, true);
       document.removeEventListener("pointerdown", closeIfOutside);
       document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isOpen, updatePalettePosition]);
-  const paletteStyle = {
-    left: `${palettePosition.left}px`,
-    maxHeight: `${palettePosition.maxHeight}px`,
-    top: `${palettePosition.top}px`,
-    width: `${palettePosition.width}px`,
-  } satisfies CSSProperties;
+  }, [isOpen]);
 
   return (
     <div className={`relative min-w-0 ${isOpen ? "z-[1100]" : "z-0"}`}>
@@ -1873,67 +1802,63 @@ function WallBedTypeDropdown({
         </span>
       </button>
 
-      {isOpen && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              ref={paletteRef}
-              className={BED_OPTION_PALETTE_CLASS}
-              style={paletteStyle}
-              role="dialog"
-              aria-label={`${bedName} type options`}
-            >
-              <PaletteSegmentedToggle
-                ariaLabel={`${bedName} orientation`}
-                value={orientation}
-                options={WALL_BED_ORIENTATION_OPTIONS}
-                onChange={onOrientationChange}
-              />
+      {isOpen ? (
+        <div
+          ref={paletteRef}
+          className={paletteClassName}
+          role="dialog"
+          aria-label={`${bedName} type options`}
+        >
+          <PaletteSegmentedToggle
+            ariaLabel={`${bedName} orientation`}
+            value={orientation}
+            options={WALL_BED_ORIENTATION_OPTIONS}
+            onChange={onOrientationChange}
+          />
 
-              <div className={BED_OPTION_GRID_CLASS}>
-                {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
-                  const isSelected = option.id === size;
-                  const isAvailable = sizeAvailability[option.id];
-                  const thumbnailUrl = currentThumbnails[option.label];
+          <div className={BED_OPTION_GRID_CLASS}>
+            {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
+              const isSelected = option.id === size;
+              const isAvailable = sizeAvailability[option.id];
+              const thumbnailUrl = currentThumbnails[option.label];
 
-                  return (
-                    <button
-                      key={option.id}
-                      className={`${BED_OPTION_BUTTON_CLASS} ${
-                        !isAvailable
-                          ? "cursor-not-allowed opacity-55"
-                          : isSelected
-                            ? "bg-[#dfe8dc]"
-                            : "hover:bg-[#eef3eb]"
-                      }`}
-                      type="button"
-                      aria-disabled={!isAvailable}
-                      aria-pressed={isSelected}
-                      disabled={!isAvailable}
-                      onClick={() => {
-                        if (!isAvailable) {
-                          return;
-                        }
+              return (
+                <button
+                  key={option.id}
+                  className={`${BED_OPTION_BUTTON_CLASS} ${
+                    !isAvailable
+                      ? "cursor-not-allowed opacity-55"
+                      : isSelected
+                        ? "bg-[#dfe8dc]"
+                        : "hover:bg-[#eef3eb]"
+                  }`}
+                  type="button"
+                  aria-disabled={!isAvailable}
+                  aria-pressed={isSelected}
+                  disabled={!isAvailable}
+                  onClick={() => {
+                    if (!isAvailable) {
+                      return;
+                    }
 
-                        onSizeChange(option.id);
-                        setIsOpen(false);
-                      }}
-                    >
-                      <span
-                        className={BED_OPTION_THUMBNAIL_CLASS}
-                        style={createThumbnailPreviewStyle(thumbnailUrl)}
-                        aria-hidden="true"
-                      />
-                      <span className={BED_OPTION_LABEL_CLASS}>
-                        {option.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+                    onSizeChange(option.id);
+                    setIsOpen(false);
+                  }}
+                >
+                  <span
+                    className={BED_OPTION_THUMBNAIL_CLASS}
+                    style={createThumbnailPreviewStyle(thumbnailUrl)}
+                    aria-hidden="true"
+                  />
+                  <span className={BED_OPTION_LABEL_CLASS}>
+                    {option.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
