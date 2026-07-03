@@ -35,6 +35,7 @@ import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
 
 const CABINET_BACK_WALL_GAP = 0.051;
+const BED_WALL_END_CLEARANCE = 0.05;
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full px-[clamp(0.5rem,1.5cqw,1rem)] text-center transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const ROOM_DIMENSION_INPUT_CLASS =
@@ -62,11 +63,15 @@ const OFFSET_INPUT_MIN_FONT_SIZE_PX = 9;
 const BED_ROOM_CLEARANCE = 0.12;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
 const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
+const BED_FOOTPRINT_CLEARANCE = 0.04;
 const OFFSET_STEP_CM = 5;
+const OFFSET_CENTER_PRECISION = 0.001;
 const BED_INTERVAL_EPSILON = 0.0001;
 const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
 const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
+const OPEN_DROPDOWN_SCROLL_PADDING_PX = 12;
+const DROPDOWN_SCROLL_RESTORE_DURATION_MS = 450;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
@@ -80,8 +85,10 @@ type BedOrientation = WallBedOrientation;
 type RoomDimensionId = keyof WallBedRoomDimensions;
 type RoomDimensionInputValues = Record<RoomDimensionId, string>;
 type RoomDimensionMinimums = Record<RoomDimensionId, number>;
+type RoomDimensionWarningMessages = Record<RoomDimensionId, string>;
 type CabinetPlacement = WallBedCabinetPlacement;
 type CabinetOptionId = (typeof WALL_BED_CABINET_OPTIONS)[number]["id"];
+type WallId = "wall-a" | "wall-b" | "wall-c";
 type RoomDimensionValidation = {
   isValid: boolean;
   isEmpty: boolean;
@@ -94,7 +101,7 @@ type WallBedConfig = {
   orientation: BedOrientation;
   size: VerticalWallBedSize;
   offsetCm: number;
-  textureUrl: string;
+  wallId: WallId;
 };
 type OrderReviewChildItem = {
   id: string;
@@ -119,15 +126,21 @@ type BedInterval = {
   right: number;
   width: number;
 };
-type RoomGap = {
-  center: number;
-  left: number;
-  right: number;
-  width: number;
+type BedFootprint = {
+  maxX: number;
+  maxZ: number;
+  minX: number;
+  minZ: number;
 };
+type CenterRange = {
+  max: number;
+  min: number;
+};
+type WallAvailability = Record<WallId, boolean>;
 type NewBedPlacement = {
   offsetCm: number;
   size: VerticalWallBedSize;
+  wallId: WallId;
 };
 type BedTextureOption = {
   id: string;
@@ -144,6 +157,14 @@ type ParameterDragScrollState = {
   scrollTop: number;
   startY: number;
 };
+type DropdownScrollRestoration = {
+  scrollContainer: HTMLElement;
+  scrollTop: number;
+};
+type WallBedTransform = {
+  position: [number, number, number];
+  rotation: [number, number, number];
+};
 
 const ROOM_DIMENSION_FIELDS = [
   { id: "width", label: "Width" },
@@ -151,6 +172,14 @@ const ROOM_DIMENSION_FIELDS = [
   { id: "height", label: "Height" },
 ] as const satisfies ReadonlyArray<{
   id: RoomDimensionId;
+  label: string;
+}>;
+const WALL_OPTIONS = [
+  { id: "wall-a", label: "Wall A" },
+  { id: "wall-b", label: "Wall B" },
+  { id: "wall-c", label: "Wall C" },
+] as const satisfies ReadonlyArray<{
+  id: WallId;
   label: string;
 }>;
 const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
@@ -210,7 +239,7 @@ function MeasurementVisibilityToggle({
   onChange,
 }: MeasurementVisibilityToggleProps) {
   return (
-    <label className="flex min-w-[11rem] flex-1 items-center gap-2 font-sans text-sm font-semibold text-[#30483b]">
+    <label className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-2 font-sans text-sm font-semibold text-[#30483b]">
       <input
         checked={isChecked}
         className="h-4 w-4 accent-[#8ca084]"
@@ -224,18 +253,18 @@ function MeasurementVisibilityToggle({
 
 type MeasurementAndTextureControlsProps = {
   bedTextures: BedTextureOption[];
-  beds: WallBedConfig[];
   isMeasurementsChecked: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
-  onTextureChange: (bedId: number, textureUrl: string) => void;
+  onTextureChange: (textureUrl: string) => void;
+  selectedTextureUrl: string;
 };
 
 function MeasurementAndTextureControls({
   bedTextures,
-  beds,
   isMeasurementsChecked,
   onMeasurementChange,
   onTextureChange,
+  selectedTextureUrl,
 }: MeasurementAndTextureControlsProps) {
   return (
     <div className="flex w-full max-w-[32rem] flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between lg:max-w-[36rem]">
@@ -244,15 +273,12 @@ function MeasurementAndTextureControls({
         onChange={onMeasurementChange}
       />
       <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-        {beds.map((bed) => (
-          <TexturePicker
-            key={bed.id}
-            bedName={bed.name}
-            textures={bedTextures}
-            value={bed.textureUrl}
-            onChange={(textureUrl) => onTextureChange(bed.id, textureUrl)}
-          />
-        ))}
+        <TexturePicker
+          label="Bed texture"
+          textures={bedTextures}
+          value={selectedTextureUrl}
+          onChange={onTextureChange}
+        />
       </div>
     </div>
   );
@@ -268,6 +294,10 @@ function formatRoomDimensionInputValue(value: number) {
 
 function formatMinimumRoomDimension(value: number) {
   return `${formatRoomDimensionInputValue(value)} cm`;
+}
+
+function createRoomDimensionMinimumMessage(value: number) {
+  return `Needs at least ${formatMinimumRoomDimension(value)}.`;
 }
 
 function roundRoomDimensionMinimum(value: number) {
@@ -306,6 +336,10 @@ function getSizeLabel(size: VerticalWallBedSize) {
   );
 }
 
+function getWallLabel(wallId: WallId) {
+  return WALL_OPTIONS.find((option) => option.id === wallId)?.label ?? wallId;
+}
+
 function getWallBedBasePriceKwd(bed: WallBedConfig) {
   return WALL_BED_BASE_PRICE_BY_SIZE_KWD[bed.size];
 }
@@ -317,9 +351,9 @@ function createOrderReviewBedItem(bed: WallBedConfig): OrderReviewBedItem {
   return {
     id: `bed-${bed.id}`,
     name: bed.name,
-    description: `${getOrientationLabel(bed.orientation)} ${getSizeLabel(
-      bed.size,
-    )}`,
+    description: `${getWallLabel(bed.wallId)} - ${getOrientationLabel(
+      bed.orientation,
+    )} ${getSizeLabel(bed.size)}`,
     basePriceKwd,
     childItems,
     subtotalKwd:
@@ -425,10 +459,104 @@ function shouldIgnoreParameterDragScroll(target: EventTarget | null) {
   );
 }
 
+function getNearestVerticalScrollContainer(element: HTMLElement) {
+  let parent = element.parentElement;
+
+  while (parent) {
+    const overflowY = window.getComputedStyle(parent).overflowY;
+
+    if (
+      overflowY === "auto" ||
+      overflowY === "scroll" ||
+      overflowY === "overlay"
+    ) {
+      return parent;
+    }
+
+    parent = parent.parentElement;
+  }
+
+  return null;
+}
+
+function scrollOpenDropdownIntoView(
+  dropdown: HTMLElement | null,
+  onScroll?: (restoration: DropdownScrollRestoration) => void,
+) {
+  if (!dropdown || typeof window === "undefined") {
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    if (!dropdown.isConnected) {
+      return;
+    }
+
+    const scrollContainer = getNearestVerticalScrollContainer(dropdown);
+
+    if (!scrollContainer) {
+      dropdown.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "nearest",
+      });
+
+      return;
+    }
+
+    const dropdownBounds = dropdown.getBoundingClientRect();
+    const containerBounds = scrollContainer.getBoundingClientRect();
+    const bottomOverflow =
+      dropdownBounds.bottom -
+      containerBounds.bottom +
+      OPEN_DROPDOWN_SCROLL_PADDING_PX;
+    const topOverflow =
+      containerBounds.top +
+      OPEN_DROPDOWN_SCROLL_PADDING_PX -
+      dropdownBounds.top;
+
+    if (bottomOverflow > 0) {
+      onScroll?.({
+        scrollContainer,
+        scrollTop: scrollContainer.scrollTop,
+      });
+      scrollContainer.scrollBy({
+        behavior: "smooth",
+        top: Math.ceil(bottomOverflow),
+      });
+
+      return;
+    }
+
+    if (topOverflow > 0) {
+      onScroll?.({
+        scrollContainer,
+        scrollTop: scrollContainer.scrollTop,
+      });
+      scrollContainer.scrollBy({
+        behavior: "smooth",
+        top: -Math.ceil(topOverflow),
+      });
+    }
+  });
+}
+
+function restoreDropdownScroll(restoration: DropdownScrollRestoration | null) {
+  if (!restoration || !restoration.scrollContainer.isConnected) {
+    return;
+  }
+
+  restoration.scrollContainer.scrollTo({
+    behavior: "smooth",
+    top: restoration.scrollTop,
+  });
+}
+
 function createDefaultBed(
   id: number,
   offsetCm = 0,
   size: VerticalWallBedSize = DEFAULT_VERTICAL_WALL_BED_SIZE,
+  wallId: WallId = "wall-a",
 ): WallBedConfig {
   return {
     id,
@@ -436,7 +564,7 @@ function createDefaultBed(
     orientation: "vertical",
     size,
     offsetCm: roundOffsetCentimeters(offsetCm),
-    textureUrl: DEFAULT_BED_TEXTURE_OPTION.url,
+    wallId,
   };
 }
 
@@ -481,12 +609,73 @@ function getOpenBedForegroundZ(
   );
 }
 
+function getBedFootprintProjection(dimensions: VerticalWallBedDimensions) {
+  const { bed, cabinet, hinge } = dimensions;
+
+  return (
+    cabinet.depth / 2 +
+    CABINET_BACK_WALL_GAP +
+    hinge.z +
+    bed.length -
+    bed.pivotOffsetY
+  );
+}
+
 function getBedDimensions(bed: WallBedConfig) {
   return VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
 }
 
-function getBedWidthForSize(size: VerticalWallBedSize) {
-  return VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[size].cabinet.width;
+function getWallLength(
+  wallId: WallId,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return wallId === "wall-a" ? roomDimensions.width : roomDimensions.depth;
+}
+
+function getBedsForWall(beds: WallBedConfig[], wallId: WallId) {
+  return beds.filter((bed) => bed.wallId === wallId);
+}
+
+function getWallBedTransform(
+  bed: WallBedConfig,
+  dimensions: VerticalWallBedDimensions,
+  roomDimensions: WallBedRoomDimensions,
+): WallBedTransform {
+  const cabinetWallOffset = dimensions.cabinet.depth / 2 + CABINET_BACK_WALL_GAP;
+  const wallOffset = bed.offsetCm / 100;
+  const roomCenterZ =
+    WALL_BED_SCENE_LAYOUT.wallSurfaceZ + roomDimensions.depth / 2;
+
+  if (bed.wallId === "wall-b") {
+    return {
+      position: [
+        roomDimensions.width / 2 - cabinetWallOffset,
+        0,
+        roomCenterZ + wallOffset,
+      ],
+      rotation: [0, -Math.PI / 2, 0],
+    };
+  }
+
+  if (bed.wallId === "wall-c") {
+    return {
+      position: [
+        -roomDimensions.width / 2 + cabinetWallOffset,
+        0,
+        roomCenterZ - wallOffset,
+      ],
+      rotation: [0, Math.PI / 2, 0],
+    };
+  }
+
+  return {
+    position: [
+      wallOffset,
+      0,
+      WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetWallOffset,
+    ],
+    rotation: [0, 0, 0],
+  };
 }
 
 function getOccupiedBedWidth(bed: WallBedConfig) {
@@ -500,8 +689,10 @@ function getVisualBedWidth(dimensions: VerticalWallBedDimensions) {
   );
 }
 
-function getBedInterval(bed: WallBedConfig): BedInterval {
-  const width = getOccupiedBedWidth(bed);
+function getBedIntervalForWidth(
+  bed: WallBedConfig,
+  width: number,
+): BedInterval {
   const center = bed.offsetCm / 100;
 
   return {
@@ -512,11 +703,289 @@ function getBedInterval(bed: WallBedConfig): BedInterval {
   };
 }
 
+function getBedInterval(bed: WallBedConfig): BedInterval {
+  return getBedIntervalForWidth(bed, getOccupiedBedWidth(bed));
+}
+
+function expandFootprint(footprint: BedFootprint): BedFootprint {
+  return {
+    maxX: footprint.maxX + BED_FOOTPRINT_CLEARANCE,
+    maxZ: footprint.maxZ + BED_FOOTPRINT_CLEARANCE,
+    minX: footprint.minX - BED_FOOTPRINT_CLEARANCE,
+    minZ: footprint.minZ - BED_FOOTPRINT_CLEARANCE,
+  };
+}
+
+function getBedFootprint(
+  bed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+): BedFootprint {
+  const dimensions = getBedDimensions(bed);
+  const width = getVisualBedWidth(dimensions);
+  const halfWidth = width / 2;
+  const projection = getBedFootprintProjection(dimensions);
+  const wallOffset = bed.offsetCm / 100;
+  const roomLeft = -roomDimensions.width / 2;
+  const roomRight = roomDimensions.width / 2;
+  const roomCenterZ =
+    WALL_BED_SCENE_LAYOUT.wallSurfaceZ + roomDimensions.depth / 2;
+
+  if (bed.wallId === "wall-b") {
+    const centerZ = roomCenterZ + wallOffset;
+
+    return expandFootprint({
+      maxX: roomRight,
+      maxZ: centerZ + halfWidth,
+      minX: roomRight - projection,
+      minZ: centerZ - halfWidth,
+    });
+  }
+
+  if (bed.wallId === "wall-c") {
+    const centerZ = roomCenterZ - wallOffset;
+
+    return expandFootprint({
+      maxX: roomLeft + projection,
+      maxZ: centerZ + halfWidth,
+      minX: roomLeft,
+      minZ: centerZ - halfWidth,
+    });
+  }
+
+  return expandFootprint({
+    maxX: wallOffset + halfWidth,
+    maxZ: WALL_BED_SCENE_LAYOUT.wallSurfaceZ + projection,
+    minX: wallOffset - halfWidth,
+    minZ: WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
+  });
+}
+
+function isCenterInRanges(center: number, ranges: CenterRange[]) {
+  return ranges.some(
+    (range) =>
+      center >= range.min - BED_INTERVAL_EPSILON &&
+      center <= range.max + BED_INTERVAL_EPSILON,
+  );
+}
+
+function doFootprintsOverlap(
+  firstFootprint: BedFootprint,
+  secondFootprint: BedFootprint,
+) {
+  return (
+    firstFootprint.minX < secondFootprint.maxX - BED_INTERVAL_EPSILON &&
+    firstFootprint.maxX > secondFootprint.minX + BED_INTERVAL_EPSILON &&
+    firstFootprint.minZ < secondFootprint.maxZ - BED_INTERVAL_EPSILON &&
+    firstFootprint.maxZ > secondFootprint.minZ + BED_INTERVAL_EPSILON
+  );
+}
+
+function getBedWithCenter(bed: WallBedConfig, center: number) {
+  return {
+    ...bed,
+    offsetCm: roundOffsetCentimeters(center * 100),
+  };
+}
+
+function isBedCenterCollisionFree(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  center: number,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const candidateBed = getBedWithCenter(targetBed, center);
+  const candidateFootprint = getBedFootprint(candidateBed, roomDimensions);
+
+  return beds
+    .filter((bed) => bed.id !== targetBed.id && bed.wallId !== targetBed.wallId)
+    .every(
+      (bed) =>
+        !doFootprintsOverlap(
+          candidateFootprint,
+          getBedFootprint(bed, roomDimensions),
+        ),
+    );
+}
+
+function isBedCenterAllowed(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  center: number,
+  ranges: CenterRange[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const roundedCenter = getRoundedBedCenter(center);
+
+  return (
+    isCenterInRanges(roundedCenter, ranges) &&
+    isBedCenterCollisionFree(beds, targetBed, roundedCenter, roomDimensions)
+  );
+}
+
+function getRoundedBedCenter(center: number) {
+  return roundOffsetCentimeters(center * 100) / 100;
+}
+
+function getUniqueCenterCandidates(candidates: number[]) {
+  return [...new Set(candidates.map(getRoundedBedCenter))];
+}
+
+function getCenterCandidatesForRange(
+  range: CenterRange,
+  preferredCenter: number,
+) {
+  const width = range.max - range.min;
+  const clampedPreferredCenter = Math.min(
+    range.max,
+    Math.max(range.min, preferredCenter),
+  );
+
+  return getUniqueCenterCandidates([
+    clampedPreferredCenter,
+    range.min,
+    range.max,
+    range.min + OFFSET_CENTER_PRECISION,
+    range.max - OFFSET_CENTER_PRECISION,
+    range.min + width * 0.25,
+    range.min + width * 0.5,
+    range.min + width * 0.75,
+  ]).filter((center) => isCenterInRanges(center, [range]));
+}
+
+function getAllowedCenterCandidates(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  ranges: CenterRange[],
+  preferredCenter: number,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return ranges
+    .flatMap((range) =>
+      getCenterCandidatesForRange(range, preferredCenter).map((center) => ({
+        center,
+        distance: Math.abs(center - preferredCenter),
+        width: range.max - range.min,
+      })),
+    )
+    .filter(({ center }) =>
+      isBedCenterAllowed(beds, targetBed, center, ranges, roomDimensions),
+    );
+}
+
+function getClosestAllowedCenter(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  ranges: CenterRange[],
+  preferredCenter: number,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return getAllowedCenterCandidates(
+    beds,
+    targetBed,
+    ranges,
+    preferredCenter,
+    roomDimensions,
+  ).sort((first, second) => {
+    const distanceDifference = first.distance - second.distance;
+
+    return Math.abs(distanceDifference) <= BED_INTERVAL_EPSILON
+      ? second.width - first.width
+      : distanceDifference;
+  })[0]?.center;
+}
+
+function getCenterRangeWidth(range: CenterRange) {
+  return Math.max(0, range.max - range.min);
+}
+
+function getCenterRangeMidpoint(range: CenterRange) {
+  return (range.min + range.max) / 2;
+}
+
+function getCenteredAllowedCenterForRange(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  range: CenterRange,
+  ranges: CenterRange[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const midpoint = getCenterRangeMidpoint(range);
+  const roundedMidpoint = getRoundedBedCenter(midpoint);
+
+  if (
+    isBedCenterAllowed(
+      beds,
+      targetBed,
+      roundedMidpoint,
+      ranges,
+      roomDimensions,
+    )
+  ) {
+    return roundedMidpoint;
+  }
+
+  return getCenterCandidatesForRange(range, midpoint)
+    .filter((center) =>
+      isBedCenterAllowed(
+        beds,
+        targetBed,
+        center,
+        ranges,
+        roomDimensions,
+      ),
+    )
+    .sort(
+      (firstCenter, secondCenter) =>
+        Math.abs(firstCenter - midpoint) - Math.abs(secondCenter - midpoint),
+    )[0];
+}
+
+function getBestOpenSpaceCenter(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  ranges: CenterRange[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return ranges
+    .map((range) => ({
+      center: getCenteredAllowedCenterForRange(
+        beds,
+        targetBed,
+        range,
+        ranges,
+        roomDimensions,
+      ),
+      midpoint: getCenterRangeMidpoint(range),
+      width: getCenterRangeWidth(range),
+    }))
+    .filter(
+      (candidate): candidate is {
+        center: number;
+        midpoint: number;
+        width: number;
+      } => candidate.center !== undefined,
+    )
+    .sort((first, second) => {
+      const widthDifference = second.width - first.width;
+
+      return Math.abs(widthDifference) <= BED_INTERVAL_EPSILON
+        ? second.midpoint - first.midpoint
+        : widthDifference;
+    })[0]?.center;
+}
+
 function getBedPositionCentimeters(bed: WallBedConfig, roomWidth: number) {
   const interval = getBedInterval(bed);
   const roomLeft = -roomWidth / 2;
 
   return roundOffsetCentimeters((interval.left - roomLeft) * 100);
+}
+
+function getWallUsableBounds(wallLength: number) {
+  return {
+    left: -wallLength / 2 + BED_WALL_END_CLEARANCE,
+    right: wallLength / 2 - BED_WALL_END_CLEARANCE,
+  };
 }
 
 function getSortedBedIntervals(beds: WallBedConfig[]) {
@@ -534,15 +1003,258 @@ function getSortedBedIntervals(beds: WallBedConfig[]) {
     });
 }
 
-function getPackedRoomWidthForBeds(beds: WallBedConfig[]) {
-  return beds.reduce(
-    (totalWidth, bed) => totalWidth + getOccupiedBedWidth(bed),
-    0,
+function getMinimumWallLengthForBeds(
+  beds: WallBedConfig[],
+  wallLength: number,
+) {
+  return beds.length > 0
+    ? roundRoomDimensionMinimum(
+        Math.max(
+          ...beds.map((bed) => {
+            const bedStart =
+              getBedPositionCentimeters(bed, wallLength) / 100;
+
+            return bedStart + getOccupiedBedWidth(bed) + BED_WALL_END_CLEARANCE;
+          }),
+          ...beds.map(
+            (bed) => getOccupiedBedWidth(bed) + BED_WALL_END_CLEARANCE * 2,
+          ),
+        ),
+      )
+    : 0;
+}
+
+function getMinimumWallLengthForBedDimensions(
+  dimensions: VerticalWallBedDimensions,
+) {
+  return roundRoomDimensionMinimum(
+    dimensions.cabinet.width + BED_WALL_END_CLEARANCE * 2,
   );
 }
 
-function getMinimumRoomWidthForBeds(beds: WallBedConfig[]) {
-  return roundRoomDimensionMinimum(getPackedRoomWidthForBeds(beds));
+function getMaximumBedProjection(beds: WallBedConfig[]) {
+  return beds.length > 0
+    ? Math.max(
+        ...beds.map((bed) => getBedFootprintProjection(getBedDimensions(bed))),
+      )
+    : 0;
+}
+
+function getProjectionMinimumForSingleWall(beds: WallBedConfig[]) {
+  const projection = getMaximumBedProjection(beds);
+
+  return projection > 0 ? projection + BED_WALL_END_CLEARANCE : 0;
+}
+
+function getProjectionMinimumForOpposingWalls(
+  firstWallBeds: WallBedConfig[],
+  secondWallBeds: WallBedConfig[],
+) {
+  const firstProjection = getMaximumBedProjection(firstWallBeds);
+  const secondProjection = getMaximumBedProjection(secondWallBeds);
+
+  if (firstProjection > 0 && secondProjection > 0) {
+    return firstProjection + secondProjection + BED_WALL_END_CLEARANCE;
+  }
+
+  return Math.max(firstProjection, secondProjection) > 0
+    ? Math.max(firstProjection, secondProjection) + BED_WALL_END_CLEARANCE
+    : 0;
+}
+
+function subtractCenterRange(
+  ranges: CenterRange[],
+  forbiddenRange: CenterRange,
+) {
+  return ranges.flatMap((range) => {
+    if (
+      forbiddenRange.max <= range.min + BED_INTERVAL_EPSILON ||
+      forbiddenRange.min >= range.max - BED_INTERVAL_EPSILON
+    ) {
+      return [range];
+    }
+
+    const nextRanges: CenterRange[] = [];
+
+    if (forbiddenRange.min > range.min + BED_INTERVAL_EPSILON) {
+      nextRanges.push({
+        min: range.min,
+        max: Math.min(forbiddenRange.min, range.max),
+      });
+    }
+
+    if (forbiddenRange.max < range.max - BED_INTERVAL_EPSILON) {
+      nextRanges.push({
+        min: Math.max(forbiddenRange.max, range.min),
+        max: range.max,
+      });
+    }
+
+    return nextRanges;
+  });
+}
+
+function getSameWallCenterRanges(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  wallLength: number,
+) {
+  const targetWidth = getOccupiedBedWidth(targetBed);
+  const { left: roomLeft, right: roomRight } =
+    getWallUsableBounds(wallLength);
+  const ranges: CenterRange[] = [];
+  let previousRight = roomLeft;
+
+  getSortedBedIntervals(
+    beds.filter((bed) => bed.id !== targetBed.id),
+  ).forEach(({ interval }) => {
+    const min = previousRight + targetWidth / 2;
+    const max = interval.left - targetWidth / 2;
+
+    if (max >= min - BED_INTERVAL_EPSILON) {
+      ranges.push({ min, max });
+    }
+
+    previousRight = Math.max(previousRight, interval.right);
+  });
+
+  const min = previousRight + targetWidth / 2;
+  const max = roomRight - targetWidth / 2;
+
+  if (max >= min - BED_INTERVAL_EPSILON) {
+    ranges.push({ min, max });
+  }
+
+  return ranges;
+}
+
+function getForbiddenCenterRangeFromFootprint(
+  targetBed: WallBedConfig,
+  fixedFootprint: BedFootprint,
+  roomDimensions: WallBedRoomDimensions,
+): CenterRange | null {
+  const dimensions = getBedDimensions(targetBed);
+  const targetWidth = getVisualBedWidth(dimensions);
+  const halfWidth = targetWidth / 2;
+  const projection = getBedFootprintProjection(dimensions);
+  const roomLeft = -roomDimensions.width / 2;
+  const roomRight = roomDimensions.width / 2;
+  const roomCenterZ =
+    WALL_BED_SCENE_LAYOUT.wallSurfaceZ + roomDimensions.depth / 2;
+
+  if (targetBed.wallId === "wall-a") {
+    const footprintMinZ =
+      WALL_BED_SCENE_LAYOUT.wallSurfaceZ - BED_FOOTPRINT_CLEARANCE;
+    const footprintMaxZ =
+      WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
+      projection +
+      BED_FOOTPRINT_CLEARANCE;
+    const canOverlapZ =
+      footprintMinZ < fixedFootprint.maxZ - BED_INTERVAL_EPSILON &&
+      footprintMaxZ > fixedFootprint.minZ + BED_INTERVAL_EPSILON;
+
+    return canOverlapZ
+      ? {
+          min:
+            fixedFootprint.minX -
+            BED_FOOTPRINT_CLEARANCE -
+            halfWidth,
+          max:
+            fixedFootprint.maxX +
+            BED_FOOTPRINT_CLEARANCE +
+            halfWidth,
+        }
+      : null;
+  }
+
+  if (targetBed.wallId === "wall-b") {
+    const footprintMinX =
+      roomRight - projection - BED_FOOTPRINT_CLEARANCE;
+    const footprintMaxX = roomRight + BED_FOOTPRINT_CLEARANCE;
+    const canOverlapX =
+      footprintMinX < fixedFootprint.maxX - BED_INTERVAL_EPSILON &&
+      footprintMaxX > fixedFootprint.minX + BED_INTERVAL_EPSILON;
+
+    return canOverlapX
+      ? {
+          min:
+            fixedFootprint.minZ -
+            roomCenterZ -
+            BED_FOOTPRINT_CLEARANCE -
+            halfWidth,
+          max:
+            fixedFootprint.maxZ -
+            roomCenterZ +
+            BED_FOOTPRINT_CLEARANCE +
+            halfWidth,
+        }
+      : null;
+  }
+
+  const footprintMinX = roomLeft - BED_FOOTPRINT_CLEARANCE;
+  const footprintMaxX =
+    roomLeft + projection + BED_FOOTPRINT_CLEARANCE;
+  const canOverlapX =
+    footprintMinX < fixedFootprint.maxX - BED_INTERVAL_EPSILON &&
+    footprintMaxX > fixedFootprint.minX + BED_INTERVAL_EPSILON;
+
+  return canOverlapX
+    ? {
+        min:
+          roomCenterZ -
+          fixedFootprint.maxZ -
+          BED_FOOTPRINT_CLEARANCE -
+          halfWidth,
+        max:
+          roomCenterZ -
+          fixedFootprint.minZ +
+          BED_FOOTPRINT_CLEARANCE +
+          halfWidth,
+      }
+    : null;
+}
+
+function getAllowedBedCenterRanges(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const dimensions = getBedDimensions(targetBed);
+  const projection = getBedFootprintProjection(dimensions);
+  const height = dimensions.cabinet.height + BED_ROOM_CLEARANCE;
+
+  if (
+    height > roomDimensions.height + BED_INTERVAL_EPSILON ||
+    (targetBed.wallId === "wall-a" &&
+      projection > roomDimensions.depth + BED_INTERVAL_EPSILON) ||
+    (targetBed.wallId !== "wall-a" &&
+      projection > roomDimensions.width + BED_INTERVAL_EPSILON)
+  ) {
+    return [];
+  }
+
+  const wallLength = getWallLength(targetBed.wallId, roomDimensions);
+  let ranges = getSameWallCenterRanges(
+    getBedsForWall(beds, targetBed.wallId),
+    targetBed,
+    wallLength,
+  );
+
+  beds
+    .filter((bed) => bed.id !== targetBed.id && bed.wallId !== targetBed.wallId)
+    .forEach((bed) => {
+      const forbiddenRange = getForbiddenCenterRangeFromFootprint(
+        targetBed,
+        getBedFootprint(bed, roomDimensions),
+        roomDimensions,
+      );
+
+      if (forbiddenRange) {
+        ranges = subtractCenterRange(ranges, forbiddenRange);
+      }
+    });
+
+  return ranges;
 }
 
 function normalizeBedOffsetsForRoom(
@@ -555,8 +1267,8 @@ function normalizeBedOffsetsForRoom(
     return offsetDifference === 0 ? first.id - second.id : offsetDifference;
   });
   const adjustedCenters = new Map<number, number>();
-  const roomLeft = -roomWidth / 2;
-  const roomRight = roomWidth / 2;
+  const { left: roomLeft, right: roomRight } =
+    getWallUsableBounds(roomWidth);
   let nextLeft = roomLeft;
 
   sortedBeds.forEach((bed) => {
@@ -593,55 +1305,145 @@ function normalizeBedOffsetsForRoom(
   });
 }
 
-function getAvailableBedSlot(
+function normalizeBedOffsetsForWalls(
   beds: WallBedConfig[],
-  targetBed: WallBedConfig,
-  roomWidth: number,
-): RoomGap {
-  const sortedBeds = getSortedBedIntervals(beds);
-  const targetIndex = sortedBeds.findIndex(({ bed }) => bed.id === targetBed.id);
-  const roomLeft = -roomWidth / 2;
-  const roomRight = roomWidth / 2;
-  const left =
-    targetIndex > 0 ? sortedBeds[targetIndex - 1].interval.right : roomLeft;
-  const right =
-    targetIndex >= 0 && targetIndex < sortedBeds.length - 1
-      ? sortedBeds[targetIndex + 1].interval.left
-      : roomRight;
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const normalizedBedsById = new Map<number, WallBedConfig>();
 
-  return {
-    center: (left + right) / 2,
-    left,
-    right,
-    width: right - left,
-  };
+  WALL_OPTIONS.forEach((wall) => {
+    normalizeBedOffsetsForRoom(
+      getBedsForWall(beds, wall.id),
+      getWallLength(wall.id, roomDimensions),
+    ).forEach((bed) => {
+      normalizedBedsById.set(bed.id, bed);
+    });
+  });
+
+  return beds.map((bed) => normalizedBedsById.get(bed.id) ?? bed);
 }
 
-function getBedPositionBoundsCentimeters(
+function normalizeBedPlacementsForRoom(
   beds: WallBedConfig[],
-  targetBed: WallBedConfig,
-  roomWidth: number,
+  roomDimensions: WallBedRoomDimensions,
+  wallOrder: WallId[] = WALL_OPTIONS.map((wall) => wall.id),
 ) {
-  const slot = getAvailableBedSlot(beds, targetBed, roomWidth);
-  const targetWidth = getOccupiedBedWidth(targetBed);
-  const roomLeft = -roomWidth / 2;
+  let nextBeds = normalizeBedOffsetsForWalls(beds, roomDimensions);
 
-  return {
-    max: roundOffsetCentimeters((slot.right - targetWidth - roomLeft) * 100),
-    min: roundOffsetCentimeters((slot.left - roomLeft) * 100),
-  };
+  for (let passIndex = 0; passIndex < nextBeds.length; passIndex += 1) {
+    let didMoveBed = false;
+    const orderedBeds = wallOrder.flatMap((wallId) =>
+      getBedsForWall(nextBeds, wallId),
+    );
+
+    orderedBeds.forEach((bed) => {
+      const targetBed =
+        nextBeds.find((nextBed) => nextBed.id === bed.id) ?? bed;
+      const allowedRanges = getAllowedBedCenterRanges(
+        nextBeds,
+        targetBed,
+        roomDimensions,
+      );
+      const center = getClosestAllowedCenter(
+        nextBeds,
+        targetBed,
+        allowedRanges,
+        targetBed.offsetCm / 100,
+        roomDimensions,
+      );
+
+      if (
+        center === undefined ||
+        Math.abs(center - targetBed.offsetCm / 100) <= BED_INTERVAL_EPSILON
+      ) {
+        return;
+      }
+
+      nextBeds = nextBeds.map((nextBed) =>
+        nextBed.id === targetBed.id
+          ? {
+              ...nextBed,
+              offsetCm: roundOffsetCentimeters(center * 100),
+            }
+          : nextBed,
+      );
+      didMoveBed = true;
+    });
+
+    if (!didMoveBed) {
+      break;
+    }
+  }
+
+  return nextBeds;
 }
 
 function canBedFitSize(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   size: VerticalWallBedSize,
-  roomWidth: number,
+  roomDimensions: WallBedRoomDimensions,
 ) {
-  return (
-    getBedWidthForSize(size) <=
-    getAvailableBedSlot(beds, targetBed, roomWidth).width + BED_INTERVAL_EPSILON
+  const candidateBed = {
+    ...targetBed,
+    size,
+  };
+  const ranges = getAllowedBedCenterRanges(
+    beds,
+    candidateBed,
+    roomDimensions,
   );
+
+  return getClosestAllowedCenter(
+    beds,
+    candidateBed,
+    ranges,
+    targetBed.offsetCm / 100,
+    roomDimensions,
+  ) !== undefined;
+}
+
+function canBedFitWall(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  wallId: WallId,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  if (targetBed.wallId === wallId) {
+    return true;
+  }
+
+  const currentWallLength = getWallLength(
+    targetBed.wallId,
+    roomDimensions,
+  );
+  const preferredPositionCm = getBedPositionCentimeters(
+    targetBed,
+    currentWallLength,
+  );
+  const candidateBed = {
+    ...targetBed,
+    wallId,
+  };
+  const targetWallLength = getWallLength(wallId, roomDimensions);
+  const preferredOffsetCm = getBedOffsetFromPositionCentimeters(
+    candidateBed,
+    preferredPositionCm,
+    targetWallLength,
+  );
+  const ranges = getAllowedBedCenterRanges(
+    beds,
+    candidateBed,
+    roomDimensions,
+  );
+
+  return getClosestAllowedCenter(
+    beds,
+    candidateBed,
+    ranges,
+    preferredOffsetCm / 100,
+    roomDimensions,
+  ) !== undefined;
 }
 
 function getBedOffsetFromPositionCentimeters(
@@ -656,46 +1458,78 @@ function getBedOffsetFromPositionCentimeters(
   return roundOffsetCentimeters(bedCenter * 100);
 }
 
+function getBedWallAvailability(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return Object.fromEntries(
+    WALL_OPTIONS.map((option) => [
+      option.id,
+      canBedFitWall(beds, targetBed, option.id, roomDimensions),
+    ]),
+  ) as WallAvailability;
+}
+
 function getBedSizeAvailability(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
-  roomWidth: number,
+  roomDimensions: WallBedRoomDimensions,
 ) {
   return Object.fromEntries(
     VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => [
       option.id,
       option.id === targetBed.size ||
-        canBedFitSize(beds, targetBed, option.id, roomWidth),
+        canBedFitSize(beds, targetBed, option.id, roomDimensions),
     ]),
   ) as Record<VerticalWallBedSize, boolean>;
 }
 
 function getRoomDimensionMinimums(
   beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
 ): RoomDimensionMinimums {
   const fallbackDimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.single;
   const dimensions =
     beds.length > 0 ? beds.map(getBedDimensions) : [fallbackDimensions];
+  const wallABeds = getBedsForWall(beds, "wall-a");
+  const wallBBeds = getBedsForWall(beds, "wall-b");
+  const wallCBeds = getBedsForWall(beds, "wall-c");
+  const wallAWidthMinimum =
+    wallABeds.length > 0
+      ? getMinimumWallLengthForBeds(wallABeds, roomDimensions.width)
+      : 0;
+  const wallBDepthMinimum =
+    wallBBeds.length > 0
+      ? getMinimumWallLengthForBeds(wallBBeds, roomDimensions.depth)
+      : 0;
+  const wallCDepthMinimum =
+    wallCBeds.length > 0
+      ? getMinimumWallLengthForBeds(wallCBeds, roomDimensions.depth)
+      : 0;
+  const wallAProjectionMinimum = getProjectionMinimumForSingleWall(wallABeds);
+  const sideWallProjectionMinimum = getProjectionMinimumForOpposingWalls(
+    wallBBeds,
+    wallCBeds,
+  );
   const widthMinimum =
     beds.length > 0
-      ? getMinimumRoomWidthForBeds(beds)
-      : fallbackDimensions.cabinet.width;
+      ? Math.max(wallAWidthMinimum, sideWallProjectionMinimum)
+      : getMinimumWallLengthForBedDimensions(fallbackDimensions);
   const heightMinimum = Math.max(
     ...dimensions.map(({ cabinet }) => cabinet.height + BED_ROOM_CLEARANCE),
   );
-  const depthMinimum = Math.max(
-    ...dimensions.map((bedDimensions) => {
-      const wallBedZ = getWallBedZ(bedDimensions);
-
-      return (
-        getOpenBedForegroundZ(bedDimensions, wallBedZ) -
-        WALL_BED_SCENE_LAYOUT.wallSurfaceZ
-      );
-    }),
-  );
+  const depthMinimum =
+    beds.length > 0
+      ? Math.max(
+          wallAProjectionMinimum,
+          wallBDepthMinimum,
+          wallCDepthMinimum,
+        )
+      : getBedFootprintProjection(fallbackDimensions) + BED_WALL_END_CLEARANCE;
 
   return {
-    width: widthMinimum,
+    width: roundRoomDimensionMinimum(widthMinimum),
     height: roundRoomDimensionMinimum(heightMinimum),
     depth: roundRoomDimensionMinimum(depthMinimum),
   };
@@ -878,7 +1712,7 @@ function parseRoomDimensionInput(
     return {
       isValid: false,
       isEmpty: false,
-      message: `Needs at least ${formatMinimumRoomDimension(minimumValue)}.`,
+      message: createRoomDimensionMinimumMessage(minimumValue),
       value: 0,
     };
   }
@@ -903,81 +1737,79 @@ function parseOffsetInput(input: string) {
   return value;
 }
 
-function findNextBedPlacementForSize(
+function getWallSearchOrder(preferredWallId: WallId) {
+  const preferredIndex = WALL_OPTIONS.findIndex(
+    (wall) => wall.id === preferredWallId,
+  );
+  const startIndex = Math.max(0, preferredIndex);
+
+  return [
+    ...WALL_OPTIONS.slice(startIndex),
+    ...WALL_OPTIONS.slice(0, startIndex),
+  ];
+}
+
+function findNextBedPlacementForWallAndSize(
   beds: WallBedConfig[],
-  roomWidth: number,
+  roomDimensions: WallBedRoomDimensions,
+  wallId: WallId,
   size: VerticalWallBedSize,
-): number | null {
-  const newBedWidth = getBedWidthForSize(size);
-  const roomLeft = -roomWidth / 2;
-  const roomRight = roomWidth / 2;
-  const gaps: RoomGap[] = [];
-  let previousRight = roomLeft;
+): NewBedPlacement | null {
+  const candidateBed = createDefaultBed(-1, 0, size, wallId);
+  const ranges = getAllowedBedCenterRanges(beds, candidateBed, roomDimensions);
+  const center = getBestOpenSpaceCenter(
+    beds,
+    candidateBed,
+    ranges,
+    roomDimensions,
+  );
 
-  getSortedBedIntervals(beds).forEach(({ interval }) => {
-    const gapLeft = previousRight;
-    const gapRight = interval.left;
-    const width = gapRight - gapLeft;
-
-    if (width >= newBedWidth - BED_INTERVAL_EPSILON) {
-      gaps.push({
-        center: (gapLeft + gapRight) / 2,
-        left: gapLeft,
-        right: gapRight,
-        width,
-      });
-    }
-
-    previousRight = Math.max(previousRight, interval.right);
-  });
-
-  const width = roomRight - previousRight;
-
-  if (width >= newBedWidth - BED_INTERVAL_EPSILON) {
-    gaps.push({
-      center: (previousRight + roomRight) / 2,
-      left: previousRight,
-      right: roomRight,
-      width,
-    });
+  if (center === undefined) {
+    return null;
   }
 
-  const bestGap = gaps.sort((first, second) => {
-    const widthDifference = second.width - first.width;
-
-    return Math.abs(widthDifference) <= BED_INTERVAL_EPSILON
-      ? second.center - first.center
-      : widthDifference;
-  })[0];
-
-  return bestGap ? roundOffsetCentimeters(bestGap.center * 100) : null;
+  return {
+    offsetCm: roundOffsetCentimeters(center * 100),
+    size,
+    wallId,
+  };
 }
 
 function findNextBedPlacement(
   beds: WallBedConfig[],
-  roomWidth: number,
+  roomDimensions: WallBedRoomDimensions,
 ): NewBedPlacement | null {
-  const preferredOffsetCm = findNextBedPlacementForSize(
-    beds,
-    roomWidth,
-    DEFAULT_VERTICAL_WALL_BED_SIZE,
-  );
+  const preferredWallId =
+    beds.length > 0 ? beds[beds.length - 1].wallId : WALL_OPTIONS[0].id;
+  const wallSearchOrder = getWallSearchOrder(preferredWallId);
 
-  if (preferredOffsetCm !== null) {
-    return {
-      offsetCm: preferredOffsetCm,
-      size: DEFAULT_VERTICAL_WALL_BED_SIZE,
-    };
+  for (const wall of wallSearchOrder) {
+    const placement = findNextBedPlacementForWallAndSize(
+      beds,
+      roomDimensions,
+      wall.id,
+      DEFAULT_VERTICAL_WALL_BED_SIZE,
+    );
+
+    if (placement) {
+      return placement;
+    }
   }
 
-  const singleOffsetCm = findNextBedPlacementForSize(beds, roomWidth, "single");
+  for (const wall of wallSearchOrder) {
+    const placement = findNextBedPlacementForWallAndSize(
+      beds,
+      roomDimensions,
+      wall.id,
+      "single",
+    );
 
-  return singleOffsetCm === null
-    ? null
-    : {
-        offsetCm: singleOffsetCm,
-        size: "single",
-      };
+    if (placement) {
+      return placement;
+    }
+  }
+
+  return null;
 }
 
 type TopCornerCameraButtonProps = {
@@ -1189,6 +2021,120 @@ function ChevronIcon({
     >
       <path d="M6 9l6 6 6-6" />
     </svg>
+  );
+}
+
+type WallSelectorDropdownProps = {
+  availability: WallAvailability;
+  bedName: string;
+  onChange: (wallId: WallId) => void;
+  value: WallId;
+};
+
+function WallSelectorDropdown({
+  availability,
+  bedName,
+  onChange,
+  value,
+}: WallSelectorDropdownProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedLabel = getWallLabel(value);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (target instanceof Node && rootRef.current?.contains(target)) {
+        return;
+      }
+
+      setIsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={rootRef} className="absolute left-2 top-2 z-30">
+      <button
+        ref={buttonRef}
+        className="flex h-7 max-w-[5.75rem] cursor-pointer items-center gap-1 px-1 font-sans text-[0.7rem] font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={`${bedName} wall: ${selectedLabel}`}
+        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+      >
+        <span className="min-w-0 truncate">{selectedLabel}</span>
+        <span className="shrink-0 text-[#6d7d6f]">
+          <ChevronIcon
+            className="h-3 w-3"
+            direction={isOpen ? "down" : "up"}
+          />
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          className="absolute bottom-[calc(100%+0.45rem)] left-0 z-[1200] w-28 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          role="listbox"
+          aria-label={`${bedName} wall options`}
+        >
+          {WALL_OPTIONS.map((option) => {
+            const isSelected = option.id === value;
+            const isAvailable = availability[option.id];
+
+            return (
+              <button
+                key={option.id}
+                className={`flex h-8 w-full items-center justify-between rounded-[0.7rem] px-2.5 font-sans text-[0.72rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                  !isAvailable
+                    ? "cursor-not-allowed text-[#9aa394] opacity-60"
+                    : isSelected
+                      ? "bg-[#dfe8dc] text-[#22352b]"
+                      : "text-[#30483b] hover:bg-[#eef3eb]"
+                }`}
+                type="button"
+                role="option"
+                aria-disabled={!isAvailable}
+                aria-selected={isSelected}
+                disabled={!isAvailable}
+                onClick={() => {
+                  if (!isAvailable) {
+                    return;
+                  }
+
+                  onChange(option.id);
+                  setIsOpen(false);
+                }}
+              >
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -1452,8 +2398,8 @@ function AdaptiveOffsetInput({
 }
 
 type TexturePickerProps = {
-  bedName: string;
   className?: string;
+  label: string;
   onChange: (textureUrl: string) => void;
   textures: BedTextureOption[];
   value: string;
@@ -1465,8 +2411,8 @@ type TexturePalettePosition = {
 };
 
 function TexturePicker({
-  bedName,
   className = "max-w-full",
+  label,
   onChange,
   textures,
   value,
@@ -1580,11 +2526,11 @@ function TexturePicker({
     <div className={`relative min-w-0 ${className}`}>
       <button
         ref={buttonRef}
-        className="flex h-10 max-w-full min-w-0 items-center gap-2 rounded-full px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#4d6658] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        aria-label={`${bedName} texture: ${selectedTextureName}`}
+        aria-label={`${label}: ${selectedTextureName}`}
         onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
       >
         <span className="min-w-0 max-w-[9.5rem] truncate text-left">
@@ -1602,7 +2548,7 @@ function TexturePicker({
               className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]"
               style={paletteStyle}
               role="listbox"
-              aria-label={`${bedName} textures`}
+              aria-label={`${label} options`}
             >
               <div className="grid grid-cols-2 gap-2">
                 {textures.map((texture) => {
@@ -1710,6 +2656,7 @@ function PaletteSegmentedToggle<TValue extends string>({
 
 type WallBedTypeDropdownProps = {
   bedName: string;
+  onOpenChange?: (isOpen: boolean) => void;
   onOrientationChange: (orientation: BedOrientation) => void;
   onSizeChange: (size: VerticalWallBedSize) => void;
   orientation: BedOrientation;
@@ -1721,6 +2668,7 @@ type WallBedTypeDropdownProps = {
 
 function WallBedTypeDropdown({
   bedName,
+  onOpenChange,
   onOrientationChange,
   onSizeChange,
   orientation,
@@ -1731,7 +2679,10 @@ function WallBedTypeDropdown({
 }: WallBedTypeDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
+  const dropdownScrollRestorationRef =
+    useRef<DropdownScrollRestoration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isScrollRestoring, setIsScrollRestoring] = useState(false);
   const selectedOrientationLabel =
     WALL_BED_ORIENTATION_OPTIONS.find((option) => option.id === orientation)
       ?.label ?? orientation;
@@ -1745,11 +2696,43 @@ function WallBedTypeDropdown({
       ? "inset-x-[-2rem]"
       : "left-[-2rem] w-[calc(200%+4.625rem)]"
   }`;
+  const isPaletteRendered = isOpen || isScrollRestoring;
+  const openDropdown = useCallback(() => {
+    dropdownScrollRestorationRef.current = null;
+    setIsScrollRestoring(false);
+    setIsOpen(true);
+    onOpenChange?.(true);
+  }, [onOpenChange]);
+  const closeDropdown = useCallback(() => {
+    if (dropdownScrollRestorationRef.current) {
+      setIsScrollRestoring(true);
+    }
+
+    setIsOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
 
   useEffect(() => {
     if (!isOpen) {
-      return;
+      const restoration = dropdownScrollRestorationRef.current;
+
+      if (!restoration) {
+        return;
+      }
+
+      restoreDropdownScroll(restoration);
+
+      const timeoutId = window.setTimeout(() => {
+        dropdownScrollRestorationRef.current = null;
+        setIsScrollRestoring(false);
+      }, DROPDOWN_SCROLL_RESTORE_DURATION_MS);
+
+      return () => window.clearTimeout(timeoutId);
     }
+
+    scrollOpenDropdownIntoView(paletteRef.current, (restoration) => {
+      dropdownScrollRestorationRef.current = restoration;
+    });
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -1765,11 +2748,11 @@ function WallBedTypeDropdown({
         return;
       }
 
-      setIsOpen(false);
+      closeDropdown();
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsOpen(false);
+        closeDropdown();
         buttonRef.current?.focus();
       }
     };
@@ -1783,7 +2766,7 @@ function WallBedTypeDropdown({
       document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isOpen]);
+  }, [closeDropdown, isOpen]);
 
   return (
     <div className={`relative min-w-0 ${isOpen ? "z-[1100]" : "z-0"}`}>
@@ -1794,7 +2777,15 @@ function WallBedTypeDropdown({
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         aria-label={`${bedName} type`}
-        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+        onClick={() => {
+          if (isOpen) {
+            closeDropdown();
+
+            return;
+          }
+
+          openDropdown();
+        }}
       >
         <AdaptivePillLabel text={selectedLabel} />
         <span className="shrink-0 text-[#6d7d6f]">
@@ -1802,11 +2793,14 @@ function WallBedTypeDropdown({
         </span>
       </button>
 
-      {isOpen ? (
+      {isPaletteRendered ? (
         <div
           ref={paletteRef}
-          className={paletteClassName}
+          className={`${paletteClassName} ${
+            isOpen ? "" : "invisible pointer-events-none"
+          }`}
           role="dialog"
+          aria-hidden={!isOpen}
           aria-label={`${bedName} type options`}
         >
           <PaletteSegmentedToggle
@@ -1842,7 +2836,7 @@ function WallBedTypeDropdown({
                     }
 
                     onSizeChange(option.id);
-                    setIsOpen(false);
+                    closeDropdown();
                   }}
                 >
                   <span
@@ -1853,6 +2847,11 @@ function WallBedTypeDropdown({
                   <span className={BED_OPTION_LABEL_CLASS}>
                     {option.label}
                   </span>
+                  {!isAvailable ? (
+                    <span className="mt-0.5 block text-center font-sans text-[0.58rem] font-bold leading-tight text-[#9a463a]">
+                      Insufficient space
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -1891,13 +2890,55 @@ function AddCabinetDropdown({
   bedName,
   thumbnails,
 }: AddCabinetDropdownProps) {
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const dropdownScrollRestorationRef =
+    useRef<DropdownScrollRestoration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isScrollRestoring, setIsScrollRestoring] = useState(false);
   const [cabinetPlacement, setCabinetPlacement] =
     useState<CabinetPlacement>("left");
   const [selectedCabinetId, setSelectedCabinetId] = useState<CabinetOptionId>(
     WALL_BED_CABINET_OPTIONS[0].id,
   );
   const currentThumbnails = thumbnails[cabinetPlacement] ?? {};
+  const isPaletteRendered = isOpen || isScrollRestoring;
+  const openDropdown = useCallback(() => {
+    dropdownScrollRestorationRef.current = null;
+    setIsScrollRestoring(false);
+    setIsOpen(true);
+  }, []);
+  const closeDropdown = useCallback(() => {
+    if (dropdownScrollRestorationRef.current) {
+      setIsScrollRestoring(true);
+    }
+
+    setIsOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      scrollOpenDropdownIntoView(paletteRef.current, (restoration) => {
+        dropdownScrollRestorationRef.current = restoration;
+      });
+
+      return;
+    }
+
+    const restoration = dropdownScrollRestorationRef.current;
+
+    if (!restoration) {
+      return;
+    }
+
+    restoreDropdownScroll(restoration);
+
+    const timeoutId = window.setTimeout(() => {
+      dropdownScrollRestorationRef.current = null;
+      setIsScrollRestoring(false);
+    }, DROPDOWN_SCROLL_RESTORE_DURATION_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isOpen]);
 
   return (
     <div
@@ -1906,7 +2947,7 @@ function AddCabinetDropdown({
         const nextFocus = event.relatedTarget;
 
         if (!(nextFocus instanceof Node) || !event.currentTarget.contains(nextFocus)) {
-          setIsOpen(false);
+          closeDropdown();
         }
       }}
     >
@@ -1915,7 +2956,15 @@ function AddCabinetDropdown({
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+        onClick={() => {
+          if (isOpen) {
+            closeDropdown();
+
+            return;
+          }
+
+          openDropdown();
+        }}
       >
         <span>Add cabinet</span>
         <span className="text-[#6d7d6f]">
@@ -1923,10 +2972,14 @@ function AddCabinetDropdown({
         </span>
       </button>
 
-      {isOpen ? (
+      {isPaletteRendered ? (
         <div
-          className="absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3"
+          ref={paletteRef}
+          className={`absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 ${
+            isOpen ? "" : "invisible pointer-events-none"
+          }`}
           role="dialog"
+          aria-hidden={!isOpen}
           aria-label={`${bedName} cabinet options`}
         >
           <CabinetPlacementToggle
@@ -1977,9 +3030,11 @@ type BedControlCardProps = {
   onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
+  onWallChange: (bedId: number, wallId: WallId) => void;
   sizeAvailability: Record<VerticalWallBedSize, boolean>;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
+  wallAvailability: WallAvailability;
 };
 
 function BedControlCard({
@@ -1992,14 +3047,21 @@ function BedControlCard({
   onOrientationChange,
   onRemove,
   onSizeChange,
+  onWallChange,
   sizeAvailability,
   thumbnails,
   useStackedLayout,
+  wallAvailability,
 }: BedControlCardProps) {
   const offsetInputId = `bed-${bed.id}-offset-input`;
+  const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
 
   return (
-    <article className="relative grid min-h-[9rem] w-full grid-cols-1 grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem]">
+    <article
+      className={`relative grid min-h-[9rem] w-full grid-cols-1 grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
+        isTypeDropdownOpen ? "z-[1300]" : "z-0"
+      }`}
+    >
       <button
         className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
@@ -2009,7 +3071,14 @@ function BedControlCard({
         <CloseIcon />
       </button>
 
-      <div className="col-start-1 row-start-1 flex items-center justify-center font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
+      <WallSelectorDropdown
+        availability={wallAvailability}
+        bedName={bed.name}
+        value={bed.wallId}
+        onChange={(wallId) => onWallChange(bed.id, wallId)}
+      />
+
+      <div className="col-start-1 row-start-1 flex items-center justify-center px-24 font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
         <span>{bed.name}</span>
       </div>
 
@@ -2029,6 +3098,7 @@ function BedControlCard({
             sizeAvailability={sizeAvailability}
             thumbnails={thumbnails.types}
             useStackedLayout={useStackedLayout}
+            onOpenChange={setIsTypeDropdownOpen}
             onOrientationChange={(orientation) =>
               onOrientationChange(bed.id, orientation)
             }
@@ -2037,9 +3107,24 @@ function BedControlCard({
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label className={BED_PARAMETER_LABEL_CLASS} htmlFor={offsetInputId}>
-            Distance
-          </label>
+          <div className="flex min-h-4 items-center justify-center gap-1.5 px-1">
+            <label
+              className={BED_PARAMETER_LABEL_CLASS}
+              htmlFor={offsetInputId}
+            >
+              Position
+            </label>
+            <span
+              className={
+                offsetError
+                  ? "whitespace-nowrap font-sans text-[0.62rem] font-bold leading-tight text-[#9a463a]"
+                  : "sr-only"
+              }
+              aria-live="polite"
+            >
+              {offsetError}
+            </span>
+          </div>
           <span
             className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
               offsetError
@@ -2050,7 +3135,7 @@ function BedControlCard({
             <button
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
               type="button"
-              aria-label={`Move ${bed.name} left`}
+              aria-label={`Decrease ${bed.name} position`}
               onClick={() => onOffsetStep(bed.id, -OFFSET_STEP_CM)}
             >
               <ArrowIcon direction="left" />
@@ -2058,7 +3143,9 @@ function BedControlCard({
             <AdaptiveOffsetInput
               id={offsetInputId}
               value={offsetInputValue}
-              ariaLabel={`${bed.name} position in centimeters from the left wall`}
+              ariaLabel={`${bed.name} position in centimeters on ${getWallLabel(
+                bed.wallId,
+              )}`}
               isInvalid={Boolean(offsetError)}
               onBlur={() => onOffsetInputBlur(bed.id)}
               onChange={(value) => onOffsetInputChange(bed.id, value)}
@@ -2069,7 +3156,7 @@ function BedControlCard({
             <button
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
               type="button"
-              aria-label={`Move ${bed.name} right`}
+              aria-label={`Increase ${bed.name} position`}
               onClick={() => onOffsetStep(bed.id, OFFSET_STEP_CM)}
             >
               <ArrowIcon direction="right" />
@@ -2077,17 +3164,6 @@ function BedControlCard({
           </span>
         </div>
       </div>
-
-      <span
-        className={
-          offsetError
-            ? "col-start-1 row-start-2 self-end px-2 font-sans text-[0.65rem] font-semibold leading-none text-[#9a463a]"
-            : "sr-only"
-        }
-        aria-live="polite"
-      >
-        {offsetError}
-      </span>
 
       <AddCabinetDropdown
         bedName={bed.name}
@@ -2109,7 +3185,8 @@ type BedControlsProps = {
   onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
   onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
-  roomWidth: number;
+  onWallChange: (bedId: number, wallId: WallId) => void;
+  roomDimensions: WallBedRoomDimensions;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
 };
@@ -2126,30 +3203,43 @@ function BedControls({
   onOrientationChange,
   onRemove,
   onSizeChange,
-  roomWidth,
+  onWallChange,
+  roomDimensions,
   thumbnails,
   useStackedLayout,
 }: BedControlsProps) {
   return (
     <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
       <div className="flex flex-col gap-3">
-        {beds.map((bed) => (
-          <BedControlCard
-            key={bed.id}
-            bed={bed}
-            offsetError={getOffsetError(bed.id)}
-            offsetInputValue={getOffsetInputValue(bed)}
-            onOffsetInputBlur={onOffsetInputBlur}
-            onOffsetInputChange={onOffsetInputChange}
-            onOffsetStep={onOffsetStep}
-            onOrientationChange={onOrientationChange}
-            onRemove={onRemove}
-            onSizeChange={onSizeChange}
-            sizeAvailability={getBedSizeAvailability(beds, bed, roomWidth)}
-            thumbnails={thumbnails}
-            useStackedLayout={useStackedLayout}
-          />
-        ))}
+        {beds.map((bed) => {
+          return (
+            <BedControlCard
+              key={bed.id}
+              bed={bed}
+              offsetError={getOffsetError(bed.id)}
+              offsetInputValue={getOffsetInputValue(bed)}
+              onOffsetInputBlur={onOffsetInputBlur}
+              onOffsetInputChange={onOffsetInputChange}
+              onOffsetStep={onOffsetStep}
+              onOrientationChange={onOrientationChange}
+              onRemove={onRemove}
+              onSizeChange={onSizeChange}
+              onWallChange={onWallChange}
+              sizeAvailability={getBedSizeAvailability(
+                beds,
+                bed,
+                roomDimensions,
+              )}
+              thumbnails={thumbnails}
+              useStackedLayout={useStackedLayout}
+              wallAvailability={getBedWallAvailability(
+                beds,
+                bed,
+                roomDimensions,
+              )}
+            />
+          );
+        })}
       </div>
 
       <button
@@ -2333,6 +3423,9 @@ export function VerticalWallBedShowcase() {
   const [bedTextures, setBedTextures] = useState<BedTextureOption[]>([
     DEFAULT_BED_TEXTURE_OPTION,
   ]);
+  const [selectedBedTextureUrl, setSelectedBedTextureUrl] = useState<string>(
+    DEFAULT_BED_TEXTURE_OPTION.url,
+  );
   const [wallBedThumbnails, setWallBedThumbnails] =
     useState<WallBedThumbnailGroups>(() => createEmptyWallBedThumbnailGroups());
   const [offsetInputErrors, setOffsetInputErrors] = useState<
@@ -2341,7 +3434,7 @@ export function VerticalWallBedShowcase() {
   const [offsetInputValues, setOffsetInputValues] = useState<
     Record<number, string>
   >({});
-  const [showMeasurements, setShowMeasurements] = useState(true);
+  const [showMeasurements, setShowMeasurements] = useState(false);
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
   const [isParameterDragScrolling, setIsParameterDragScrolling] =
     useState(false);
@@ -2358,6 +3451,12 @@ export function VerticalWallBedShowcase() {
       height: formatRoomDimensionInputValue(
         WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.height,
       ),
+    });
+  const [roomDimensionWarnings, setRoomDimensionWarnings] =
+    useState<RoomDimensionWarningMessages>({
+      width: "",
+      depth: "",
+      height: "",
     });
   const [roomDimensions, setRoomDimensions] = useState<WallBedRoomDimensions>({
     ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
@@ -2494,34 +3593,75 @@ export function VerticalWallBedShowcase() {
     };
   }, []);
 
-  const roomDimensionMinimums = getRoomDimensionMinimums(beds);
-  const safeRoomDimensions = {
-    width: Math.max(roomDimensions.width, roomDimensionMinimums.width),
-    height: Math.max(roomDimensions.height, roomDimensionMinimums.height),
-    depth: Math.max(roomDimensions.depth, roomDimensionMinimums.depth),
-  } satisfies WallBedRoomDimensions;
+  const roomDimensionMinimums = getRoomDimensionMinimums(beds, roomDimensions);
+  const safeRoomDimensions = roomDimensions;
   const roomDimensionValidation = {
-    width: parseRoomDimensionInput(
-      roomDimensionInputs.width,
-      roomDimensionMinimums.width,
-    ),
-    height: parseRoomDimensionInput(
-      roomDimensionInputs.height,
-      roomDimensionMinimums.height,
-    ),
-    depth: parseRoomDimensionInput(
-      roomDimensionInputs.depth,
-      roomDimensionMinimums.depth,
-    ),
+    width: {
+      ...parseRoomDimensionInput(
+        roomDimensionInputs.width,
+        roomDimensionMinimums.width,
+      ),
+      ...(roomDimensionWarnings.width
+        ? {
+            isValid: false,
+            isEmpty: false,
+            message: roomDimensionWarnings.width,
+          }
+        : {}),
+    },
+    height: {
+      ...parseRoomDimensionInput(
+        roomDimensionInputs.height,
+        roomDimensionMinimums.height,
+      ),
+      ...(roomDimensionWarnings.height
+        ? {
+            isValid: false,
+            isEmpty: false,
+            message: roomDimensionWarnings.height,
+          }
+        : {}),
+    },
+    depth: {
+      ...parseRoomDimensionInput(
+        roomDimensionInputs.depth,
+        roomDimensionMinimums.depth,
+      ),
+      ...(roomDimensionWarnings.depth
+        ? {
+            isValid: false,
+            isEmpty: false,
+            message: roomDimensionWarnings.depth,
+          }
+        : {}),
+    },
   } satisfies Record<RoomDimensionId, RoomDimensionValidation>;
   const nextBedPlacement = useMemo(
-    () => findNextBedPlacement(beds, safeRoomDimensions.width),
-    [beds, safeRoomDimensions.width],
+    () => findNextBedPlacement(beds, safeRoomDimensions),
+    [beds, safeRoomDimensions],
+  );
+  const occupiedWalls = useMemo(
+    () => ({
+      wallA: beds.some((bed) => bed.wallId === "wall-a"),
+      wallB: beds.some((bed) => bed.wallId === "wall-b"),
+      wallC: beds.some((bed) => bed.wallId === "wall-c"),
+    }),
+    [beds],
   );
   const wallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
     const fitBeds =
       beds.length > 0 ? beds : [createDefaultBed(1, 0, "single")];
-    const visualIntervals = fitBeds.map((bed) => {
+    const hasSideWallBeds = fitBeds.some((bed) => bed.wallId !== "wall-a");
+    const occupiedWallCount = [
+      occupiedWalls.wallA,
+      occupiedWalls.wallB,
+      occupiedWalls.wallC,
+    ].filter(Boolean).length;
+    const hasOnlySideWallBeds =
+      occupiedWallCount === 1 &&
+      (occupiedWalls.wallB || occupiedWalls.wallC);
+    const wallAFitBeds = fitBeds.filter((bed) => bed.wallId === "wall-a");
+    const visualIntervals = wallAFitBeds.map((bed) => {
       const dimensions = getBedDimensions(bed);
       const width = getVisualBedWidth(dimensions);
       const center = bed.offsetCm / 100;
@@ -2531,15 +3671,33 @@ export function VerticalWallBedShowcase() {
         right: center + width / 2,
       };
     });
-    const width = Math.max(
-      ...visualIntervals.map((interval) => interval.right),
-    ) - Math.min(...visualIntervals.map((interval) => interval.left));
-    const foregroundZ = Math.max(
-      ...fitBeds.map((bed) => {
-        const dimensions = getBedDimensions(bed);
+    const wallAVisualWidth =
+      visualIntervals.length > 0
+        ? Math.max(...visualIntervals.map((interval) => interval.right)) -
+          Math.min(...visualIntervals.map((interval) => interval.left))
+        : 0;
+    const width = hasOnlySideWallBeds
+      ? safeRoomDimensions.depth
+      : hasSideWallBeds
+        ? Math.max(
+            safeRoomDimensions.width,
+            safeRoomDimensions.depth,
+            wallAVisualWidth,
+          )
+        : wallAVisualWidth;
+    const wallAForegroundZ =
+      wallAFitBeds.length > 0
+        ? Math.max(...wallAFitBeds.map((bed) => {
+            const dimensions = getBedDimensions(bed);
 
-        return getOpenBedForegroundZ(dimensions, getWallBedZ(dimensions));
-      }),
+            return getOpenBedForegroundZ(dimensions, getWallBedZ(dimensions));
+          }))
+        : WALL_BED_SCENE_LAYOUT.wallSurfaceZ;
+    const foregroundZ = Math.max(
+      wallAForegroundZ,
+      hasSideWallBeds
+        ? WALL_BED_SCENE_LAYOUT.wallSurfaceZ + safeRoomDimensions.depth
+        : WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
     );
     const maxY = Math.max(
       ...fitBeds.map(
@@ -2557,36 +3715,60 @@ export function VerticalWallBedShowcase() {
         OPEN_BED_CAMERA_VERTICAL_CLEARANCE,
       width,
     };
-  }, [beds]);
-  const distanceGuideLevels = useMemo(() => {
+  }, [
+    beds,
+    occupiedWalls.wallA,
+    occupiedWalls.wallB,
+    occupiedWalls.wallC,
+    safeRoomDimensions.depth,
+    safeRoomDimensions.width,
+  ]);
+  const positionGuideLevels = useMemo(() => {
     return new Map(
-      beds
-        .slice()
-        .sort((firstBed, secondBed) => {
-          const positionDifference =
-            getBedPositionCentimeters(firstBed, safeRoomDimensions.width) -
-            getBedPositionCentimeters(secondBed, safeRoomDimensions.width);
+      WALL_OPTIONS.flatMap((wall) =>
+        getBedsForWall(beds, wall.id)
+          .slice()
+          .sort((firstBed, secondBed) => {
+            const wallLength = getWallLength(wall.id, safeRoomDimensions);
+            const positionDifference =
+              getBedPositionCentimeters(firstBed, wallLength) -
+              getBedPositionCentimeters(secondBed, wallLength);
 
-          return positionDifference === 0
-            ? firstBed.id - secondBed.id
-            : positionDifference;
-        })
-        .map((bed, index) => [bed.id, index]),
+            return positionDifference === 0
+              ? firstBed.id - secondBed.id
+              : positionDifference;
+          })
+          .map((bed, index) => [bed.id, index] as const),
+      ),
     );
-  }, [beds, safeRoomDimensions.width]);
+  }, [beds, safeRoomDimensions]);
 
   const applyRoomDimensionValue = (
     dimension: RoomDimensionId,
     value: number,
   ) => {
+    const nextRoomDimensions = {
+      ...safeRoomDimensions,
+      [dimension]: value,
+    };
+
     setRoomDimensions((currentDimensions) => ({
       ...currentDimensions,
       [dimension]: value,
     }));
 
-    if (dimension === "width") {
+    if (dimension === "width" || dimension === "depth") {
+      const wallOrder: WallId[] =
+        dimension === "depth"
+          ? ["wall-b", "wall-c", "wall-a"]
+          : ["wall-a", "wall-b", "wall-c"];
+
       setBeds((currentBeds) =>
-        normalizeBedOffsetsForRoom(currentBeds, value),
+        normalizeBedPlacementsForRoom(
+          currentBeds,
+          nextRoomDimensions,
+          wallOrder,
+        ),
       );
       setOffsetInputErrors({});
       setOffsetInputValues({});
@@ -2596,26 +3778,44 @@ export function VerticalWallBedShowcase() {
     dimension: RoomDimensionId,
     value: string,
   ) => {
-    const parsedValue = parseRoomDimensionInput(
-      value,
-      roomDimensionMinimums[dimension],
-    );
-
+    setRoomDimensionWarnings((currentWarnings) => ({
+      ...currentWarnings,
+      [dimension]: "",
+    }));
     setRoomDimensionInputs((currentInputs) => ({
       ...currentInputs,
       [dimension]: value,
     }));
+  };
+  const commitRoomDimensionInput = (dimension: RoomDimensionId) => {
+    const minimumValue = roomDimensionMinimums[dimension];
+    const inputValue = roomDimensionInputs[dimension];
+    const normalizedValue = inputValue.trim();
+    const rawCentimeters = normalizedValue
+      ? evaluateArithmeticExpression(normalizedValue)
+      : null;
+    const rawValue =
+      rawCentimeters === null || !Number.isFinite(rawCentimeters)
+        ? null
+        : rawCentimeters / 100;
 
-    if (!parsedValue.isValid) {
+    if (rawValue !== null && rawValue > 0 && rawValue < minimumValue) {
+      applyRoomDimensionValue(dimension, minimumValue);
+      setRoomDimensionInputs((currentInputs) => ({
+        ...currentInputs,
+        [dimension]: formatRoomDimensionInputValue(minimumValue),
+      }));
+      setRoomDimensionWarnings((currentWarnings) => ({
+        ...currentWarnings,
+        [dimension]: createRoomDimensionMinimumMessage(minimumValue),
+      }));
+
       return;
     }
 
-    applyRoomDimensionValue(dimension, parsedValue.value);
-  };
-  const commitRoomDimensionInput = (dimension: RoomDimensionId) => {
     const parsedValue = parseRoomDimensionInput(
-      roomDimensionInputs[dimension],
-      roomDimensionMinimums[dimension],
+      inputValue,
+      minimumValue,
     );
 
     if (!parsedValue.isValid) {
@@ -2623,6 +3823,10 @@ export function VerticalWallBedShowcase() {
     }
 
     applyRoomDimensionValue(dimension, parsedValue.value);
+    setRoomDimensionWarnings((currentWarnings) => ({
+      ...currentWarnings,
+      [dimension]: "",
+    }));
     setRoomDimensionInputs((currentInputs) => ({
       ...currentInputs,
       [dimension]: formatRoomDimensionInputValue(parsedValue.value),
@@ -2644,42 +3848,47 @@ export function VerticalWallBedShowcase() {
     );
   };
   const updateBedSize = (bedId: number, size: VerticalWallBedSize) => {
-    setBeds((currentBeds) => {
-      const targetBed = currentBeds.find((bed) => bed.id === bedId);
+    const targetBed = beds.find((bed) => bed.id === bedId);
 
-      if (
-        !targetBed ||
-        !canBedFitSize(currentBeds, targetBed, size, safeRoomDimensions.width)
-      ) {
-        return currentBeds;
-      }
+    if (
+      !targetBed ||
+      !canBedFitSize(beds, targetBed, size, safeRoomDimensions)
+    ) {
+      return;
+    }
 
-      const slot = getAvailableBedSlot(
-        currentBeds,
-        targetBed,
-        safeRoomDimensions.width,
-      );
-      const targetWidth = getBedWidthForSize(size);
-      const minCenter = slot.left + targetWidth / 2;
-      const maxCenter = slot.right - targetWidth / 2;
-      const center =
-        minCenter > maxCenter
-          ? slot.center
-          : Math.min(
-              maxCenter,
-              Math.max(minCenter, targetBed.offsetCm / 100),
-            );
+    const candidateBed = {
+      ...targetBed,
+      size,
+    };
+    const allowedRanges = getAllowedBedCenterRanges(
+      beds,
+      candidateBed,
+      safeRoomDimensions,
+    );
+    const center = getClosestAllowedCenter(
+      beds,
+      candidateBed,
+      allowedRanges,
+      targetBed.offsetCm / 100,
+      safeRoomDimensions,
+    );
 
-      return currentBeds.map((bed) =>
-        bed.id === bedId
-          ? {
-              ...bed,
-              offsetCm: roundOffsetCentimeters(center * 100),
-              size,
-            }
-          : bed,
-      );
-    });
+    if (center === undefined) {
+      return;
+    }
+
+    const nextBeds = beds.map((bed) =>
+      bed.id === bedId
+        ? {
+            ...bed,
+            offsetCm: roundOffsetCentimeters(center * 100),
+            size,
+          }
+        : bed,
+    );
+
+    setBeds(nextBeds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -2687,21 +3896,77 @@ export function VerticalWallBedShowcase() {
       removeRecordEntry(currentValues, bedId),
     );
   };
-  const updateBedTexture = (bedId: number, textureUrl: string) => {
+  const updateBedWall = (bedId: number, wallId: WallId) => {
+    const targetBed = beds.find((bed) => bed.id === bedId);
+
+    if (!targetBed || targetBed.wallId === wallId) {
+      return;
+    }
+
+    const currentWallLength = getWallLength(
+      targetBed.wallId,
+      safeRoomDimensions,
+    );
+    const preferredPositionCm = getBedPositionCentimeters(
+      targetBed,
+      currentWallLength,
+    );
+    const candidateBed = {
+      ...targetBed,
+      wallId,
+    };
+    const targetWallLength = getWallLength(wallId, safeRoomDimensions);
+    const preferredOffsetCm = getBedOffsetFromPositionCentimeters(
+      candidateBed,
+      preferredPositionCm,
+      targetWallLength,
+    );
+    const allowedRanges = getAllowedBedCenterRanges(
+      beds,
+      candidateBed,
+      safeRoomDimensions,
+    );
+    const center = getClosestAllowedCenter(
+      beds,
+      candidateBed,
+      allowedRanges,
+      preferredOffsetCm / 100,
+      safeRoomDimensions,
+    );
+
+    if (center === undefined) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: "Insufficient space.",
+      }));
+
+      return;
+    }
+
+    const nextBeds = beds.map((bed) =>
+      bed.id === bedId
+        ? {
+            ...bed,
+            offsetCm: roundOffsetCentimeters(center * 100),
+            wallId,
+          }
+        : bed,
+    );
+
+    setBeds(nextBeds);
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
+  };
+  const updateBedTexture = (textureUrl: string) => {
     if (!bedTextures.some((texture) => texture.url === textureUrl)) {
       return;
     }
 
-    setBeds((currentBeds) =>
-      currentBeds.map((bed) =>
-        bed.id === bedId
-          ? {
-              ...bed,
-              textureUrl,
-            }
-          : bed,
-      ),
-    );
+    setSelectedBedTextureUrl(textureUrl);
   };
   const updateBedPosition = (bedId: number, positionCm: number) => {
     setBeds((currentBeds) => {
@@ -2711,6 +3976,8 @@ export function VerticalWallBedShowcase() {
         return currentBeds;
       }
 
+      const wallLength = getWallLength(targetBed.wallId, safeRoomDimensions);
+
       return currentBeds.map((bed) =>
         bed.id === bedId
           ? {
@@ -2718,7 +3985,7 @@ export function VerticalWallBedShowcase() {
               offsetCm: getBedOffsetFromPositionCentimeters(
                 targetBed,
                 positionCm,
-                safeRoomDimensions.width,
+                wallLength,
               ),
             }
           : bed,
@@ -2728,7 +3995,10 @@ export function VerticalWallBedShowcase() {
   const getOffsetInputValue = (bed: WallBedConfig) =>
     offsetInputValues[bed.id] ??
     formatOffsetCentimeters(
-      getBedPositionCentimeters(bed, safeRoomDimensions.width),
+      getBedPositionCentimeters(
+        bed,
+        getWallLength(bed.wallId, safeRoomDimensions),
+      ),
     );
   const getOffsetError = (bedId: number) => offsetInputErrors[bedId] ?? "";
   const clearOffsetInputValue = (bedId: number) => {
@@ -2754,15 +4024,27 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const bounds = getBedPositionBoundsCentimeters(
+    const wallLength = getWallLength(targetBed.wallId, safeRoomDimensions);
+    const center =
+      getBedOffsetFromPositionCentimeters(
+        targetBed,
+        parsedPosition,
+        wallLength,
+      ) / 100;
+    const allowedRanges = getAllowedBedCenterRanges(
       beds,
       targetBed,
-      safeRoomDimensions.width,
+      safeRoomDimensions,
     );
 
     if (
-      parsedPosition < bounds.min - BED_INTERVAL_EPSILON ||
-      parsedPosition > bounds.max + BED_INTERVAL_EPSILON
+      !isBedCenterAllowed(
+        beds,
+        targetBed,
+        center,
+        allowedRanges,
+        safeRoomDimensions,
+      )
     ) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
@@ -2791,15 +4073,27 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const bounds = getBedPositionBoundsCentimeters(
+    const wallLength = getWallLength(targetBed.wallId, safeRoomDimensions);
+    const center =
+      getBedOffsetFromPositionCentimeters(
+        targetBed,
+        parsedPosition,
+        wallLength,
+      ) / 100;
+    const allowedRanges = getAllowedBedCenterRanges(
       beds,
       targetBed,
-      safeRoomDimensions.width,
+      safeRoomDimensions,
     );
 
     if (
-      parsedPosition < bounds.min - BED_INTERVAL_EPSILON ||
-      parsedPosition > bounds.max + BED_INTERVAL_EPSILON
+      !isBedCenterAllowed(
+        beds,
+        targetBed,
+        center,
+        allowedRanges,
+        safeRoomDimensions,
+      )
     ) {
       return;
     }
@@ -2816,47 +4110,69 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const bounds = getBedPositionBoundsCentimeters(
-      beds,
-      targetBed,
-      safeRoomDimensions.width,
-    );
+    const wallLength = getWallLength(targetBed.wallId, safeRoomDimensions);
     const currentPosition = getBedPositionCentimeters(
       targetBed,
-      safeRoomDimensions.width,
+      wallLength,
     );
-    const nextPosition = Math.min(
-      bounds.max,
-      Math.max(bounds.min, currentPosition + direction),
+    const allowedRanges = getAllowedBedCenterRanges(
+      beds,
+      targetBed,
+      safeRoomDimensions,
     );
+    const nextCenter = getClosestAllowedCenter(
+      beds,
+      targetBed,
+      allowedRanges,
+      getBedOffsetFromPositionCentimeters(
+        targetBed,
+        currentPosition + direction,
+        wallLength,
+      ) / 100,
+      safeRoomDimensions,
+    );
+
+    if (nextCenter === undefined) {
+      return;
+    }
 
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
     clearOffsetInputValue(bedId);
-    updateBedPosition(bedId, nextPosition);
+    setBeds((currentBeds) =>
+      currentBeds.map((bed) =>
+        bed.id === bedId
+          ? {
+              ...bed,
+              offsetCm: roundOffsetCentimeters(nextCenter * 100),
+            }
+          : bed,
+      ),
+    );
   };
   const addBed = () => {
-    setBeds((currentBeds) => {
-      const placement = findNextBedPlacement(
-        currentBeds,
-        safeRoomDimensions.width,
-      );
+    const placement = findNextBedPlacement(
+      beds,
+      safeRoomDimensions,
+    );
 
-      if (placement === null) {
-        return currentBeds;
-      }
+    if (placement === null) {
+      return;
+    }
 
-      const nextId =
-        currentBeds.length > 0
-          ? Math.max(...currentBeds.map((bed) => bed.id)) + 1
-          : 1;
-
-      return renameBeds([
-        ...currentBeds,
-        createDefaultBed(nextId, placement.offsetCm, placement.size),
-      ]);
-    });
+    const nextId =
+      beds.length > 0 ? Math.max(...beds.map((bed) => bed.id)) + 1 : 1;
+    const nextBeds = renameBeds([
+      ...beds,
+      createDefaultBed(
+        nextId,
+        placement.offsetCm,
+        placement.size,
+        placement.wallId,
+      ),
+    ]);
+    setBeds(nextBeds);
   };
   const removeBed = (bedId: number) => {
     setBeds((currentBeds) =>
@@ -2936,6 +4252,7 @@ export function VerticalWallBedShowcase() {
           controlsClassName="inset-x-0 top-[2.5%] z-20 flex justify-center px-[4%]"
           fitBounds={wallBedFitBounds}
           isTopCornerViewActive={isTopCornerViewActive}
+          occupiedWalls={occupiedWalls}
           roomDimensions={safeRoomDimensions}
           controls={
             <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
@@ -2945,26 +4262,32 @@ export function VerticalWallBedShowcase() {
         >
           {beds.map((bed, index) => {
             const dimensions = getBedDimensions(bed);
+            const transform = getWallBedTransform(
+              bed,
+              dimensions,
+              safeRoomDimensions,
+            );
 
             return (
               <group
                 key={bed.id}
-                position={[bed.offsetCm / 100, 0, getWallBedZ(dimensions)]}
+                position={transform.position}
+                rotation={transform.rotation}
               >
                 <VerticalWallBed
                   isOpen={isOpen}
-                  distanceFromLeftWall={
+                  positionFromWallStart={
                     getBedPositionCentimeters(
                       bed,
-                      safeRoomDimensions.width,
+                      getWallLength(bed.wallId, safeRoomDimensions),
                     ) / 100
                   }
-                  distanceGuideLevel={distanceGuideLevels.get(bed.id) ?? 0}
+                  positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
                   dimensions={dimensions}
                   label={bed.name}
                   showExtendedMeasurements={beds.length === 1 || index === 0}
                   showMeasurements={showMeasurements}
-                  woodTextureUrl={bed.textureUrl}
+                  woodTextureUrl={selectedBedTextureUrl}
                 />
               </group>
             );
@@ -3004,10 +4327,10 @@ export function VerticalWallBedShowcase() {
               />
               <MeasurementAndTextureControls
                 bedTextures={bedTextures}
-                beds={beds}
                 isMeasurementsChecked={showMeasurements}
                 onMeasurementChange={setShowMeasurements}
                 onTextureChange={updateBedTexture}
+                selectedTextureUrl={selectedBedTextureUrl}
               />
             </section>
 
@@ -3023,7 +4346,8 @@ export function VerticalWallBedShowcase() {
               onOrientationChange={updateBedOrientation}
               onRemove={removeBed}
               onSizeChange={updateBedSize}
-              roomWidth={safeRoomDimensions.width}
+              onWallChange={updateBedWall}
+              roomDimensions={safeRoomDimensions}
               thumbnails={wallBedThumbnails}
               useStackedLayout={useStackedParameterControls}
             />

@@ -21,6 +21,7 @@ type WallBedSceneProps = {
   controlsClassName?: string;
   fitBounds?: WallBedSceneFitBounds;
   isTopCornerViewActive?: boolean;
+  occupiedWalls?: WallBedSceneOccupiedWalls;
   roomDimensions?: WallBedRoomDimensions;
 };
 
@@ -35,6 +36,20 @@ export type WallBedRoomDimensions = {
   width: number;
   depth: number;
   height: number;
+};
+
+export type WallBedSceneOccupiedWalls = {
+  wallA?: boolean;
+  wallB?: boolean;
+  wallC?: boolean;
+};
+
+type WallBedSceneFocusWall = "wall-a" | "wall-b" | "wall-c" | null;
+type CameraBounds = {
+  maxWorldX: number;
+  minWorldX: number;
+  minWorldY: number;
+  minWorldZ: number;
 };
 
 function clampUnit(value: number) {
@@ -54,7 +69,7 @@ const scaled = (value: number) => value * SCENE_SCALE;
 
 const DEFAULT_ROOM_WIDTH_METERS = 4;
 const DEFAULT_ROOM_HEIGHT_METERS = 2.7;
-const DEFAULT_ROOM_DEPTH_METERS = 4;
+const DEFAULT_ROOM_DEPTH_METERS = 3.5;
 const CAMERA_REFERENCE_ROOM_WIDTH = scaled(8.5);
 const CAMERA_REFERENCE_ROOM_HEIGHT = scaled(4);
 const ROOM_WIDTH = CAMERA_REFERENCE_ROOM_WIDTH;
@@ -110,6 +125,11 @@ const ROOM_COLORS = {
 const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
+const WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS = {
+  wallA: false,
+  wallB: false,
+  wallC: false,
+} as const satisfies WallBedSceneOccupiedWalls;
 
 export const WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS = {
   width: DEFAULT_ROOM_WIDTH_METERS,
@@ -125,20 +145,108 @@ export const WALL_BED_SCENE_LAYOUT = {
   wallSurfaceZ: WALL_SURFACE_Z,
 } as const;
 
+function getOccupiedWallCount(occupiedWalls: WallBedSceneOccupiedWalls) {
+  return [occupiedWalls.wallA, occupiedWalls.wallB, occupiedWalls.wallC]
+    .filter(Boolean).length;
+}
+
+function getNormalViewFocusWall(
+  occupiedWalls: WallBedSceneOccupiedWalls,
+): WallBedSceneFocusWall {
+  if (getOccupiedWallCount(occupiedWalls) !== 1) {
+    return null;
+  }
+
+  if (occupiedWalls.wallA) {
+    return "wall-a";
+  }
+
+  if (occupiedWalls.wallB) {
+    return "wall-b";
+  }
+
+  return "wall-c";
+}
+
+function getNormalCameraTarget(
+  focusWall: WallBedSceneFocusWall,
+  roomWidth: number,
+  roomCenterZ: number,
+  targetY: number,
+) {
+  if (focusWall === "wall-b") {
+    return [
+      roomWidth / 2 - CAMERA_TARGET_TO_WALL_DISTANCE,
+      targetY,
+      roomCenterZ,
+    ] as const;
+  }
+
+  if (focusWall === "wall-c") {
+    return [
+      -roomWidth / 2 + CAMERA_TARGET_TO_WALL_DISTANCE,
+      targetY,
+      roomCenterZ,
+    ] as const;
+  }
+
+  if (focusWall === null) {
+    return [0, targetY, roomCenterZ] as const;
+  }
+
+  return [
+    CAMERA_TARGET[0],
+    targetY,
+    WALL_SURFACE_Z + CAMERA_TARGET_TO_WALL_DISTANCE,
+  ] as const;
+}
+
+function getNormalCameraPosition(
+  focusWall: WallBedSceneFocusWall,
+  cameraTarget: readonly [number, number, number],
+  cameraMaxDistance: number,
+) {
+  if (focusWall === "wall-b") {
+    return [
+      cameraTarget[0] - cameraMaxDistance,
+      cameraTarget[1],
+      cameraTarget[2],
+    ] as const;
+  }
+
+  if (focusWall === "wall-c") {
+    return [
+      cameraTarget[0] + cameraMaxDistance,
+      cameraTarget[1],
+      cameraTarget[2],
+    ] as const;
+  }
+
+  return [
+    cameraTarget[0],
+    cameraTarget[1],
+    cameraTarget[2] + cameraMaxDistance,
+  ] as const;
+}
+
 function createRoomLayout(
   roomDimensions: WallBedRoomDimensions,
   fitBounds?: WallBedSceneFitBounds,
+  focusWall: WallBedSceneFocusWall = "wall-a",
 ) {
   const roomWidth = Math.max(0.1, roomDimensions.width);
   const roomHeight = Math.max(0.1, roomDimensions.height);
   const roomDepth = Math.max(0.1, roomDimensions.depth);
   const roomCenterZ = WALL_SURFACE_Z + roomDepth / 2;
   const roomFrontZ = WALL_SURFACE_Z + roomDepth;
-  const cameraTarget = [
-    CAMERA_TARGET[0],
-    FLOOR_WORLD_Y + roomHeight * CAMERA_TARGET_WALL_HEIGHT_RATIO,
-    CAMERA_TARGET[2],
-  ] as const;
+  const cameraTargetY =
+    FLOOR_WORLD_Y + roomHeight * CAMERA_TARGET_WALL_HEIGHT_RATIO;
+  const cameraTarget = getNormalCameraTarget(
+    focusWall,
+    roomWidth,
+    roomCenterZ,
+    cameraTargetY,
+  );
   const ceilingWorldY =
     SCENE_CONTENT_Y_OFFSET + roomHeight * SCENE_CONTENT_SCALE;
   const verticalWallExtent = Math.max(
@@ -154,7 +262,7 @@ function createRoomLayout(
 
   const fitDistance = fitBounds
     ? fitBounds.foregroundZ -
-      CAMERA_TARGET[2] +
+      cameraTarget[2] +
       Math.max(
         ((fitBounds.width / 2) * CAMERA_WALL_FIT_PADDING) /
           Math.tan(CAMERA_HORIZONTAL_FOV / 2),
@@ -182,9 +290,11 @@ function createRoomLayout(
     ),
   );
   const cameraInitialPosition = [
-    CAMERA_TARGET[0],
-    cameraTarget[1],
-    cameraTarget[2] + cameraMaxDistance,
+    ...getNormalCameraPosition(
+      focusWall,
+      cameraTarget,
+      cameraMaxDistance,
+    ),
   ] as const;
   const topCornerCameraAnchor = new THREE.Vector3(
     -roomWidth / 2 + TOP_CORNER_CAMERA_CLEARANCE,
@@ -233,23 +343,6 @@ function getMaxPolarAngleForRadius(radius: number, targetY: number) {
   return Math.acos(clampUnit(floorRatio));
 }
 
-function getAzimuthLimitForRadius(
-  radius: number,
-  polarAngle: number,
-  targetZ: number,
-) {
-  const orbitRadiusAtFloor = radius * Math.sin(polarAngle);
-
-  if (orbitRadiusAtFloor <= CAMERA_BOUNDARY_EPSILON) {
-    return Math.PI;
-  }
-
-  const wallRatio =
-    (CAMERA_MIN_WORLD_Z - targetZ) / orbitRadiusAtFloor;
-
-  return Math.acos(clampUnit(wallRatio));
-}
-
 function getCameraSphericalPosition(orbitControls: OrbitControls) {
   const { position } = orbitControls.object;
   const { target } = orbitControls;
@@ -275,22 +368,221 @@ function getCameraSphericalPosition(orbitControls: OrbitControls) {
   };
 }
 
+function normalizeAngle(value: number) {
+  const fullTurn = Math.PI * 2;
+  const normalized = ((value + Math.PI) % fullTurn + fullTurn) % fullTurn;
+
+  return normalized - Math.PI;
+}
+
+function getAngleDistance(firstAngle: number, secondAngle: number) {
+  return Math.abs(normalizeAngle(firstAngle - secondAngle));
+}
+
+function createCameraBounds(
+  roomHalfWidth: number,
+  occupiedWalls: WallBedSceneOccupiedWalls,
+): CameraBounds {
+  return {
+    maxWorldX: occupiedWalls.wallB
+      ? roomHalfWidth - CAMERA_WALL_CLEARANCE
+      : Number.POSITIVE_INFINITY,
+    minWorldX: occupiedWalls.wallC
+      ? -roomHalfWidth + CAMERA_WALL_CLEARANCE
+      : Number.NEGATIVE_INFINITY,
+    minWorldY: CAMERA_MIN_WORLD_Y,
+    minWorldZ: occupiedWalls.wallA
+      ? CAMERA_MIN_WORLD_Z
+      : Number.NEGATIVE_INFINITY,
+  };
+}
+
+function isHorizontalAngleAllowed(
+  angle: number,
+  horizontalRadius: number,
+  target: THREE.Vector3,
+  bounds: CameraBounds,
+) {
+  const worldX = target.x + horizontalRadius * Math.sin(angle);
+  const worldZ = target.z + horizontalRadius * Math.cos(angle);
+
+  return (
+    worldX >= bounds.minWorldX - CAMERA_BOUNDARY_EPSILON &&
+    worldX <= bounds.maxWorldX + CAMERA_BOUNDARY_EPSILON &&
+    worldZ >= bounds.minWorldZ - CAMERA_BOUNDARY_EPSILON
+  );
+}
+
+function addSineBoundaryAngles(candidates: number[], ratio: number) {
+  if (ratio < -1 || ratio > 1) {
+    return;
+  }
+
+  const angle = Math.asin(ratio);
+
+  candidates.push(angle, Math.PI - angle);
+}
+
+function addCosineBoundaryAngles(candidates: number[], ratio: number) {
+  if (ratio < -1 || ratio > 1) {
+    return;
+  }
+
+  const angle = Math.acos(ratio);
+
+  candidates.push(angle, -angle);
+}
+
+function getNearestAllowedAzimuthAngle(
+  angle: number,
+  horizontalRadius: number,
+  target: THREE.Vector3,
+  bounds: CameraBounds,
+) {
+  const normalizedAngle = normalizeAngle(angle);
+
+  if (
+    horizontalRadius <= CAMERA_BOUNDARY_EPSILON ||
+    isHorizontalAngleAllowed(
+      normalizedAngle,
+      horizontalRadius,
+      target,
+      bounds,
+    )
+  ) {
+    return normalizedAngle;
+  }
+
+  const candidates = [normalizedAngle, 0, Math.PI, -Math.PI];
+
+  if (Number.isFinite(bounds.minWorldX)) {
+    addSineBoundaryAngles(
+      candidates,
+      (bounds.minWorldX - target.x) / horizontalRadius,
+    );
+  }
+
+  if (Number.isFinite(bounds.maxWorldX)) {
+    addSineBoundaryAngles(
+      candidates,
+      (bounds.maxWorldX - target.x) / horizontalRadius,
+    );
+  }
+
+  if (Number.isFinite(bounds.minWorldZ)) {
+    addCosineBoundaryAngles(
+      candidates,
+      (bounds.minWorldZ - target.z) / horizontalRadius,
+    );
+  }
+
+  return (
+    candidates
+      .map(normalizeAngle)
+      .filter((candidate) =>
+        isHorizontalAngleAllowed(
+          candidate,
+          horizontalRadius,
+          target,
+          bounds,
+        ),
+      )
+      .sort(
+        (firstCandidate, secondCandidate) =>
+          getAngleDistance(firstCandidate, normalizedAngle) -
+          getAngleDistance(secondCandidate, normalizedAngle),
+      )[0] ?? normalizedAngle
+  );
+}
+
+function getConstrainedCameraPosition(
+  position: THREE.Vector3,
+  target: THREE.Vector3,
+  bounds: CameraBounds,
+  minPolarAngle: number,
+  maxPolarAngle: number,
+) {
+  const offsetX = position.x - target.x;
+  const offsetY = position.y - target.y;
+  const offsetZ = position.z - target.z;
+  const radius = Math.sqrt(
+    offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ,
+  );
+
+  if (radius <= CAMERA_BOUNDARY_EPSILON) {
+    return position.clone();
+  }
+
+  const currentPolarAngle = Math.acos(clampUnit(offsetY / radius));
+  const currentAzimuthAngle = Math.atan2(offsetX, offsetZ);
+  const nextPolarAngle = clamp(
+    currentPolarAngle,
+    minPolarAngle,
+    Math.min(
+      maxPolarAngle,
+      getMaxPolarAngleForRadius(radius, target.y),
+    ),
+  );
+  let orbitY = radius * Math.cos(nextPolarAngle);
+
+  if (target.y + orbitY < bounds.minWorldY) {
+    orbitY = bounds.minWorldY - target.y;
+  }
+
+  const horizontalRadius = Math.sqrt(
+    Math.max(0, radius * radius - orbitY * orbitY),
+  );
+  const nextAzimuthAngle = getNearestAllowedAzimuthAngle(
+    currentAzimuthAngle,
+    horizontalRadius,
+    target,
+    bounds,
+  );
+  let orbitX = horizontalRadius * Math.sin(nextAzimuthAngle);
+  let orbitZ = horizontalRadius * Math.cos(nextAzimuthAngle);
+
+  if (target.x + orbitX < bounds.minWorldX) {
+    orbitX = bounds.minWorldX - target.x;
+  }
+
+  if (target.x + orbitX > bounds.maxWorldX) {
+    orbitX = bounds.maxWorldX - target.x;
+  }
+
+  if (target.z + orbitZ < bounds.minWorldZ) {
+    orbitZ = bounds.minWorldZ - target.z;
+  }
+
+  return new THREE.Vector3(
+    target.x + orbitX,
+    target.y + orbitY,
+    target.z + orbitZ,
+  );
+}
+
+function isCameraOutsideBounds(
+  position: THREE.Vector3,
+  bounds: CameraBounds,
+) {
+  return (
+    position.y < bounds.minWorldY - CAMERA_BOUNDARY_EPSILON ||
+    position.x < bounds.minWorldX - CAMERA_BOUNDARY_EPSILON ||
+    position.x > bounds.maxWorldX + CAMERA_BOUNDARY_EPSILON ||
+    position.z < bounds.minWorldZ - CAMERA_BOUNDARY_EPSILON
+  );
+}
+
 function updateControlBoundaryAngles(orbitControls: OrbitControls) {
   const { radius } = getCameraSphericalPosition(orbitControls);
   const maxPolarAngle = getMaxPolarAngleForRadius(
     radius,
     orbitControls.target.y,
   );
-  const azimuthLimit = getAzimuthLimitForRadius(
-    radius,
-    maxPolarAngle,
-    orbitControls.target.z,
-  );
 
   orbitControls.minPolarAngle = CAMERA_MIN_POLAR_ANGLE;
   orbitControls.maxPolarAngle = maxPolarAngle;
-  orbitControls.minAzimuthAngle = -azimuthLimit;
-  orbitControls.maxAzimuthAngle = azimuthLimit;
+  orbitControls.minAzimuthAngle = -Math.PI;
+  orbitControls.maxAzimuthAngle = Math.PI;
 }
 
 function updateTopCornerControlBoundaryAngles(orbitControls: OrbitControls) {
@@ -302,80 +594,35 @@ function updateTopCornerControlBoundaryAngles(orbitControls: OrbitControls) {
       getMaxPolarAngleForRadius(radius, orbitControls.target.y),
     ),
   );
-  const azimuthLimit = getAzimuthLimitForRadius(
-    radius,
-    maxPolarAngle,
-    orbitControls.target.z,
-  );
 
   orbitControls.minPolarAngle = TOP_CORNER_CAMERA_MIN_POLAR_ANGLE;
   orbitControls.maxPolarAngle = maxPolarAngle;
-  orbitControls.minAzimuthAngle = -azimuthLimit;
-  orbitControls.maxAzimuthAngle = azimuthLimit;
+  orbitControls.minAzimuthAngle = -Math.PI;
+  orbitControls.maxAzimuthAngle = Math.PI;
 }
 
-function clampCameraToRoomBounds(orbitControls: OrbitControls) {
-  const { radius, polarAngle, azimuthAngle } =
-    getCameraSphericalPosition(orbitControls);
-
-  if (radius <= CAMERA_BOUNDARY_EPSILON) {
-    return;
-  }
-
-  const maxPolarAngle = getMaxPolarAngleForRadius(
-    radius,
-    orbitControls.target.y,
-  );
-  const nextPolarAngle = clamp(
-    polarAngle,
-    CAMERA_MIN_POLAR_ANGLE,
+function clampCameraToRoomBounds(
+  orbitControls: OrbitControls,
+  bounds: CameraBounds,
+  minPolarAngle = CAMERA_MIN_POLAR_ANGLE,
+  maxPolarAngle = Math.PI,
+) {
+  const nextPosition = getConstrainedCameraPosition(
+    orbitControls.object.position,
+    orbitControls.target,
+    bounds,
+    minPolarAngle,
     maxPolarAngle,
   );
-  const azimuthLimit = getAzimuthLimitForRadius(
-    radius,
-    nextPolarAngle,
-    orbitControls.target.z,
-  );
-  const nextAzimuthAngle = clamp(azimuthAngle, -azimuthLimit, azimuthLimit);
-  const isPastFloor =
-    orbitControls.object.position.y < CAMERA_MIN_WORLD_Y - CAMERA_BOUNDARY_EPSILON;
-  const isPastBackWall =
-    orbitControls.object.position.z < CAMERA_MIN_WORLD_Z - CAMERA_BOUNDARY_EPSILON;
 
   if (
-    Math.abs(nextPolarAngle - polarAngle) <= CAMERA_BOUNDARY_EPSILON &&
-    Math.abs(nextAzimuthAngle - azimuthAngle) <= CAMERA_BOUNDARY_EPSILON &&
-    !isPastFloor &&
-    !isPastBackWall
+    nextPosition.distanceToSquared(orbitControls.object.position) <=
+    CAMERA_BOUNDARY_EPSILON * CAMERA_BOUNDARY_EPSILON
   ) {
     return;
   }
 
-  let orbitX = radius * Math.sin(nextPolarAngle) * Math.sin(nextAzimuthAngle);
-  let orbitY = radius * Math.cos(nextPolarAngle);
-  let orbitZ = radius * Math.sin(nextPolarAngle) * Math.cos(nextAzimuthAngle);
-
-  if (orbitControls.target.y + orbitY < CAMERA_MIN_WORLD_Y) {
-    orbitY = CAMERA_MIN_WORLD_Y - orbitControls.target.y;
-  }
-
-  if (orbitControls.target.z + orbitZ < CAMERA_MIN_WORLD_Z) {
-    orbitZ = CAMERA_MIN_WORLD_Z - orbitControls.target.z;
-  }
-
-  const remainingXRadius = radius * radius - orbitY * orbitY - orbitZ * orbitZ;
-
-  if (remainingXRadius >= 0) {
-    const direction = Math.sign(orbitX) || Math.sign(azimuthAngle) || 1;
-
-    orbitX = direction * Math.sqrt(remainingXRadius);
-  }
-
-  orbitControls.object.position.set(
-    orbitControls.target.x + orbitX,
-    orbitControls.target.y + orbitY,
-    orbitControls.target.z + orbitZ,
-  );
+  orbitControls.object.position.copy(nextPosition);
   orbitControls.object.lookAt(orbitControls.target);
 }
 
@@ -402,6 +649,7 @@ function useCeilingRailsVisible(ceilingWorldY: number) {
 }
 
 type CameraControlsProps = {
+  cameraBounds: CameraBounds;
   cameraInitialPosition: readonly [number, number, number];
   cameraMaxDistance: number;
   cameraMinDistance: number;
@@ -412,6 +660,7 @@ type CameraControlsProps = {
 };
 
 function CameraControls({
+  cameraBounds,
   cameraInitialPosition,
   cameraMaxDistance,
   cameraMinDistance,
@@ -434,6 +683,7 @@ function CameraControls({
   const transitionEndTarget = useRef(new THREE.Vector3(...cameraTarget));
   const currentTarget = useRef(new THREE.Vector3(...cameraTarget));
   const shouldResetOnControlsEnd = useRef(false);
+  const cameraBoundsRef = useRef(cameraBounds);
   const topCornerCameraMaxDistance = Math.max(
     0.45,
     Math.hypot(
@@ -484,6 +734,10 @@ function CameraControls({
   );
 
   useEffect(() => {
+    cameraBoundsRef.current = cameraBounds;
+  }, [cameraBounds]);
+
+  useEffect(() => {
     const orbitControls = new OrbitControls(camera, gl.domElement);
     const normalView = normalViewRef.current;
 
@@ -501,6 +755,7 @@ function CameraControls({
     orbitControls.minDistance = normalView.minDistance;
     orbitControls.maxDistance = normalView.maxDistance;
     updateControlBoundaryAngles(orbitControls);
+    clampCameraToRoomBounds(orbitControls, cameraBoundsRef.current);
     orbitControls.update();
 
     const handlePointerDown = (event: PointerEvent) => {
@@ -581,20 +836,37 @@ function CameraControls({
       orbitControls.maxDistance = topCornerView.maxDistance;
       orbitControls.target.copy(topCornerView.target);
       updateTopCornerControlBoundaryAngles(orbitControls);
+
+      if (isCameraOutsideBounds(camera.position, cameraBounds)) {
+        startViewTransition(
+          getConstrainedCameraPosition(
+            camera.position,
+            topCornerView.target,
+            cameraBounds,
+            TOP_CORNER_CAMERA_MIN_POLAR_ANGLE,
+            TOP_CORNER_CAMERA_MAX_POLAR_ANGLE,
+          ),
+          topCornerView.target,
+        );
+      }
     } else {
       orbitControls.minDistance = normalView.minDistance;
       orbitControls.maxDistance = normalView.maxDistance;
       orbitControls.target.copy(normalView.target);
       updateControlBoundaryAngles(orbitControls);
+      startViewTransition(normalView.position, normalView.target);
     }
 
     currentTarget.current.copy(orbitControls.target);
     orbitControls.update();
   }, [
+    camera,
+    cameraBounds,
     cameraInitialPosition,
     cameraMaxDistance,
     cameraMinDistance,
     cameraTarget,
+    startViewTransition,
     topCornerCameraMaxDistance,
     topCornerCameraMinDistance,
     topCornerCameraPosition,
@@ -675,7 +947,12 @@ function CameraControls({
       controls.current.maxDistance = topCornerCameraMaxDistance;
       updateTopCornerControlBoundaryAngles(controls.current);
       controls.current.update();
-      clampCameraToRoomBounds(controls.current);
+      clampCameraToRoomBounds(
+        controls.current,
+        cameraBounds,
+        TOP_CORNER_CAMERA_MIN_POLAR_ANGLE,
+        TOP_CORNER_CAMERA_MAX_POLAR_ANGLE,
+      );
       currentTarget.current.copy(controls.current.target);
 
       return;
@@ -687,7 +964,7 @@ function CameraControls({
     currentTarget.current.copy(controls.current.target);
     updateControlBoundaryAngles(controls.current);
     controls.current.update();
-    clampCameraToRoomBounds(controls.current);
+    clampCameraToRoomBounds(controls.current, cameraBounds);
   });
 
   return null;
@@ -751,6 +1028,100 @@ function PlasterMaterial({ color }: { color: string }) {
   );
 }
 
+function drawWallLabelRoundRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) {
+  context.beginPath();
+  context.moveTo(x + radius, y);
+  context.lineTo(x + width - radius, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + radius);
+  context.lineTo(x + width, y + height - radius);
+  context.quadraticCurveTo(
+    x + width,
+    y + height,
+    x + width - radius,
+    y + height,
+  );
+  context.lineTo(x + radius, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - radius);
+  context.lineTo(x, y + radius);
+  context.quadraticCurveTo(x, y, x + radius, y);
+  context.closePath();
+}
+
+function useWallLabelTexture(text: string) {
+  const texture = useMemo(() => {
+    if (typeof document === "undefined") {
+      return null;
+    }
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const width = 360;
+    const height = 112;
+
+    if (!context) {
+      return null;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    context.clearRect(0, 0, width, height);
+    drawWallLabelRoundRect(context, 18, 20, width - 36, height - 40, 26);
+    context.fillStyle = "rgba(253, 252, 248, 0.94)";
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = "#8ca084";
+    context.stroke();
+    context.fillStyle = "#22352b";
+    context.font = "700 44px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, width / 2, height / 2 + 1);
+
+    const nextTexture = new THREE.CanvasTexture(canvas);
+
+    nextTexture.colorSpace = THREE.SRGBColorSpace;
+    nextTexture.anisotropy = 4;
+    nextTexture.needsUpdate = true;
+
+    return nextTexture;
+  }, [text]);
+
+  useEffect(() => () => texture?.dispose(), [texture]);
+
+  return texture;
+}
+
+type WallLabelProps = {
+  position: readonly [number, number, number];
+  text: string;
+};
+
+function WallLabel({ position, text }: WallLabelProps) {
+  const texture = useWallLabelTexture(text);
+
+  if (!texture) {
+    return null;
+  }
+
+  return (
+    <sprite position={position} scale={[0.54, 0.168, 1]} renderOrder={45}>
+      <spriteMaterial
+        map={texture}
+        transparent
+        depthTest={false}
+        depthWrite={false}
+      />
+    </sprite>
+  );
+}
+
 type RoomSurfacesProps = {
   ceilingWorldY: number;
   roomCenterZ: number;
@@ -771,6 +1142,8 @@ function RoomSurfaces({
   roomWidth,
 }: RoomSurfacesProps) {
   const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
+  const labelInset = ROOM_SEAM_BEVEL_SIZE + scaled(0.035);
+  const labelY = Math.max(roomHeight - scaled(0.42), roomHeight * 0.72);
   const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
   return (
@@ -945,6 +1318,18 @@ function RoomSurfaces({
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
 
+      <WallLabel
+        text="Wall A"
+        position={[0, labelY, WALL_SURFACE_Z + labelInset]}
+      />
+      <WallLabel
+        text="Wall B"
+        position={[roomHalfWidth - labelInset, labelY, roomCenterZ]}
+      />
+      <WallLabel
+        text="Wall C"
+        position={[-roomHalfWidth + labelInset, labelY, roomCenterZ]}
+      />
     </group>
   );
 }
@@ -980,6 +1365,7 @@ export function WallBedScene({
   controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
   fitBounds,
   isTopCornerViewActive = false,
+  occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
 }: WallBedSceneProps) {
   const [canvasReady, setCanvasReady] = useState(false);
@@ -990,6 +1376,7 @@ export function WallBedScene({
     height: roomHeight,
     width: roomWidth,
   } = roomDimensions;
+  const normalViewFocusWall = getNormalViewFocusWall(occupiedWalls);
   const roomLayout = useMemo(
     () =>
       createRoomLayout(
@@ -999,8 +1386,16 @@ export function WallBedScene({
           width: roomWidth,
         },
         fitBounds,
+        normalViewFocusWall,
       ),
-    [fitBounds, roomDepth, roomHeight, roomWidth],
+    [fitBounds, normalViewFocusWall, roomDepth, roomHeight, roomWidth],
+  );
+  const cameraBounds = useMemo(
+    () => createCameraBounds(roomLayout.roomHalfWidth, occupiedWalls),
+    [
+      occupiedWalls,
+      roomLayout.roomHalfWidth,
+    ],
   );
   const markSceneContentReady = useCallback(() => {
     setSceneContentReady(true);
@@ -1032,6 +1427,7 @@ export function WallBedScene({
         }}
       >
         <CameraControls
+          cameraBounds={cameraBounds}
           cameraInitialPosition={roomLayout.cameraInitialPosition}
           cameraMaxDistance={roomLayout.cameraMaxDistance}
           cameraMinDistance={roomLayout.cameraMinDistance}

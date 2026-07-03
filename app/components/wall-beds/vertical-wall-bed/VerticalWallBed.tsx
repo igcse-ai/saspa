@@ -15,8 +15,8 @@ import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
-  distanceFromLeftWall?: number;
-  distanceGuideLevel?: number;
+  positionFromWallStart?: number;
+  positionGuideLevel?: number;
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
   label?: string;
@@ -37,7 +37,7 @@ const MEASUREMENT_COLORS = {
   height: "#16a34a",
   depth: "#2563eb",
   projection: "#7c3aed",
-  distance: "#111111",
+  position: "#111111",
 } as const;
 const MEASUREMENT_LINE_THICKNESS = 0.012;
 type LabelTextureStyle = {
@@ -62,7 +62,7 @@ const PROJECTION_LABEL_TEXTURE_STYLE = {
   ...MEASUREMENT_LABEL_TEXTURE_STYLE,
   fontSize: 38,
 } as const satisfies LabelTextureStyle;
-const DISTANCE_LABEL_TEXTURE_STYLE = {
+const POSITION_LABEL_TEXTURE_STYLE = {
   ...MEASUREMENT_LABEL_TEXTURE_STYLE,
   fontSize: 41,
 } as const satisfies LabelTextureStyle;
@@ -497,15 +497,15 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
 }
 
 type MeasurementGuidesProps = VerticalWallBedDimensionsProps & {
-  distanceFromLeftWall?: number;
-  distanceGuideLevel?: number;
+  positionFromWallStart?: number;
+  positionGuideLevel?: number;
   showExtendedMeasurements?: boolean;
 };
 
 function MeasurementGuides({
   dimensions,
-  distanceFromLeftWall,
-  distanceGuideLevel = 0,
+  positionFromWallStart,
+  positionGuideLevel = 0,
   showExtendedMeasurements = true,
 }: MeasurementGuidesProps) {
   const { bed, cabinet, hinge } = dimensions;
@@ -520,35 +520,35 @@ function MeasurementGuides({
   const projectionLineX = rightSideX + 0.055;
   const projectionLineY = 0.04;
   const projectionLineZ = cabinetBackZ + projectionLength / 2;
-  const distanceLineY = cabinet.height + 0.22 + distanceGuideLevel * 0.2;
-  const distanceLineZ = frontZ + 0.035;
-  const distanceGuideLength = distanceFromLeftWall ?? 0;
-  const hasDistanceGuide = distanceGuideLength > 0.005;
+  const positionLineY = cabinet.height + 0.22 + positionGuideLevel * 0.2;
+  const positionLineZ = frontZ + 0.035;
+  const positionGuideLength = positionFromWallStart ?? 0;
+  const hasPositionGuide = positionGuideLength > 0.005;
 
   return (
     <group>
-      {hasDistanceGuide ? (
+      {hasPositionGuide ? (
         <>
           <MeasurementLine
             axis="x"
-            color={MEASUREMENT_COLORS.distance}
-            length={distanceGuideLength}
+            color={MEASUREMENT_COLORS.position}
+            length={positionGuideLength}
             position={[
-              -cabinet.width / 2 - distanceGuideLength / 2,
-              distanceLineY,
-              distanceLineZ,
+              -cabinet.width / 2 - positionGuideLength / 2,
+              positionLineY,
+              positionLineZ,
             ]}
           />
           <MeasurementLabel
-            color={MEASUREMENT_COLORS.distance}
+            color={MEASUREMENT_COLORS.position}
             position={[
-              -cabinet.width / 2 - distanceGuideLength / 2,
-              distanceLineY + 0.13,
-              distanceLineZ + 0.026,
+              -cabinet.width / 2 - positionGuideLength / 2,
+              positionLineY + 0.13,
+              positionLineZ + 0.026,
             ]}
             scale={[0.78, 0.22, 1]}
-            style={DISTANCE_LABEL_TEXTURE_STYLE}
-            text={`Distance ${formatMeasurementCentimeters(distanceGuideLength)}`}
+            style={POSITION_LABEL_TEXTURE_STYLE}
+            text={`Position ${formatMeasurementCentimeters(positionGuideLength)}`}
           />
         </>
       ) : null}
@@ -616,8 +616,8 @@ function MeasurementGuides({
 
 export function VerticalWallBed({
   isOpen,
-  distanceFromLeftWall,
-  distanceGuideLevel = 0,
+  positionFromWallStart,
+  positionGuideLevel = 0,
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
   label,
@@ -648,8 +648,8 @@ export function VerticalWallBed({
       {showMeasurements ? (
         <MeasurementGuides
           dimensions={dimensions}
-          distanceFromLeftWall={distanceFromLeftWall}
-          distanceGuideLevel={distanceGuideLevel}
+          positionFromWallStart={positionFromWallStart}
+          positionGuideLevel={positionGuideLevel}
           showExtendedMeasurements={showExtendedMeasurements}
         />
       ) : null}
