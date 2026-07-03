@@ -88,6 +88,7 @@ const CAMERA_WALL_CLEARANCE = 0;
 const TOP_CORNER_CAMERA_CLEARANCE = 0.18;
 const TOP_CORNER_CAMERA_BACK_OFFSET = scaled(6.6);
 const TOP_CORNER_CAMERA_MIN_BACK_OFFSET = scaled(2.5);
+const TOP_EDGE_CENTER_CAMERA_BACK_SHIFT = scaled(2.8);
 const TOP_CORNER_CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 const TOP_CORNER_CAMERA_MAX_POLAR_ANGLE = Math.PI * 0.92;
 const ROOM_SEAM_BEVEL_SIZE = scaled(0.07);
@@ -296,24 +297,54 @@ function createRoomLayout(
       cameraMaxDistance,
     ),
   ] as const;
-  const topCornerCameraAnchor = new THREE.Vector3(
-    -roomWidth / 2 + TOP_CORNER_CAMERA_CLEARANCE,
+  const topEdgeCameraY =
     SCENE_CONTENT_Y_OFFSET +
-      roomHeight * SCENE_CONTENT_SCALE -
-      TOP_CORNER_CAMERA_CLEARANCE,
-    roomFrontZ - TOP_CORNER_CAMERA_CLEARANCE,
+    roomHeight * SCENE_CONTENT_SCALE -
+    TOP_CORNER_CAMERA_CLEARANCE;
+  const topEdgeCameraZ = roomFrontZ - TOP_CORNER_CAMERA_CLEARANCE;
+  const topCornerCameraAnchor = new THREE.Vector3(
+    0,
+    topEdgeCameraY,
+    topEdgeCameraZ,
   );
   const topCornerCameraTarget = [
     0,
-    FLOOR_WORLD_Y + roomHeight * 0.45,
+    FLOOR_WORLD_Y + roomHeight / 2,
     roomCenterZ,
   ] as const;
-  const topCornerCameraPosition = topCornerCameraAnchor
+  const previousTopCornerCameraAnchor = new THREE.Vector3(
+    -roomWidth / 2 + TOP_CORNER_CAMERA_CLEARANCE,
+    topEdgeCameraY,
+    topEdgeCameraZ,
+  );
+  const previousTopCornerCameraTarget = new THREE.Vector3(
+    0,
+    FLOOR_WORLD_Y + roomHeight * 0.45,
+    roomCenterZ,
+  );
+  const previousTopCornerCameraPositionY = previousTopCornerCameraAnchor
     .clone()
-    .sub(new THREE.Vector3(...topCornerCameraTarget))
+    .sub(previousTopCornerCameraTarget)
     .normalize()
     .multiplyScalar(TOP_CORNER_CAMERA_BACK_OFFSET)
+    .add(previousTopCornerCameraAnchor).y;
+  const topCornerCameraDirection = topCornerCameraAnchor
+    .clone()
+    .sub(new THREE.Vector3(...topCornerCameraTarget))
+    .normalize();
+  const topCornerCameraBackOffset =
+    topCornerCameraDirection.y > CAMERA_BOUNDARY_EPSILON
+      ? Math.max(
+          TOP_CORNER_CAMERA_MIN_BACK_OFFSET,
+          (previousTopCornerCameraPositionY - topEdgeCameraY) /
+            topCornerCameraDirection.y,
+        )
+      : TOP_CORNER_CAMERA_BACK_OFFSET;
+  const topCornerCameraPosition = topCornerCameraDirection
+    .clone()
+    .multiplyScalar(topCornerCameraBackOffset)
     .add(topCornerCameraAnchor);
+  topCornerCameraPosition.z += TOP_EDGE_CENTER_CAMERA_BACK_SHIFT;
   const topCornerCameraPositionTuple = [
     topCornerCameraPosition.x,
     topCornerCameraPosition.y,

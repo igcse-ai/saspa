@@ -82,6 +82,10 @@ function formatMeasurementCentimeters(value: number) {
   return `${Number((value * 100).toFixed(1))} cm`;
 }
 
+function formatPositionMeasurementCentimeters(value: number) {
+  return `${Math.round(value * 100)} cm`;
+}
+
 function getLineGeometryArgs(
   axis: MeasurementAxis,
   length: number,
@@ -548,7 +552,7 @@ function MeasurementGuides({
             ]}
             scale={[0.78, 0.22, 1]}
             style={POSITION_LABEL_TEXTURE_STYLE}
-            text={`Position ${formatMeasurementCentimeters(positionGuideLength)}`}
+            text={`Position ${formatPositionMeasurementCentimeters(positionGuideLength)}`}
           />
         </>
       ) : null}

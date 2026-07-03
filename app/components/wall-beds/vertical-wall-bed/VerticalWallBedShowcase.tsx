@@ -309,9 +309,7 @@ function roundOffsetCentimeters(value: number) {
 }
 
 function formatOffsetCentimeters(value: number) {
-  return Number.isInteger(value)
-    ? String(value)
-    : String(Number(value.toFixed(1)));
+  return String(Math.round(value));
 }
 
 function formatTextureDisplayName(filename: string) {
@@ -1413,35 +1411,20 @@ function canBedFitWall(
     return true;
   }
 
-  const currentWallLength = getWallLength(
-    targetBed.wallId,
-    roomDimensions,
-  );
-  const preferredPositionCm = getBedPositionCentimeters(
-    targetBed,
-    currentWallLength,
-  );
   const candidateBed = {
     ...targetBed,
     wallId,
   };
-  const targetWallLength = getWallLength(wallId, roomDimensions);
-  const preferredOffsetCm = getBedOffsetFromPositionCentimeters(
-    candidateBed,
-    preferredPositionCm,
-    targetWallLength,
-  );
   const ranges = getAllowedBedCenterRanges(
     beds,
     candidateBed,
     roomDimensions,
   );
 
-  return getClosestAllowedCenter(
+  return getBestOpenSpaceCenter(
     beds,
     candidateBed,
     ranges,
-    preferredOffsetCm / 100,
     roomDimensions,
   ) !== undefined;
 }
@@ -1829,7 +1812,9 @@ function TopCornerCameraButton({
           : "border-[#d3ddd0] bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
       }`}
       type="button"
-      aria-label={isActive ? "Reset room camera view" : "View room from top corner"}
+      aria-label={
+        isActive ? "Reset room camera view" : "View room from top front center"
+      }
       aria-pressed={isActive}
       onClick={onToggle}
     >
@@ -3903,34 +3888,19 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const currentWallLength = getWallLength(
-      targetBed.wallId,
-      safeRoomDimensions,
-    );
-    const preferredPositionCm = getBedPositionCentimeters(
-      targetBed,
-      currentWallLength,
-    );
     const candidateBed = {
       ...targetBed,
       wallId,
     };
-    const targetWallLength = getWallLength(wallId, safeRoomDimensions);
-    const preferredOffsetCm = getBedOffsetFromPositionCentimeters(
-      candidateBed,
-      preferredPositionCm,
-      targetWallLength,
-    );
     const allowedRanges = getAllowedBedCenterRanges(
       beds,
       candidateBed,
       safeRoomDimensions,
     );
-    const center = getClosestAllowedCenter(
+    const center = getBestOpenSpaceCenter(
       beds,
       candidateBed,
       allowedRanges,
-      preferredOffsetCm / 100,
       safeRoomDimensions,
     );
 
@@ -4007,13 +3977,16 @@ export function VerticalWallBedShowcase() {
     );
   };
   const updateOffsetInput = (bedId: number, value: string) => {
-    setOffsetInputValues((currentValues) => ({
-      ...currentValues,
-      [bedId]: value,
-    }));
-
     const targetBed = beds.find((bed) => bed.id === bedId);
     const parsedPosition = parseOffsetInput(value);
+
+    setOffsetInputValues((currentValues) => ({
+      ...currentValues,
+      [bedId]:
+        value.trim() !== "" && parsedPosition !== null
+          ? formatOffsetCentimeters(parsedPosition)
+          : value,
+    }));
 
     if (!targetBed || value.trim() === "" || parsedPosition === null) {
       setOffsetInputErrors((currentErrors) => ({
