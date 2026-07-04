@@ -67,6 +67,19 @@ const BED_FOOTPRINT_CLEARANCE = 0.04;
 const OFFSET_STEP_CM = 5;
 const OFFSET_CENTER_PRECISION = 0.001;
 const BED_INTERVAL_EPSILON = 0.0001;
+const ROOM_DIMENSION_SEARCH_MAX_METERS = 20;
+const ROOM_LAYOUT_MAX_CENTER_CANDIDATES = 18;
+const ROOM_LAYOUT_CENTER_FRACTIONS = [
+  0,
+  0.125,
+  0.25,
+  0.375,
+  0.5,
+  0.625,
+  0.75,
+  0.875,
+  1,
+] as const;
 const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
 const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
@@ -138,9 +151,7 @@ type CenterRange = {
 };
 type WallAvailability = Record<WallId, boolean>;
 type NewBedPlacement = {
-  offsetCm: number;
-  size: VerticalWallBedSize;
-  wallId: WallId;
+  beds: WallBedConfig[];
 };
 type BedTextureOption = {
   id: string;
@@ -892,86 +903,6 @@ function getClosestAllowedCenter(
   })[0]?.center;
 }
 
-function getCenterRangeWidth(range: CenterRange) {
-  return Math.max(0, range.max - range.min);
-}
-
-function getCenterRangeMidpoint(range: CenterRange) {
-  return (range.min + range.max) / 2;
-}
-
-function getCenteredAllowedCenterForRange(
-  beds: WallBedConfig[],
-  targetBed: WallBedConfig,
-  range: CenterRange,
-  ranges: CenterRange[],
-  roomDimensions: WallBedRoomDimensions,
-) {
-  const midpoint = getCenterRangeMidpoint(range);
-  const roundedMidpoint = getRoundedBedCenter(midpoint);
-
-  if (
-    isBedCenterAllowed(
-      beds,
-      targetBed,
-      roundedMidpoint,
-      ranges,
-      roomDimensions,
-    )
-  ) {
-    return roundedMidpoint;
-  }
-
-  return getCenterCandidatesForRange(range, midpoint)
-    .filter((center) =>
-      isBedCenterAllowed(
-        beds,
-        targetBed,
-        center,
-        ranges,
-        roomDimensions,
-      ),
-    )
-    .sort(
-      (firstCenter, secondCenter) =>
-        Math.abs(firstCenter - midpoint) - Math.abs(secondCenter - midpoint),
-    )[0];
-}
-
-function getBestOpenSpaceCenter(
-  beds: WallBedConfig[],
-  targetBed: WallBedConfig,
-  ranges: CenterRange[],
-  roomDimensions: WallBedRoomDimensions,
-) {
-  return ranges
-    .map((range) => ({
-      center: getCenteredAllowedCenterForRange(
-        beds,
-        targetBed,
-        range,
-        ranges,
-        roomDimensions,
-      ),
-      midpoint: getCenterRangeMidpoint(range),
-      width: getCenterRangeWidth(range),
-    }))
-    .filter(
-      (candidate): candidate is {
-        center: number;
-        midpoint: number;
-        width: number;
-      } => candidate.center !== undefined,
-    )
-    .sort((first, second) => {
-      const widthDifference = second.width - first.width;
-
-      return Math.abs(widthDifference) <= BED_INTERVAL_EPSILON
-        ? second.midpoint - first.midpoint
-        : widthDifference;
-    })[0]?.center;
-}
-
 function getBedPositionCentimeters(bed: WallBedConfig, roomWidth: number) {
   const interval = getBedInterval(bed);
   const roomLeft = -roomWidth / 2;
@@ -984,6 +915,81 @@ function getWallUsableBounds(wallLength: number) {
     left: -wallLength / 2 + BED_WALL_END_CLEARANCE,
     right: wallLength / 2 - BED_WALL_END_CLEARANCE,
   };
+}
+
+function doIntervalsOverlap(first: BedInterval, second: BedInterval) {
+  return (
+    first.left < second.right - BED_INTERVAL_EPSILON &&
+    first.right > second.left + BED_INTERVAL_EPSILON
+  );
+}
+
+function isBedInsideRoom(
+  bed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const dimensions = getBedDimensions(bed);
+  const projection = getBedFootprintProjection(dimensions);
+  const height = dimensions.cabinet.height + BED_ROOM_CLEARANCE;
+  const wallLength = getWallLength(bed.wallId, roomDimensions);
+  const interval = getBedInterval(bed);
+  const bounds = getWallUsableBounds(wallLength);
+
+  return (
+    height <= roomDimensions.height + BED_INTERVAL_EPSILON &&
+    projection <=
+      (bed.wallId === "wall-a"
+        ? roomDimensions.depth
+        : roomDimensions.width) +
+        BED_INTERVAL_EPSILON &&
+    interval.left >= bounds.left - BED_INTERVAL_EPSILON &&
+    interval.right <= bounds.right + BED_INTERVAL_EPSILON
+  );
+}
+
+function areBedPlacementsValid(
+  beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  if (!beds.every((bed) => isBedInsideRoom(bed, roomDimensions))) {
+    return false;
+  }
+
+  for (let firstIndex = 0; firstIndex < beds.length; firstIndex += 1) {
+    const firstBed = beds[firstIndex];
+
+    for (
+      let secondIndex = firstIndex + 1;
+      secondIndex < beds.length;
+      secondIndex += 1
+    ) {
+      const secondBed = beds[secondIndex];
+
+      if (firstBed.wallId === secondBed.wallId) {
+        if (
+          doIntervalsOverlap(
+            getBedInterval(firstBed),
+            getBedInterval(secondBed),
+          )
+        ) {
+          return false;
+        }
+
+        continue;
+      }
+
+      if (
+        doFootprintsOverlap(
+          getBedFootprint(firstBed, roomDimensions),
+          getBedFootprint(secondBed, roomDimensions),
+        )
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 function getSortedBedIntervals(beds: WallBedConfig[]) {
@@ -1001,23 +1007,14 @@ function getSortedBedIntervals(beds: WallBedConfig[]) {
     });
 }
 
-function getMinimumWallLengthForBeds(
-  beds: WallBedConfig[],
-  wallLength: number,
-) {
+function getMinimumWallLengthForBeds(beds: WallBedConfig[]) {
   return beds.length > 0
     ? roundRoomDimensionMinimum(
-        Math.max(
-          ...beds.map((bed) => {
-            const bedStart =
-              getBedPositionCentimeters(bed, wallLength) / 100;
-
-            return bedStart + getOccupiedBedWidth(bed) + BED_WALL_END_CLEARANCE;
-          }),
-          ...beds.map(
-            (bed) => getOccupiedBedWidth(bed) + BED_WALL_END_CLEARANCE * 2,
-          ),
-        ),
+        beds.reduce(
+          (totalWidth, bed) => totalWidth + getOccupiedBedWidth(bed),
+          0,
+        ) +
+          BED_WALL_END_CLEARANCE * 2,
       )
     : 0;
 }
@@ -1376,29 +1373,240 @@ function normalizeBedPlacementsForRoom(
   return nextBeds;
 }
 
+function getWallLayoutOrder(beds: WallBedConfig[], wallId: WallId) {
+  return getBedsForWall(beds, wallId).sort((first, second) => {
+    const offsetDifference = first.offsetCm - second.offsetCm;
+
+    return offsetDifference === 0 ? first.id - second.id : offsetDifference;
+  });
+}
+
+function getRoomLayoutSearchOrder(beds: WallBedConfig[], wallOrder: WallId[]) {
+  return wallOrder.flatMap((wallId) => getWallLayoutOrder(beds, wallId));
+}
+
+function getRoomLayoutWallOrders(preferredWallOrder?: WallId[]) {
+  const wallOrderPermutations: WallId[][] = [
+    ["wall-a", "wall-b", "wall-c"],
+    ["wall-a", "wall-c", "wall-b"],
+    ["wall-b", "wall-a", "wall-c"],
+    ["wall-b", "wall-c", "wall-a"],
+    ["wall-c", "wall-a", "wall-b"],
+    ["wall-c", "wall-b", "wall-a"],
+  ];
+  const preferredKey = preferredWallOrder?.join("|");
+
+  return [
+    ...(preferredWallOrder ? [preferredWallOrder] : []),
+    ...wallOrderPermutations.filter(
+      (wallOrder) => wallOrder.join("|") !== preferredKey,
+    ),
+  ];
+}
+
+function getOrderedSameWallCenterRanges(
+  placedBeds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  remainingSameWallBeds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const targetWidth = getOccupiedBedWidth(targetBed);
+  const wallLength = getWallLength(targetBed.wallId, roomDimensions);
+  const { left: roomLeft, right: roomRight } =
+    getWallUsableBounds(wallLength);
+  const placedSameWallBeds = getBedsForWall(placedBeds, targetBed.wallId);
+  const previousRight =
+    placedSameWallBeds.length > 0
+      ? Math.max(
+          ...placedSameWallBeds.map((bed) => getBedInterval(bed).right),
+        )
+      : roomLeft;
+  const remainingWidth = remainingSameWallBeds.reduce(
+    (totalWidth, bed) => totalWidth + getOccupiedBedWidth(bed),
+    0,
+  );
+  const min = previousRight + targetWidth / 2;
+  const max = roomRight - remainingWidth - targetWidth / 2;
+
+  return max >= min - BED_INTERVAL_EPSILON ? [{ min, max }] : [];
+}
+
+function getLayoutCenterRanges(
+  placedBeds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  remainingSameWallBeds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  let ranges = getOrderedSameWallCenterRanges(
+    placedBeds,
+    targetBed,
+    remainingSameWallBeds,
+    roomDimensions,
+  );
+
+  placedBeds
+    .filter((bed) => bed.wallId !== targetBed.wallId)
+    .forEach((bed) => {
+      const forbiddenRange = getForbiddenCenterRangeFromFootprint(
+        targetBed,
+        getBedFootprint(bed, roomDimensions),
+        roomDimensions,
+      );
+
+      if (forbiddenRange) {
+        ranges = subtractCenterRange(ranges, forbiddenRange);
+      }
+    });
+
+  return ranges;
+}
+
+function getRoomLayoutCenterCandidates(
+  ranges: CenterRange[],
+  preferredCenter: number,
+) {
+  return getUniqueCenterCandidates(
+    ranges.flatMap((range) => {
+      const width = range.max - range.min;
+      const clampedPreferredCenter = Math.min(
+        range.max,
+        Math.max(range.min, preferredCenter),
+      );
+
+      return [
+        clampedPreferredCenter,
+        range.min,
+        range.max,
+        range.min + OFFSET_CENTER_PRECISION,
+        range.max - OFFSET_CENTER_PRECISION,
+        ...ROOM_LAYOUT_CENTER_FRACTIONS.map(
+          (fraction) => range.min + width * fraction,
+        ),
+      ];
+    }),
+  )
+    .filter((center) => isCenterInRanges(center, ranges))
+    .sort(
+      (firstCenter, secondCenter) =>
+        Math.abs(firstCenter - preferredCenter) -
+        Math.abs(secondCenter - preferredCenter),
+    )
+    .slice(0, ROOM_LAYOUT_MAX_CENTER_CANDIDATES);
+}
+
+function solveOrderedBedLayout(
+  beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+  wallOrder: WallId[],
+) {
+  const orderedBeds = getRoomLayoutSearchOrder(beds, wallOrder);
+
+  function placeBed(
+    bedIndex: number,
+    placedBeds: WallBedConfig[],
+  ): WallBedConfig[] | null {
+    if (bedIndex >= orderedBeds.length) {
+      const placedBedsById = new Map(
+        placedBeds.map((bed) => [bed.id, bed] as const),
+      );
+      const nextBeds = beds.map((bed) => placedBedsById.get(bed.id) ?? bed);
+
+      return areBedPlacementsValid(nextBeds, roomDimensions) ? nextBeds : null;
+    }
+
+    const targetBed = orderedBeds[bedIndex];
+    const remainingSameWallBeds = orderedBeds
+      .slice(bedIndex + 1)
+      .filter((bed) => bed.wallId === targetBed.wallId);
+    const ranges = getLayoutCenterRanges(
+      placedBeds,
+      targetBed,
+      remainingSameWallBeds,
+      roomDimensions,
+    );
+    const candidates = getRoomLayoutCenterCandidates(
+      ranges,
+      targetBed.offsetCm / 100,
+    );
+
+    for (const center of candidates) {
+      const candidateBed = getBedWithCenter(targetBed, center);
+      const nextPlacedBeds = [...placedBeds, candidateBed];
+
+      if (!areBedPlacementsValid(nextPlacedBeds, roomDimensions)) {
+        continue;
+      }
+
+      const result = placeBed(bedIndex + 1, nextPlacedBeds);
+
+      if (result) {
+        return result;
+      }
+    }
+
+    return null;
+  }
+
+  return placeBed(0, []);
+}
+
+function findValidBedLayout(
+  beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+  preferredWallOrder?: WallId[],
+) {
+  if (areBedPlacementsValid(beds, roomDimensions)) {
+    return beds;
+  }
+
+  const wallOrders = getRoomLayoutWallOrders(preferredWallOrder);
+
+  for (const wallOrder of wallOrders) {
+    const solvedBeds = solveOrderedBedLayout(
+      beds,
+      roomDimensions,
+      wallOrder,
+    );
+
+    if (solvedBeds) {
+      return solvedBeds;
+    }
+
+    const normalizedBeds = normalizeBedPlacementsForRoom(
+      beds,
+      roomDimensions,
+      wallOrder,
+    );
+
+    if (areBedPlacementsValid(normalizedBeds, roomDimensions)) {
+      return normalizedBeds;
+    }
+
+    const solvedNormalizedBeds = solveOrderedBedLayout(
+      normalizedBeds,
+      roomDimensions,
+      wallOrder,
+    );
+
+    if (solvedNormalizedBeds) {
+      return solvedNormalizedBeds;
+    }
+  }
+
+  return null;
+}
+
 function canBedFitSize(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   size: VerticalWallBedSize,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  const candidateBed = {
-    ...targetBed,
-    size,
-  };
-  const ranges = getAllowedBedCenterRanges(
-    beds,
-    candidateBed,
-    roomDimensions,
+  const candidateBeds = beds.map((bed) =>
+    bed.id === targetBed.id ? { ...bed, size } : bed,
   );
 
-  return getClosestAllowedCenter(
-    beds,
-    candidateBed,
-    ranges,
-    targetBed.offsetCm / 100,
-    roomDimensions,
-  ) !== undefined;
+  return findValidBedLayout(candidateBeds, roomDimensions) !== null;
 }
 
 function canBedFitWall(
@@ -1411,22 +1619,14 @@ function canBedFitWall(
     return true;
   }
 
-  const candidateBed = {
-    ...targetBed,
-    wallId,
-  };
-  const ranges = getAllowedBedCenterRanges(
-    beds,
-    candidateBed,
-    roomDimensions,
+  const candidateBeds = beds.map((bed) =>
+    bed.id === targetBed.id ? { ...bed, wallId } : bed,
   );
 
-  return getBestOpenSpaceCenter(
-    beds,
-    candidateBed,
-    ranges,
-    roomDimensions,
-  ) !== undefined;
+  return (
+    findValidBedLayout(candidateBeds, roomDimensions, getWallSearchOrder(wallId)) !==
+    null
+  );
 }
 
 function getBedOffsetFromPositionCentimeters(
@@ -1468,10 +1668,7 @@ function getBedSizeAvailability(
   ) as Record<VerticalWallBedSize, boolean>;
 }
 
-function getRoomDimensionMinimums(
-  beds: WallBedConfig[],
-  roomDimensions: WallBedRoomDimensions,
-): RoomDimensionMinimums {
+function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
   const fallbackDimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.single;
   const dimensions =
     beds.length > 0 ? beds.map(getBedDimensions) : [fallbackDimensions];
@@ -1480,15 +1677,15 @@ function getRoomDimensionMinimums(
   const wallCBeds = getBedsForWall(beds, "wall-c");
   const wallAWidthMinimum =
     wallABeds.length > 0
-      ? getMinimumWallLengthForBeds(wallABeds, roomDimensions.width)
+      ? getMinimumWallLengthForBeds(wallABeds)
       : 0;
   const wallBDepthMinimum =
     wallBBeds.length > 0
-      ? getMinimumWallLengthForBeds(wallBBeds, roomDimensions.depth)
+      ? getMinimumWallLengthForBeds(wallBBeds)
       : 0;
   const wallCDepthMinimum =
     wallCBeds.length > 0
-      ? getMinimumWallLengthForBeds(wallCBeds, roomDimensions.depth)
+      ? getMinimumWallLengthForBeds(wallCBeds)
       : 0;
   const wallAProjectionMinimum = getProjectionMinimumForSingleWall(wallABeds);
   const sideWallProjectionMinimum = getProjectionMinimumForOpposingWalls(
@@ -1515,6 +1712,99 @@ function getRoomDimensionMinimums(
     width: roundRoomDimensionMinimum(widthMinimum),
     height: roundRoomDimensionMinimum(heightMinimum),
     depth: roundRoomDimensionMinimum(depthMinimum),
+  };
+}
+
+function findMinimumSolvableRoomDimension(
+  beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+  dimension: "width" | "depth",
+  lowerBounds: RoomDimensionMinimums,
+) {
+  if (beds.length === 0) {
+    return lowerBounds[dimension];
+  }
+
+  const otherDimension = dimension === "width" ? "depth" : "width";
+  const searchDimensions = {
+    ...roomDimensions,
+    [otherDimension]: Math.max(
+      roomDimensions[otherDimension],
+      lowerBounds[otherDimension],
+    ),
+    height: Math.max(roomDimensions.height, lowerBounds.height),
+  };
+  const lowerBoundCentimeters = Math.ceil(lowerBounds[dimension] * 100);
+  const maxCentimeters = ROOM_DIMENSION_SEARCH_MAX_METERS * 100;
+  const canSolveAtCentimeters = (centimeters: number) =>
+    findValidBedLayout(beds, {
+      ...searchDimensions,
+      [dimension]: centimeters / 100,
+    }) !== null;
+
+  if (canSolveAtCentimeters(lowerBoundCentimeters)) {
+    return lowerBoundCentimeters / 100;
+  }
+
+  let lowCentimeters = lowerBoundCentimeters;
+  let highCentimeters = Math.max(
+    lowerBoundCentimeters,
+    Math.ceil(searchDimensions[dimension] * 100),
+  );
+
+  if (!canSolveAtCentimeters(highCentimeters)) {
+    highCentimeters = lowerBoundCentimeters;
+
+    while (
+      highCentimeters < maxCentimeters &&
+      !canSolveAtCentimeters(highCentimeters)
+    ) {
+      highCentimeters = Math.min(
+        maxCentimeters,
+        Math.max(highCentimeters + 1, Math.ceil(highCentimeters * 1.2)),
+      );
+    }
+  }
+
+  if (!canSolveAtCentimeters(highCentimeters)) {
+    return ROOM_DIMENSION_SEARCH_MAX_METERS;
+  }
+
+  while (lowCentimeters < highCentimeters) {
+    const middleCentimeters = Math.floor(
+      (lowCentimeters + highCentimeters) / 2,
+    );
+
+    if (canSolveAtCentimeters(middleCentimeters)) {
+      highCentimeters = middleCentimeters;
+    } else {
+      lowCentimeters = middleCentimeters + 1;
+    }
+  }
+
+  return lowCentimeters / 100;
+}
+
+function getRoomDimensionMinimums(
+  beds: WallBedConfig[],
+  roomDimensions: WallBedRoomDimensions,
+): RoomDimensionMinimums {
+  const lowerBounds = getRoomDimensionLowerBounds(beds);
+
+  return {
+    width: findMinimumSolvableRoomDimension(
+      beds,
+      roomDimensions,
+      "width",
+      lowerBounds,
+    ),
+    height: lowerBounds.height,
+    depth: findMinimumSolvableRoomDimension(
+      beds,
+      roomDimensions,
+      "depth",
+      lowerBounds,
+    ),
   };
 }
 
@@ -1729,7 +2019,7 @@ function getWallSearchOrder(preferredWallId: WallId) {
   return [
     ...WALL_OPTIONS.slice(startIndex),
     ...WALL_OPTIONS.slice(0, startIndex),
-  ];
+  ].map((wall) => wall.id);
 }
 
 function findNextBedPlacementForWallAndSize(
@@ -1739,22 +2029,19 @@ function findNextBedPlacementForWallAndSize(
   size: VerticalWallBedSize,
 ): NewBedPlacement | null {
   const candidateBed = createDefaultBed(-1, 0, size, wallId);
-  const ranges = getAllowedBedCenterRanges(beds, candidateBed, roomDimensions);
-  const center = getBestOpenSpaceCenter(
-    beds,
-    candidateBed,
-    ranges,
+  const nextBeds = findValidBedLayout(
+    [...beds, candidateBed],
     roomDimensions,
+    getWallSearchOrder(wallId),
   );
+  const placedBed = nextBeds?.find((bed) => bed.id === candidateBed.id);
 
-  if (center === undefined) {
+  if (!nextBeds || !placedBed) {
     return null;
   }
 
   return {
-    offsetCm: roundOffsetCentimeters(center * 100),
-    size,
-    wallId,
+    beds: nextBeds,
   };
 }
 
@@ -1766,11 +2053,11 @@ function findNextBedPlacement(
     beds.length > 0 ? beds[beds.length - 1].wallId : WALL_OPTIONS[0].id;
   const wallSearchOrder = getWallSearchOrder(preferredWallId);
 
-  for (const wall of wallSearchOrder) {
+  for (const wallId of wallSearchOrder) {
     const placement = findNextBedPlacementForWallAndSize(
       beds,
       roomDimensions,
-      wall.id,
+      wallId,
       DEFAULT_VERTICAL_WALL_BED_SIZE,
     );
 
@@ -1779,11 +2066,11 @@ function findNextBedPlacement(
     }
   }
 
-  for (const wall of wallSearchOrder) {
+  for (const wallId of wallSearchOrder) {
     const placement = findNextBedPlacementForWallAndSize(
       beds,
       roomDimensions,
-      wall.id,
+      wallId,
       "single",
     );
 
@@ -3578,7 +3865,10 @@ export function VerticalWallBedShowcase() {
     };
   }, []);
 
-  const roomDimensionMinimums = getRoomDimensionMinimums(beds, roomDimensions);
+  const roomDimensionMinimums = useMemo(
+    () => getRoomDimensionMinimums(beds, roomDimensions),
+    [beds, roomDimensions],
+  );
   const safeRoomDimensions = roomDimensions;
   const roomDimensionValidation = {
     width: {
@@ -3736,6 +4026,19 @@ export function VerticalWallBedShowcase() {
       ...safeRoomDimensions,
       [dimension]: value,
     };
+    const wallOrder: WallId[] =
+      dimension === "depth"
+        ? ["wall-b", "wall-c", "wall-a"]
+        : ["wall-a", "wall-b", "wall-c"];
+    const nextBeds = findValidBedLayout(
+      beds,
+      nextRoomDimensions,
+      dimension === "width" || dimension === "depth" ? wallOrder : undefined,
+    );
+
+    if (nextBeds === null) {
+      return false;
+    }
 
     setRoomDimensions((currentDimensions) => ({
       ...currentDimensions,
@@ -3743,21 +4046,12 @@ export function VerticalWallBedShowcase() {
     }));
 
     if (dimension === "width" || dimension === "depth") {
-      const wallOrder: WallId[] =
-        dimension === "depth"
-          ? ["wall-b", "wall-c", "wall-a"]
-          : ["wall-a", "wall-b", "wall-c"];
-
-      setBeds((currentBeds) =>
-        normalizeBedPlacementsForRoom(
-          currentBeds,
-          nextRoomDimensions,
-          wallOrder,
-        ),
-      );
+      setBeds(nextBeds);
       setOffsetInputErrors({});
       setOffsetInputValues({});
     }
+
+    return true;
   };
   const updateRoomDimensionInput = (
     dimension: RoomDimensionId,
@@ -3785,7 +4079,10 @@ export function VerticalWallBedShowcase() {
         : rawCentimeters / 100;
 
     if (rawValue !== null && rawValue > 0 && rawValue < minimumValue) {
-      applyRoomDimensionValue(dimension, minimumValue);
+      if (!applyRoomDimensionValue(dimension, minimumValue)) {
+        return;
+      }
+
       setRoomDimensionInputs((currentInputs) => ({
         ...currentInputs,
         [dimension]: formatRoomDimensionInputValue(minimumValue),
@@ -3807,7 +4104,10 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    applyRoomDimensionValue(dimension, parsedValue.value);
+    if (!applyRoomDimensionValue(dimension, parsedValue.value)) {
+      return;
+    }
+
     setRoomDimensionWarnings((currentWarnings) => ({
       ...currentWarnings,
       [dimension]: "",
@@ -3835,43 +4135,21 @@ export function VerticalWallBedShowcase() {
   const updateBedSize = (bedId: number, size: VerticalWallBedSize) => {
     const targetBed = beds.find((bed) => bed.id === bedId);
 
-    if (
-      !targetBed ||
-      !canBedFitSize(beds, targetBed, size, safeRoomDimensions)
-    ) {
+    if (!targetBed) {
       return;
     }
 
-    const candidateBed = {
-      ...targetBed,
-      size,
-    };
-    const allowedRanges = getAllowedBedCenterRanges(
-      beds,
-      candidateBed,
-      safeRoomDimensions,
+    const candidateBeds = beds.map((bed) =>
+      bed.id === bedId ? { ...bed, size } : bed,
     );
-    const center = getClosestAllowedCenter(
-      beds,
-      candidateBed,
-      allowedRanges,
-      targetBed.offsetCm / 100,
+    const nextBeds = findValidBedLayout(
+      candidateBeds,
       safeRoomDimensions,
     );
 
-    if (center === undefined) {
+    if (!nextBeds) {
       return;
     }
-
-    const nextBeds = beds.map((bed) =>
-      bed.id === bedId
-        ? {
-            ...bed,
-            offsetCm: roundOffsetCentimeters(center * 100),
-            size,
-          }
-        : bed,
-    );
 
     setBeds(nextBeds);
     setOffsetInputErrors((currentErrors) =>
@@ -3888,23 +4166,16 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const candidateBed = {
-      ...targetBed,
-      wallId,
-    };
-    const allowedRanges = getAllowedBedCenterRanges(
-      beds,
-      candidateBed,
-      safeRoomDimensions,
+    const candidateBeds = beds.map((bed) =>
+      bed.id === bedId ? { ...bed, wallId } : bed,
     );
-    const center = getBestOpenSpaceCenter(
-      beds,
-      candidateBed,
-      allowedRanges,
+    const nextBeds = findValidBedLayout(
+      candidateBeds,
       safeRoomDimensions,
+      getWallSearchOrder(wallId),
     );
 
-    if (center === undefined) {
+    if (!nextBeds) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
         [bedId]: "Insufficient space.",
@@ -3912,16 +4183,6 @@ export function VerticalWallBedShowcase() {
 
       return;
     }
-
-    const nextBeds = beds.map((bed) =>
-      bed.id === bedId
-        ? {
-            ...bed,
-            offsetCm: roundOffsetCentimeters(center * 100),
-            wallId,
-          }
-        : bed,
-    );
 
     setBeds(nextBeds);
     setOffsetInputErrors((currentErrors) =>
@@ -4136,15 +4397,18 @@ export function VerticalWallBedShowcase() {
 
     const nextId =
       beds.length > 0 ? Math.max(...beds.map((bed) => bed.id)) + 1 : 1;
-    const nextBeds = renameBeds([
-      ...beds,
-      createDefaultBed(
-        nextId,
-        placement.offsetCm,
-        placement.size,
-        placement.wallId,
+    const nextBeds = renameBeds(
+      placement.beds.map((bed) =>
+        bed.id === -1
+          ? {
+              ...bed,
+              id: nextId,
+              name: `Bed ${nextId}`,
+            }
+          : bed,
       ),
-    ]);
+    );
+
     setBeds(nextBeds);
   };
   const removeBed = (bedId: number) => {
