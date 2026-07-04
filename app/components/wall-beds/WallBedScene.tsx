@@ -45,6 +45,7 @@ export type WallBedSceneOccupiedWalls = {
 };
 
 type WallBedSceneFocusWall = "wall-a" | "wall-b" | "wall-c" | null;
+type WallBedSceneWall = NonNullable<WallBedSceneFocusWall>;
 type CameraBounds = {
   maxWorldX: number;
   minWorldX: number;
@@ -123,6 +124,16 @@ const ROOM_COLORS = {
   floorRail: "#e1dcd3",
   ceilingRail: "#e1dcd3",
 } as const;
+const WALL_LIGHT_DIRECTIONAL_COLOR = "#fff4e6";
+const WALL_LIGHT_DIRECTIONAL_INTENSITY = 0.42;
+const WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS = 6.5;
+const WALL_LIGHT_SPOT_COLOR = "#fff7ed";
+const WALL_LIGHT_SPOT_INTENSITY = 1.25;
+const WALL_LIGHT_SPOT_ANGLE = 0.78;
+const WALL_LIGHT_SPOT_PENUMBRA = 0.95;
+const WALL_LIGHT_SPOT_SHADOW_RADIUS = 8;
+const WALL_LIGHT_SHADOW_NORMAL_BIAS = 0.025;
+const SIDE_WALL_LIGHT_TARGET_INSET = -WALL_SURFACE_Z;
 const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
 const PLASTER_TEXTURE_URL = "/textures/plaster.png";
@@ -167,6 +178,26 @@ function getNormalViewFocusWall(
   }
 
   return "wall-c";
+}
+
+function getWallLightWalls(
+  occupiedWalls: WallBedSceneOccupiedWalls,
+): WallBedSceneWall[] {
+  const lightWalls: WallBedSceneWall[] = [];
+
+  if (occupiedWalls.wallA) {
+    lightWalls.push("wall-a");
+  }
+
+  if (occupiedWalls.wallB) {
+    lightWalls.push("wall-b");
+  }
+
+  if (occupiedWalls.wallC) {
+    lightWalls.push("wall-c");
+  }
+
+  return lightWalls.length > 0 ? lightWalls : ["wall-a"];
 }
 
 function getNormalCameraTarget(
@@ -1365,6 +1396,122 @@ function RoomSurfaces({
   );
 }
 
+type WallALightRigProps = {
+  roomCenterZ: number;
+  roomHeight: number;
+};
+
+function WallALightRig({ roomCenterZ, roomHeight }: WallALightRigProps) {
+  return (
+    <>
+      <directionalLight
+        castShadow
+        color={WALL_LIGHT_DIRECTIONAL_COLOR}
+        intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
+        position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+        shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
+      />
+      <spotLight
+        castShadow
+        color={WALL_LIGHT_SPOT_COLOR}
+        intensity={WALL_LIGHT_SPOT_INTENSITY}
+        angle={WALL_LIGHT_SPOT_ANGLE}
+        penumbra={WALL_LIGHT_SPOT_PENUMBRA}
+        position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+        target-position={[0, 0.95, 0.75]}
+        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+        shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
+      />
+    </>
+  );
+}
+
+type SideWallLightRigProps = {
+  roomCenterZ: number;
+  roomHalfWidth: number;
+  roomHeight: number;
+  wall: Exclude<WallBedSceneWall, "wall-a">;
+};
+
+function SideWallLightRig({
+  roomCenterZ,
+  roomHalfWidth,
+  roomHeight,
+  wall,
+}: SideWallLightRigProps) {
+  const target = useMemo(() => new THREE.Object3D(), []);
+  const targetX =
+    wall === "wall-b"
+      ? roomHalfWidth - SIDE_WALL_LIGHT_TARGET_INSET
+      : -roomHalfWidth + SIDE_WALL_LIGHT_TARGET_INSET;
+  const targetPosition = [targetX, 0, roomCenterZ] as const;
+
+  return (
+    <>
+      <primitive object={target} position={targetPosition} />
+      <directionalLight
+        castShadow
+        color={WALL_LIGHT_DIRECTIONAL_COLOR}
+        intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
+        position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+        shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
+        target={target}
+      />
+      <spotLight
+        castShadow
+        color={WALL_LIGHT_SPOT_COLOR}
+        intensity={WALL_LIGHT_SPOT_INTENSITY}
+        angle={WALL_LIGHT_SPOT_ANGLE}
+        penumbra={WALL_LIGHT_SPOT_PENUMBRA}
+        position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+        shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
+        target={target}
+      />
+    </>
+  );
+}
+
+type WallLightRigProps = {
+  lightWalls: WallBedSceneWall[];
+  roomCenterZ: number;
+  roomHalfWidth: number;
+  roomHeight: number;
+};
+
+function WallLightRig({
+  lightWalls,
+  roomCenterZ,
+  roomHalfWidth,
+  roomHeight,
+}: WallLightRigProps) {
+  return (
+    <>
+      {lightWalls.map((wall) =>
+        wall === "wall-a" ? (
+          <WallALightRig
+            key={wall}
+            roomCenterZ={roomCenterZ}
+            roomHeight={roomHeight}
+          />
+        ) : (
+          <SideWallLightRig
+            key={wall}
+            roomCenterZ={roomCenterZ}
+            roomHalfWidth={roomHalfWidth}
+            roomHeight={roomHeight}
+            wall={wall}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
 function SceneReadyMarker({ onReady }: { onReady: () => void }) {
   useEffect(() => {
     const frame = window.requestAnimationFrame(onReady);
@@ -1428,6 +1575,10 @@ export function WallBedScene({
       roomLayout.roomHalfWidth,
     ],
   );
+  const lightWalls = useMemo(
+    () => getWallLightWalls(occupiedWalls),
+    [occupiedWalls],
+  );
   const markSceneContentReady = useCallback(() => {
     setSceneContentReady(true);
   }, []);
@@ -1467,34 +1618,12 @@ export function WallBedScene({
           topCornerCameraPosition={roomLayout.topCornerCameraPosition}
           topCornerCameraTarget={roomLayout.topCornerCameraTarget}
         />
-        <ambientLight color="#fff8ef" intensity={1.65} />
-        <directionalLight
-          castShadow
-          color="#fff4e6"
-          intensity={0.35}
-          position={[
-            0,
-            roomLayout.roomHeight + scaled(1.2),
-            roomLayout.roomCenterZ,
-          ]}
-          shadow-mapSize={[2048, 2048]}
-          shadow-normalBias={0.025}
-          shadow-radius={8}
-        />
-        <spotLight
-          castShadow
-          color="#fff7ed"
-          intensity={1.15}
-          angle={0.78}
-          penumbra={0.95}
-          position={[
-            0,
-            roomLayout.roomHeight - scaled(0.08),
-            roomLayout.roomCenterZ,
-          ]}
-          target-position={[0, 0.95, 0.75]}
-          shadow-normalBias={0.025}
-          shadow-radius={10}
+        <ambientLight color="#fff8ef" intensity={1.52} />
+        <WallLightRig
+          lightWalls={lightWalls}
+          roomCenterZ={roomLayout.roomCenterZ}
+          roomHalfWidth={roomLayout.roomHalfWidth}
+          roomHeight={roomLayout.roomHeight}
         />
         <group
           position={[0, SCENE_CONTENT_Y_OFFSET, 0]}
