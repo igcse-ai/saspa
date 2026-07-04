@@ -3584,11 +3584,11 @@ function PricePaySection({ beds }: PricePaySectionProps) {
     >
       <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
         <div className="min-w-0">
+          <span className="mb-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
+            Total price
+          </span>
           <span className="block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
             {formatKwdPrice(orderReview.totalKwd)}
-          </span>
-          <span className="mt-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
-            Includes delivery + installation
           </span>
         </div>
         <div
@@ -3679,7 +3679,7 @@ function PricePaySection({ beds }: PricePaySectionProps) {
             type="button"
             onClick={() => setIsReviewOpen(false)}
           >
-            Order
+            Continue
           </button>
         </div>
       </div>

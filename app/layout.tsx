@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vertical Wall Bed",
-  description: "Interactive vertical wall bed concept",
+  title: "Saspa",
+  description: "Saspa website",
 };
 
 export default function RootLayout({
