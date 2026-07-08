@@ -47,7 +47,7 @@ const BED_CONTROL_FIELD_CLASS =
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_OPTION_PALETTE_CLASS =
-  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]";
+  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 const BED_OPTION_GRID_CLASS =
   "mt-3 grid grid-cols-3 gap-2";
 const BED_OPTION_BUTTON_CLASS =
@@ -2817,7 +2817,7 @@ function TexturePicker({
         ? createPortal(
             <div
               ref={paletteRef}
-              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]"
+              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]"
               style={paletteStyle}
               role="listbox"
               aria-label={`${label} options`}
@@ -3620,7 +3620,7 @@ function PricePaySection({ beds }: PricePaySectionProps) {
               role="dialog"
               aria-label="Order review"
             >
-              <div className="max-h-[min(18rem,55svh)] overflow-y-auto pr-1 [scrollbar-color:#a9b8a1_transparent] [scrollbar-width:thin]">
+              <div className="max-h-[min(18rem,55svh)] overflow-y-auto pr-1 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]">
                 {orderReview.bedItems.length > 0 ? (
                   orderReview.bedItems.map((item) => (
                     <div
@@ -4536,7 +4536,7 @@ export function VerticalWallBedShowcase() {
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [scrollbar-color:#a9b8a1_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#b7c5ad] [&::-webkit-scrollbar-thumb:hover]:bg-[#9dad91] sm:px-8 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
