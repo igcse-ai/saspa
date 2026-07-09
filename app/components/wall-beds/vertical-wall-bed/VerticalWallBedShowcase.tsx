@@ -974,6 +974,68 @@ function getAllowedCenterCandidates(
     );
 }
 
+function getCenteredCandidatesForRange(range: CenterRange) {
+  const center = range.min + (range.max - range.min) / 2;
+
+  return getUniqueCenterCandidates([
+    center,
+    center + OFFSET_CENTER_PRECISION,
+    center - OFFSET_CENTER_PRECISION,
+    range.min,
+    range.max,
+  ])
+    .filter((candidateCenter) => isCenterInRanges(candidateCenter, [range]))
+    .sort((firstCenter, secondCenter) => {
+      const distanceDifference =
+        Math.abs(firstCenter - center) - Math.abs(secondCenter - center);
+
+      return Math.abs(distanceDifference) <= BED_INTERVAL_EPSILON
+        ? secondCenter - firstCenter
+        : distanceDifference;
+    });
+}
+
+function getLargestAllowedSpaceCenter(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  ranges: CenterRange[],
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const sortedRanges = [...ranges].sort((first, second) => {
+    const firstWidth = first.max - first.min;
+    const secondWidth = second.max - second.min;
+    const widthDifference = secondWidth - firstWidth;
+
+    if (Math.abs(widthDifference) > BED_INTERVAL_EPSILON) {
+      return widthDifference;
+    }
+
+    const firstCenter = first.min + firstWidth / 2;
+    const secondCenter = second.min + secondWidth / 2;
+
+    return secondCenter - firstCenter;
+  });
+
+  for (const range of sortedRanges) {
+    const center = getCenteredCandidatesForRange(range).find(
+      (candidateCenter) =>
+        isBedCenterAllowed(
+          beds,
+          targetBed,
+          candidateCenter,
+          ranges,
+          roomDimensions,
+        ),
+    );
+
+    if (center !== undefined) {
+      return center;
+    }
+  }
+
+  return undefined;
+}
+
 function getClosestAllowedCenter(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
@@ -1025,20 +1087,21 @@ function replaceBedById(beds: WallBedConfig[], targetBed: WallBedConfig) {
   return didReplaceBed ? nextBeds : [...beds, targetBed];
 }
 
-function getPreferredNewBedCenter(
+function createFixedBedPlacement(
   beds: WallBedConfig[],
-  candidateBed: WallBedConfig,
-) {
-  const wallBeds = getWallLayoutOrder(beds, candidateBed.wallId);
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+  center: number,
+): FixedBedPlacement | null {
+  const placedBed = getBedWithCenter(targetBed, center);
+  const nextBeds = replaceBedById(beds, placedBed);
 
-  if (wallBeds.length === 0) {
-    return 0;
-  }
-
-  return (
-    getBedInterval(wallBeds[wallBeds.length - 1]).right +
-    getOccupiedBedWidth(candidateBed) / 2
-  );
+  return areBedPlacementsValid(nextBeds, roomDimensions)
+    ? {
+        bed: placedBed,
+        beds: nextBeds,
+      }
+    : null;
 }
 
 function findFixedBedPlacement(
@@ -1061,19 +1124,32 @@ function findFixedBedPlacement(
     roomDimensions,
   );
 
-  if (center === undefined) {
-    return null;
-  }
+  return center === undefined
+    ? null
+    : createFixedBedPlacement(beds, targetBed, roomDimensions, center);
+}
 
-  const placedBed = getBedWithCenter(targetBed, center);
-  const nextBeds = replaceBedById(beds, placedBed);
+function findLargestSpaceBedPlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+): FixedBedPlacement | null {
+  const candidateBeds = replaceBedById(beds, targetBed);
+  const ranges = getAllowedBedCenterRanges(
+    candidateBeds,
+    targetBed,
+    roomDimensions,
+  );
+  const center = getLargestAllowedSpaceCenter(
+    candidateBeds,
+    targetBed,
+    ranges,
+    roomDimensions,
+  );
 
-  return areBedPlacementsValid(nextBeds, roomDimensions)
-    ? {
-        bed: placedBed,
-        beds: nextBeds,
-      }
-    : null;
+  return center === undefined
+    ? null
+    : createFixedBedPlacement(beds, targetBed, roomDimensions, center);
 }
 
 function findFixedNewBedPlacement(
@@ -1081,12 +1157,7 @@ function findFixedNewBedPlacement(
   candidateBed: WallBedConfig,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  return findFixedBedPlacement(
-    beds,
-    candidateBed,
-    roomDimensions,
-    getPreferredNewBedCenter(beds, candidateBed),
-  );
+  return findLargestSpaceBedPlacement(beds, candidateBed, roomDimensions);
 }
 
 function canBedFitTypeAtCurrentPosition(
@@ -1114,7 +1185,7 @@ function findBedWallPlacement(
   const preferredType = getBedType(targetBed);
 
   for (const bedType of getBedTypeSearchOrder(preferredType)) {
-    const placement = findFixedBedPlacement(
+    const placement = findLargestSpaceBedPlacement(
       beds,
       {
         ...targetBed,
@@ -1123,7 +1194,6 @@ function findBedWallPlacement(
         wallId,
       },
       roomDimensions,
-      targetBed.offsetCm / 100,
     );
 
     if (placement) {
