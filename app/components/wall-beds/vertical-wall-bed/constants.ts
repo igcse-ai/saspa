@@ -19,6 +19,8 @@ const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
 const BED_LENGTH =
   WALL_PROJECTION - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
 
+export type WallBedBackPlankOrientation = "horizontal" | "vertical";
+
 export const VERTICAL_WALL_BED_SIZE_OPTIONS = [
   { id: "single", label: "Single", widthCm: 104 },
   { id: "twin", label: "Twin", widthCm: 134 },
@@ -68,6 +70,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       baseHeight: BASE_HEIGHT,
       backPlankHeight: scaled(0.28),
       backPlankDepth: scaled(0.045),
+      backPlankOrientation: "horizontal" as WallBedBackPlankOrientation,
       backPlankY: BASE_HEIGHT + scaled(0.62),
     },
     hinge: {

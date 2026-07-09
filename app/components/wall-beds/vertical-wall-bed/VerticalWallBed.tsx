@@ -318,6 +318,18 @@ function Cabinet({
   woodTextureUrl,
 }: VerticalWallBedDimensionsProps & VerticalWallBedWoodProps) {
   const { cabinet } = dimensions;
+  const isBackPlankVertical = cabinet.backPlankOrientation === "vertical";
+  const backPlankArgs: [number, number, number] = isBackPlankVertical
+    ? [
+        cabinet.backPlankHeight,
+        cabinet.height - cabinet.rail * 2,
+        cabinet.backPlankDepth,
+      ]
+    : [
+        cabinet.width - cabinet.rail * 2,
+        cabinet.backPlankHeight,
+        cabinet.backPlankDepth,
+      ];
 
   return (
     <group>
@@ -326,17 +338,11 @@ function Cabinet({
         receiveShadow
         position={[
           0,
-          cabinet.backPlankY,
+          isBackPlankVertical ? cabinet.height / 2 : cabinet.backPlankY,
           -cabinet.depth / 2 + cabinet.backPlankDepth / 2,
         ]}
       >
-        <BeveledBoxGeometry
-          args={[
-            cabinet.width - cabinet.rail * 2,
-            cabinet.backPlankHeight,
-            cabinet.backPlankDepth,
-          ]}
-        />
+        <BeveledBoxGeometry args={backPlankArgs} />
         <WhiteWoodMaterial roughness={0.82} textureUrl={woodTextureUrl} />
       </mesh>
 

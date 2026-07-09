@@ -19,6 +19,11 @@ import {
   type WallBedRoomDimensions,
 } from "../WallBedScene";
 import {
+  HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE,
+  HorizontalWallBed,
+  type HorizontalWallBedDimensions,
+} from "../horizontal-wall-bed";
+import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
@@ -95,6 +100,9 @@ const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
 } satisfies Record<VerticalWallBedSize, number>;
 
 type BedOrientation = WallBedOrientation;
+type WallBedDimensions =
+  | HorizontalWallBedDimensions
+  | VerticalWallBedDimensions;
 type RoomDimensionId = keyof WallBedRoomDimensions;
 type RoomDimensionInputValues = Record<RoomDimensionId, string>;
 type RoomDimensionMinimums = Record<RoomDimensionId, number>;
@@ -595,7 +603,7 @@ function removeRecordEntry<TValue>(
   return nextRecord;
 }
 
-function getWallBedZ(dimensions: VerticalWallBedDimensions) {
+function getWallBedZ(dimensions: WallBedDimensions) {
   return (
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
     dimensions.cabinet.depth / 2 +
@@ -604,7 +612,7 @@ function getWallBedZ(dimensions: VerticalWallBedDimensions) {
 }
 
 function getOpenBedForegroundZ(
-  dimensions: VerticalWallBedDimensions,
+  dimensions: WallBedDimensions,
   wallBedZ: number,
 ) {
   const { bed, hinge } = dimensions;
@@ -618,7 +626,7 @@ function getOpenBedForegroundZ(
   );
 }
 
-function getBedFootprintProjection(dimensions: VerticalWallBedDimensions) {
+function getBedFootprintProjection(dimensions: WallBedDimensions) {
   const { bed, cabinet, hinge } = dimensions;
 
   return (
@@ -631,7 +639,9 @@ function getBedFootprintProjection(dimensions: VerticalWallBedDimensions) {
 }
 
 function getBedDimensions(bed: WallBedConfig) {
-  return VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
+  return bed.orientation === "horizontal"
+    ? HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size]
+    : VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
 }
 
 function getWallLength(
@@ -647,7 +657,7 @@ function getBedsForWall(beds: WallBedConfig[], wallId: WallId) {
 
 function getWallBedTransform(
   bed: WallBedConfig,
-  dimensions: VerticalWallBedDimensions,
+  dimensions: WallBedDimensions,
   roomDimensions: WallBedRoomDimensions,
 ): WallBedTransform {
   const cabinetWallOffset = dimensions.cabinet.depth / 2 + CABINET_BACK_WALL_GAP;
@@ -691,7 +701,7 @@ function getOccupiedBedWidth(bed: WallBedConfig) {
   return getBedDimensions(bed).cabinet.width;
 }
 
-function getVisualBedWidth(dimensions: VerticalWallBedDimensions) {
+function getVisualBedWidth(dimensions: WallBedDimensions) {
   return Math.max(
     dimensions.cabinet.width,
     dimensions.bed.width + dimensions.leg.width * 2,
@@ -1019,9 +1029,7 @@ function getMinimumWallLengthForBeds(beds: WallBedConfig[]) {
     : 0;
 }
 
-function getMinimumWallLengthForBedDimensions(
-  dimensions: VerticalWallBedDimensions,
-) {
+function getMinimumWallLengthForBedDimensions(dimensions: WallBedDimensions) {
   return roundRoomDimensionMinimum(
     dimensions.cabinet.width + BED_WALL_END_CLEARANCE * 2,
   );
@@ -4121,15 +4129,35 @@ export function VerticalWallBedShowcase() {
     bedId: number,
     orientation: BedOrientation,
   ) => {
-    setBeds((currentBeds) =>
-      currentBeds.map((bed) =>
-        bed.id === bedId
-          ? {
-              ...bed,
-              orientation,
-            }
-          : bed,
-      ),
+    const targetBed = beds.find((bed) => bed.id === bedId);
+
+    if (!targetBed || targetBed.orientation === orientation) {
+      return;
+    }
+
+    const candidateBeds = beds.map((bed) =>
+      bed.id === bedId ? { ...bed, orientation } : bed,
+    );
+    const nextBeds = findValidBedLayout(
+      candidateBeds,
+      safeRoomDimensions,
+    );
+
+    if (!nextBeds) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: "Insufficient space.",
+      }));
+
+      return;
+    }
+
+    setBeds(nextBeds);
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
     );
   };
   const updateBedSize = (bedId: number, size: VerticalWallBedSize) => {
@@ -4511,21 +4539,39 @@ export function VerticalWallBedShowcase() {
                 position={transform.position}
                 rotation={transform.rotation}
               >
-                <VerticalWallBed
-                  isOpen={isOpen}
-                  positionFromWallStart={
-                    getBedPositionCentimeters(
-                      bed,
-                      getWallLength(bed.wallId, safeRoomDimensions),
-                    ) / 100
-                  }
-                  positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
-                  dimensions={dimensions}
-                  label={bed.name}
-                  showExtendedMeasurements={beds.length === 1 || index === 0}
-                  showMeasurements={showMeasurements}
-                  woodTextureUrl={selectedBedTextureUrl}
-                />
+                {bed.orientation === "horizontal" ? (
+                  <HorizontalWallBed
+                    isOpen={isOpen}
+                    positionFromWallStart={
+                      getBedPositionCentimeters(
+                        bed,
+                        getWallLength(bed.wallId, safeRoomDimensions),
+                      ) / 100
+                    }
+                    positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
+                    dimensions={dimensions}
+                    label={bed.name}
+                    showExtendedMeasurements={beds.length === 1 || index === 0}
+                    showMeasurements={showMeasurements}
+                    woodTextureUrl={selectedBedTextureUrl}
+                  />
+                ) : (
+                  <VerticalWallBed
+                    isOpen={isOpen}
+                    positionFromWallStart={
+                      getBedPositionCentimeters(
+                        bed,
+                        getWallLength(bed.wallId, safeRoomDimensions),
+                      ) / 100
+                    }
+                    positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
+                    dimensions={dimensions}
+                    label={bed.name}
+                    showExtendedMeasurements={beds.length === 1 || index === 0}
+                    showMeasurements={showMeasurements}
+                    woodTextureUrl={selectedBedTextureUrl}
+                  />
+                )}
               </group>
             );
           })}

@@ -3,7 +3,7 @@ import { VerticalWallBedShowcase } from "../components/wall-beds/vertical-wall-b
 
 export const metadata: Metadata = {
   title: "Build Your Wall Bed",
-  description: "Interactive vertical wall bed configurator",
+  description: "Interactive wall bed configurator",
 };
 
 export default function BuildPage() {

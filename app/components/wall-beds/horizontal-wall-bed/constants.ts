@@ -1,0 +1,95 @@
+import type {
+  WallBedBackPlankOrientation,
+  VerticalWallBedDimensions,
+  VerticalWallBedSize,
+} from "../vertical-wall-bed/constants";
+
+const MODEL_SCALE = 1;
+const PREVIOUS_MODEL_SCALE = 0.6;
+const scaled = (value: number) => value * MODEL_SCALE;
+const previousScaled = (value: number) => value * PREVIOUS_MODEL_SCALE;
+
+const CABINET_WIDTH = scaled(2.14);
+const CABINET_DEPTH = scaled(0.38);
+const FRAME_THICKNESS = scaled(0.035);
+const RAIL = FRAME_THICKNESS;
+const BASE_HEIGHT = FRAME_THICKNESS;
+
+const HINGE_Y = BASE_HEIGHT + scaled(0.23);
+const HINGE_Z = scaled(0.13);
+const LEG_THICKNESS = scaled(0.018);
+const LEG_FACE_WIDTH = scaled(0.075);
+const BED_SIDE_CLEARANCE = scaled(0.004);
+const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
+
+export type HorizontalWallBedDimensions = VerticalWallBedDimensions;
+
+function createHorizontalWallBedDimensions(
+  heightCm: number,
+  projectionCm: number,
+) {
+  const cabinetHeight = scaled(heightCm / 100);
+  const wallProjection = scaled(projectionCm / 100);
+  const bedWidth =
+    CABINET_WIDTH - RAIL * 2 - LEG_THICKNESS * 2 - BED_SIDE_CLEARANCE;
+  const bedLength =
+    wallProjection - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
+
+  return {
+    cabinet: {
+      width: CABINET_WIDTH,
+      height: cabinetHeight,
+      depth: CABINET_DEPTH,
+      rail: RAIL,
+      baseHeight: BASE_HEIGHT,
+      backPlankHeight: scaled(0.35),
+      backPlankDepth: scaled(0.045),
+      backPlankOrientation: "vertical" as WallBedBackPlankOrientation,
+      backPlankY: BASE_HEIGHT + scaled(0.62),
+    },
+    hinge: {
+      y: HINGE_Y,
+      z: HINGE_Z,
+    },
+    bed: {
+      width: bedWidth,
+      length: bedLength,
+      pivotOffsetY: BED_PIVOT_OFFSET_Y,
+      panelThickness: previousScaled(0.16),
+      supportThickness: previousScaled(0.04),
+      sideRailWidth: scaled(0.015),
+      footRailHeight: scaled(0.015),
+      mattressGap: scaled(0.003),
+      mattressThickness: previousScaled(0.22),
+      mattressDrop: scaled(0.05),
+    },
+    leg: {
+      width: LEG_THICKNESS,
+      depth: LEG_FACE_WIDTH,
+      length: scaled(0.26),
+      yFromBedEnd: scaled(0.23),
+      mountOffsetZ: scaled(0.005),
+    },
+    handle: {
+      width: scaled(0.27),
+      height: scaled(0.02),
+      depth: scaled(0.027),
+      barRadius: scaled(0.009),
+      postRadius: scaled(0.006),
+      postInsetX: scaled(0.047),
+      yFromBedEnd: scaled(0.32),
+    },
+  };
+}
+
+export const DEFAULT_HORIZONTAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
+
+export const HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE = {
+  single: createHorizontalWallBedDimensions(104, 109),
+  twin: createHorizontalWallBedDimensions(134, 139),
+  queen: createHorizontalWallBedDimensions(174, 179),
+  simple: createHorizontalWallBedDimensions(134, 139),
+} satisfies Record<VerticalWallBedSize, HorizontalWallBedDimensions>;
+
+export const HORIZONTAL_WALL_BED_DIMENSIONS =
+  HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[DEFAULT_HORIZONTAL_WALL_BED_SIZE];
