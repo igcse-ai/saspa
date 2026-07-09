@@ -1160,19 +1160,14 @@ function findFixedNewBedPlacement(
   return findLargestSpaceBedPlacement(beds, candidateBed, roomDimensions);
 }
 
-function canBedFitTypeAtCurrentPosition(
+function canBedFitTypeWithPreservedEndDistance(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  return areBedPlacementsValid(
-    replaceBedById(beds, {
-      ...targetBed,
-      orientation: bedType.orientation,
-      size: bedType.size,
-    }),
-    roomDimensions,
+  return (
+    findBedTypeChangePlacement(beds, targetBed, bedType, roomDimensions) !== null
   );
 }
 
@@ -1202,6 +1197,48 @@ function findBedWallPlacement(
   }
 
   return null;
+}
+
+function getBedTypeChangeCenter(
+  previousBed: WallBedConfig,
+  nextBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const wallLength = getWallLength(previousBed.wallId, roomDimensions);
+  const roomLeft = -wallLength / 2;
+  const roomRight = wallLength / 2;
+  const previousInterval = getBedInterval(previousBed);
+  const nextWidth = getOccupiedBedWidth(nextBed);
+  const leftDistance = Math.max(0, previousInterval.left - roomLeft);
+  const rightDistance = Math.max(0, roomRight - previousInterval.right);
+
+  if (Math.abs(leftDistance - rightDistance) <= BED_INTERVAL_EPSILON) {
+    return previousInterval.center;
+  }
+
+  return leftDistance < rightDistance
+    ? roomLeft + leftDistance + nextWidth / 2
+    : roomRight - rightDistance - nextWidth / 2;
+}
+
+function findBedTypeChangePlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  bedType: BedType,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const nextBed = {
+    ...targetBed,
+    orientation: bedType.orientation,
+    size: bedType.size,
+  };
+
+  return createFixedBedPlacement(
+    beds,
+    nextBed,
+    roomDimensions,
+    getBedTypeChangeCenter(targetBed, nextBed, roomDimensions),
+  );
 }
 
 function doIntervalsOverlap(first: BedInterval, second: BedInterval) {
@@ -1887,7 +1924,7 @@ function canBedFitSize(
   size: VerticalWallBedSize,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  return canBedFitTypeAtCurrentPosition(
+  return canBedFitTypeWithPreservedEndDistance(
     beds,
     targetBed,
     {
@@ -4405,11 +4442,17 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const candidateBeds = beds.map((bed) =>
-      bed.id === bedId ? { ...bed, orientation } : bed,
+    const placement = findBedTypeChangePlacement(
+      beds,
+      targetBed,
+      {
+        orientation,
+        size: targetBed.size,
+      },
+      safeRoomDimensions,
     );
 
-    if (!areBedPlacementsValid(candidateBeds, safeRoomDimensions)) {
+    if (!placement) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
         [bedId]: "Insufficient space.",
@@ -4418,7 +4461,7 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    setBeds(candidateBeds);
+    setBeds(placement.beds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -4433,15 +4476,21 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const candidateBeds = beds.map((bed) =>
-      bed.id === bedId ? { ...bed, size } : bed,
+    const placement = findBedTypeChangePlacement(
+      beds,
+      targetBed,
+      {
+        orientation: targetBed.orientation,
+        size,
+      },
+      safeRoomDimensions,
     );
 
-    if (!areBedPlacementsValid(candidateBeds, safeRoomDimensions)) {
+    if (!placement) {
       return;
     }
 
-    setBeds(candidateBeds);
+    setBeds(placement.beds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
