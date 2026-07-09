@@ -162,6 +162,11 @@ type CenterRange = {
   max: number;
   min: number;
 };
+type BedSizeAvailability = Record<VerticalWallBedSize, boolean>;
+type BedSizeAvailabilityByOrientation = Record<
+  BedOrientation,
+  BedSizeAvailability
+>;
 type WallAvailability = Record<WallId, boolean>;
 type NewBedPlacement = {
   beds: WallBedConfig[];
@@ -1165,7 +1170,7 @@ function findFixedNewBedPlacement(
   return findLargestSpaceBedPlacement(beds, candidateBed, roomDimensions);
 }
 
-function canBedFitTypeWithPreservedEndDistance(
+function canBedFitTypeChange(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   bedType: BedType,
@@ -1204,7 +1209,7 @@ function findBedWallPlacement(
   return null;
 }
 
-function getBedTypeChangeCenter(
+function getBedTypeChangeCenters(
   previousBed: WallBedConfig,
   nextBed: WallBedConfig,
   roomDimensions: WallBedRoomDimensions,
@@ -1218,12 +1223,21 @@ function getBedTypeChangeCenter(
   const rightDistance = Math.max(0, roomRight - previousInterval.right);
 
   if (Math.abs(leftDistance - rightDistance) <= BED_INTERVAL_EPSILON) {
-    return previousInterval.center;
+    return [previousInterval.center];
   }
 
-  return leftDistance < rightDistance
-    ? roomLeft + leftDistance + nextWidth / 2
-    : roomRight - rightDistance - nextWidth / 2;
+  const leftDistanceCenter = roomLeft + leftDistance + nextWidth / 2;
+  const rightDistanceCenter = roomRight - rightDistance - nextWidth / 2;
+  const [nearestEdgeCenter, farthestEdgeCenter] =
+    leftDistance < rightDistance
+      ? [leftDistanceCenter, rightDistanceCenter]
+      : [rightDistanceCenter, leftDistanceCenter];
+
+  return getUniqueCenterCandidates([
+    nearestEdgeCenter,
+    previousInterval.center,
+    farthestEdgeCenter,
+  ]);
 }
 
 function findBedTypeChangePlacement(
@@ -1238,12 +1252,24 @@ function findBedTypeChangePlacement(
     size: bedType.size,
   };
 
-  return createFixedBedPlacement(
-    beds,
+  for (const center of getBedTypeChangeCenters(
+    targetBed,
     nextBed,
     roomDimensions,
-    getBedTypeChangeCenter(targetBed, nextBed, roomDimensions),
-  );
+  )) {
+    const placement = createFixedBedPlacement(
+      beds,
+      nextBed,
+      roomDimensions,
+      center,
+    );
+
+    if (placement) {
+      return placement;
+    }
+  }
+
+  return null;
 }
 
 function doIntervalsOverlap(first: BedInterval, second: BedInterval) {
@@ -1923,19 +1949,16 @@ function findValidBedLayout(
   return null;
 }
 
-function canBedFitSize(
+function canBedFitType(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
-  size: VerticalWallBedSize,
+  bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  return canBedFitTypeWithPreservedEndDistance(
+  return canBedFitTypeChange(
     beds,
     targetBed,
-    {
-      orientation: targetBed.orientation,
-      size,
-    },
+    bedType,
     roomDimensions,
   );
 }
@@ -1978,18 +2001,30 @@ function getBedWallAvailability(
   ) as WallAvailability;
 }
 
-function getBedSizeAvailability(
+function getBedSizeAvailabilityByOrientation(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   roomDimensions: WallBedRoomDimensions,
 ) {
   return Object.fromEntries(
-    VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => [
-      option.id,
-      option.id === targetBed.size ||
-        canBedFitSize(beds, targetBed, option.id, roomDimensions),
+    WALL_BED_ORIENTATION_OPTIONS.map((orientationOption) => [
+      orientationOption.id,
+      Object.fromEntries(
+        VERTICAL_WALL_BED_SIZE_OPTIONS.map((sizeOption) => [
+          sizeOption.id,
+          canBedFitType(
+            beds,
+            targetBed,
+            {
+              orientation: orientationOption.id,
+              size: sizeOption.id,
+            },
+            roomDimensions,
+          ),
+        ]),
+      ) as BedSizeAvailability,
     ]),
-  ) as Record<VerticalWallBedSize, boolean>;
+  ) as BedSizeAvailabilityByOrientation;
 }
 
 function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
@@ -3259,11 +3294,13 @@ function PaletteSegmentedToggle<TValue extends string>({
 type WallBedTypeDropdownProps = {
   bedName: string;
   onOpenChange?: (isOpen: boolean) => void;
-  onOrientationChange: (orientation: BedOrientation) => void;
-  onSizeChange: (size: VerticalWallBedSize) => void;
+  onTypeChange: (
+    orientation: BedOrientation,
+    size: VerticalWallBedSize,
+  ) => boolean;
   orientation: BedOrientation;
   size: VerticalWallBedSize;
-  sizeAvailability: Record<VerticalWallBedSize, boolean>;
+  sizeAvailabilityByOrientation: BedSizeAvailabilityByOrientation;
   thumbnails: WallBedThumbnailGroups["types"];
   useStackedLayout: boolean;
 };
@@ -3271,11 +3308,10 @@ type WallBedTypeDropdownProps = {
 function WallBedTypeDropdown({
   bedName,
   onOpenChange,
-  onOrientationChange,
-  onSizeChange,
+  onTypeChange,
   orientation,
   size,
-  sizeAvailability,
+  sizeAvailabilityByOrientation,
   thumbnails,
   useStackedLayout,
 }: WallBedTypeDropdownProps) {
@@ -3285,6 +3321,8 @@ function WallBedTypeDropdown({
     useRef<DropdownScrollRestoration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isScrollRestoring, setIsScrollRestoring] = useState(false);
+  const [previewOrientation, setPreviewOrientation] =
+    useState<BedOrientation>(orientation);
   const selectedOrientationLabel =
     WALL_BED_ORIENTATION_OPTIONS.find((option) => option.id === orientation)
       ?.label ?? orientation;
@@ -3292,7 +3330,9 @@ function WallBedTypeDropdown({
     VERTICAL_WALL_BED_SIZE_OPTIONS.find((option) => option.id === size)?.label ??
     size;
   const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
-  const currentThumbnails = thumbnails[orientation] ?? {};
+  const currentThumbnails = thumbnails[previewOrientation] ?? {};
+  const previewSizeAvailability =
+    sizeAvailabilityByOrientation[previewOrientation];
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
       ? "inset-x-[-2rem]"
@@ -3302,17 +3342,23 @@ function WallBedTypeDropdown({
   const openDropdown = useCallback(() => {
     dropdownScrollRestorationRef.current = null;
     setIsScrollRestoring(false);
+    setPreviewOrientation(orientation);
     setIsOpen(true);
     onOpenChange?.(true);
-  }, [onOpenChange]);
+  }, [onOpenChange, orientation]);
   const closeDropdown = useCallback(() => {
     if (dropdownScrollRestorationRef.current) {
       setIsScrollRestoring(true);
     }
 
+    setPreviewOrientation(orientation);
     setIsOpen(false);
     onOpenChange?.(false);
-  }, [onOpenChange]);
+  }, [onOpenChange, orientation]);
+
+  useEffect(() => {
+    setPreviewOrientation(orientation);
+  }, [orientation]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -3407,15 +3453,22 @@ function WallBedTypeDropdown({
         >
           <PaletteSegmentedToggle
             ariaLabel={`${bedName} orientation`}
-            value={orientation}
+            value={previewOrientation}
             options={WALL_BED_ORIENTATION_OPTIONS}
-            onChange={onOrientationChange}
+            onChange={(nextOrientation) => {
+              setPreviewOrientation(nextOrientation);
+
+              if (sizeAvailabilityByOrientation[nextOrientation][size]) {
+                onTypeChange(nextOrientation, size);
+              }
+            }}
           />
 
           <div className={BED_OPTION_GRID_CLASS}>
             {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
-              const isSelected = option.id === size;
-              const isAvailable = sizeAvailability[option.id];
+              const isSelected =
+                previewOrientation === orientation && option.id === size;
+              const isAvailable = previewSizeAvailability[option.id];
               const thumbnailUrl = currentThumbnails[option.label];
 
               return (
@@ -3437,8 +3490,9 @@ function WallBedTypeDropdown({
                       return;
                     }
 
-                    onSizeChange(option.id);
-                    closeDropdown();
+                    if (onTypeChange(previewOrientation, option.id)) {
+                      closeDropdown();
+                    }
                   }}
                 >
                   <span
@@ -3629,11 +3683,14 @@ type BedControlCardProps = {
   onOffsetInputBlur: (bedId: number) => void;
   onOffsetInputChange: (bedId: number, value: string) => void;
   onOffsetStep: (bedId: number, direction: number) => void;
-  onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
-  onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
+  onTypeChange: (
+    bedId: number,
+    orientation: BedOrientation,
+    size: VerticalWallBedSize,
+  ) => boolean;
   onWallChange: (bedId: number, wallId: WallId) => void;
-  sizeAvailability: Record<VerticalWallBedSize, boolean>;
+  sizeAvailabilityByOrientation: BedSizeAvailabilityByOrientation;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
   wallAvailability: WallAvailability;
@@ -3646,11 +3703,10 @@ function BedControlCard({
   onOffsetInputBlur,
   onOffsetInputChange,
   onOffsetStep,
-  onOrientationChange,
   onRemove,
-  onSizeChange,
+  onTypeChange,
   onWallChange,
-  sizeAvailability,
+  sizeAvailabilityByOrientation,
   thumbnails,
   useStackedLayout,
   wallAvailability,
@@ -3697,14 +3753,13 @@ function BedControlCard({
             bedName={bed.name}
             orientation={bed.orientation}
             size={bed.size}
-            sizeAvailability={sizeAvailability}
+            sizeAvailabilityByOrientation={sizeAvailabilityByOrientation}
             thumbnails={thumbnails.types}
             useStackedLayout={useStackedLayout}
             onOpenChange={setIsTypeDropdownOpen}
-            onOrientationChange={(orientation) =>
-              onOrientationChange(bed.id, orientation)
+            onTypeChange={(orientation, size) =>
+              onTypeChange(bed.id, orientation, size)
             }
-            onSizeChange={(size) => onSizeChange(bed.id, size)}
           />
         </div>
 
@@ -3784,9 +3839,12 @@ type BedControlsProps = {
   onOffsetInputBlur: (bedId: number) => void;
   onOffsetInputChange: (bedId: number, value: string) => void;
   onOffsetStep: (bedId: number, direction: number) => void;
-  onOrientationChange: (bedId: number, orientation: BedOrientation) => void;
   onRemove: (bedId: number) => void;
-  onSizeChange: (bedId: number, size: VerticalWallBedSize) => void;
+  onTypeChange: (
+    bedId: number,
+    orientation: BedOrientation,
+    size: VerticalWallBedSize,
+  ) => boolean;
   onWallChange: (bedId: number, wallId: WallId) => void;
   roomDimensions: WallBedRoomDimensions;
   thumbnails: WallBedThumbnailGroups;
@@ -3802,9 +3860,8 @@ function BedControls({
   onOffsetInputBlur,
   onOffsetInputChange,
   onOffsetStep,
-  onOrientationChange,
   onRemove,
-  onSizeChange,
+  onTypeChange,
   onWallChange,
   roomDimensions,
   thumbnails,
@@ -3823,11 +3880,10 @@ function BedControls({
               onOffsetInputBlur={onOffsetInputBlur}
               onOffsetInputChange={onOffsetInputChange}
               onOffsetStep={onOffsetStep}
-              onOrientationChange={onOrientationChange}
               onRemove={onRemove}
-              onSizeChange={onSizeChange}
+              onTypeChange={onTypeChange}
               onWallChange={onWallChange}
-              sizeAvailability={getBedSizeAvailability(
+              sizeAvailabilityByOrientation={getBedSizeAvailabilityByOrientation(
                 beds,
                 bed,
                 roomDimensions,
@@ -5239,14 +5295,22 @@ export function VerticalWallBedShowcase() {
       [dimension]: formatRoomDimensionInputValue(parsedValue.value),
     }));
   };
-  const updateBedOrientation = (
+  const updateBedType = (
     bedId: number,
     orientation: BedOrientation,
+    size: VerticalWallBedSize,
   ) => {
     const targetBed = beds.find((bed) => bed.id === bedId);
 
-    if (!targetBed || targetBed.orientation === orientation) {
-      return;
+    if (!targetBed) {
+      return false;
+    }
+
+    if (
+      targetBed.orientation === orientation &&
+      targetBed.size === size
+    ) {
+      return true;
     }
 
     const placement = findBedTypeChangePlacement(
@@ -5254,7 +5318,7 @@ export function VerticalWallBedShowcase() {
       targetBed,
       {
         orientation,
-        size: targetBed.size,
+        size,
       },
       safeRoomDimensions,
     );
@@ -5265,7 +5329,7 @@ export function VerticalWallBedShowcase() {
         [bedId]: "Insufficient space.",
       }));
 
-      return;
+      return false;
     }
 
     setBeds(placement.beds);
@@ -5275,35 +5339,8 @@ export function VerticalWallBedShowcase() {
     setOffsetInputValues((currentValues) =>
       removeRecordEntry(currentValues, bedId),
     );
-  };
-  const updateBedSize = (bedId: number, size: VerticalWallBedSize) => {
-    const targetBed = beds.find((bed) => bed.id === bedId);
 
-    if (!targetBed) {
-      return;
-    }
-
-    const placement = findBedTypeChangePlacement(
-      beds,
-      targetBed,
-      {
-        orientation: targetBed.orientation,
-        size,
-      },
-      safeRoomDimensions,
-    );
-
-    if (!placement) {
-      return;
-    }
-
-    setBeds(placement.beds);
-    setOffsetInputErrors((currentErrors) =>
-      removeRecordEntry(currentErrors, bedId),
-    );
-    setOffsetInputValues((currentValues) =>
-      removeRecordEntry(currentValues, bedId),
-    );
+    return true;
   };
   const updateBedWall = (bedId: number, wallId: WallId) => {
     const targetBed = beds.find((bed) => bed.id === bedId);
@@ -5742,9 +5779,8 @@ export function VerticalWallBedShowcase() {
               onOffsetInputBlur={commitOffsetInput}
               onOffsetInputChange={updateOffsetInput}
               onOffsetStep={stepOffsetInput}
-              onOrientationChange={updateBedOrientation}
               onRemove={removeBed}
-              onSizeChange={updateBedSize}
+              onTypeChange={updateBedType}
               onWallChange={updateBedWall}
               roomDimensions={safeRoomDimensions}
               thumbnails={wallBedThumbnails}
