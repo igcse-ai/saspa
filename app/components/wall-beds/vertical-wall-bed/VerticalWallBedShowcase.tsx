@@ -124,6 +124,10 @@ type WallBedConfig = {
   offsetCm: number;
   wallId: WallId;
 };
+type BedType = {
+  orientation: BedOrientation;
+  size: VerticalWallBedSize;
+};
 type OrderReviewChildItem = {
   id: string;
   label: string;
@@ -159,6 +163,10 @@ type CenterRange = {
 };
 type WallAvailability = Record<WallId, boolean>;
 type NewBedPlacement = {
+  beds: WallBedConfig[];
+};
+type FixedBedPlacement = {
+  bed: WallBedConfig;
   beds: WallBedConfig[];
 };
 type BedTextureOption = {
@@ -208,6 +216,15 @@ const DEFAULT_BED_TEXTURE_OPTION = {
   name: "white wood.png",
   url: VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 } as const satisfies BedTextureOption;
+const BED_SIZE_SCORE_BY_SIZE = Object.fromEntries(
+  VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => [option.id, option.widthCm]),
+) as Record<VerticalWallBedSize, number>;
+const BED_SIZE_OPTION_INDEX_BY_SIZE = Object.fromEntries(
+  VERTICAL_WALL_BED_SIZE_OPTIONS.map((option, index) => [option.id, index]),
+) as Record<VerticalWallBedSize, number>;
+const BED_ORIENTATION_OPTION_INDEX_BY_ORIENTATION = Object.fromEntries(
+  WALL_BED_ORIENTATION_OPTIONS.map((option, index) => [option.id, index]),
+) as Record<BedOrientation, number>;
 
 type OpenCloseToggleProps = {
   isOpen: boolean;
@@ -585,6 +602,72 @@ function createDefaultBed(
   };
 }
 
+function createBedWithType(
+  id: number,
+  offsetCm: number,
+  bedType: BedType,
+  wallId: WallId,
+): WallBedConfig {
+  return {
+    ...createDefaultBed(id, offsetCm, bedType.size, wallId),
+    orientation: bedType.orientation,
+  };
+}
+
+function getBedType(bed: WallBedConfig): BedType {
+  return {
+    orientation: bed.orientation,
+    size: bed.size,
+  };
+}
+
+function areBedTypesEqual(first: BedType, second: BedType) {
+  return first.orientation === second.orientation && first.size === second.size;
+}
+
+function getBedTypeSearchOrder(preferredType: BedType) {
+  const bedTypes = WALL_BED_ORIENTATION_OPTIONS.flatMap((orientationOption) =>
+    VERTICAL_WALL_BED_SIZE_OPTIONS.map((sizeOption) => ({
+      orientation: orientationOption.id,
+      size: sizeOption.id,
+    })),
+  ) satisfies BedType[];
+
+  return [
+    preferredType,
+    ...bedTypes
+      .filter((bedType) => !areBedTypesEqual(bedType, preferredType))
+      .sort((first, second) => {
+        const sizeScoreDifference =
+          BED_SIZE_SCORE_BY_SIZE[second.size] - BED_SIZE_SCORE_BY_SIZE[first.size];
+
+        if (sizeScoreDifference !== 0) {
+          return sizeScoreDifference;
+        }
+
+        if (first.orientation !== second.orientation) {
+          if (first.orientation === preferredType.orientation) {
+            return -1;
+          }
+
+          if (second.orientation === preferredType.orientation) {
+            return 1;
+          }
+
+          return (
+            BED_ORIENTATION_OPTION_INDEX_BY_ORIENTATION[first.orientation] -
+            BED_ORIENTATION_OPTION_INDEX_BY_ORIENTATION[second.orientation]
+          );
+        }
+
+        return (
+          BED_SIZE_OPTION_INDEX_BY_SIZE[first.size] -
+          BED_SIZE_OPTION_INDEX_BY_SIZE[second.size]
+        );
+      }),
+  ];
+}
+
 function renameBeds(beds: WallBedConfig[]) {
   return beds.map((bed, index) => ({
     ...bed,
@@ -925,6 +1008,130 @@ function getWallUsableBounds(wallLength: number) {
     left: -wallLength / 2 + BED_WALL_END_CLEARANCE,
     right: wallLength / 2 - BED_WALL_END_CLEARANCE,
   };
+}
+
+function replaceBedById(beds: WallBedConfig[], targetBed: WallBedConfig) {
+  let didReplaceBed = false;
+  const nextBeds = beds.map((bed) => {
+    if (bed.id !== targetBed.id) {
+      return bed;
+    }
+
+    didReplaceBed = true;
+
+    return targetBed;
+  });
+
+  return didReplaceBed ? nextBeds : [...beds, targetBed];
+}
+
+function getPreferredNewBedCenter(
+  beds: WallBedConfig[],
+  candidateBed: WallBedConfig,
+) {
+  const wallBeds = getWallLayoutOrder(beds, candidateBed.wallId);
+
+  if (wallBeds.length === 0) {
+    return 0;
+  }
+
+  return (
+    getBedInterval(wallBeds[wallBeds.length - 1]).right +
+    getOccupiedBedWidth(candidateBed) / 2
+  );
+}
+
+function findFixedBedPlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+  preferredCenter: number,
+): FixedBedPlacement | null {
+  const candidateBeds = replaceBedById(beds, targetBed);
+  const ranges = getAllowedBedCenterRanges(
+    candidateBeds,
+    targetBed,
+    roomDimensions,
+  );
+  const center = getClosestAllowedCenter(
+    candidateBeds,
+    targetBed,
+    ranges,
+    preferredCenter,
+    roomDimensions,
+  );
+
+  if (center === undefined) {
+    return null;
+  }
+
+  const placedBed = getBedWithCenter(targetBed, center);
+  const nextBeds = replaceBedById(beds, placedBed);
+
+  return areBedPlacementsValid(nextBeds, roomDimensions)
+    ? {
+        bed: placedBed,
+        beds: nextBeds,
+      }
+    : null;
+}
+
+function findFixedNewBedPlacement(
+  beds: WallBedConfig[],
+  candidateBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return findFixedBedPlacement(
+    beds,
+    candidateBed,
+    roomDimensions,
+    getPreferredNewBedCenter(beds, candidateBed),
+  );
+}
+
+function canBedFitTypeAtCurrentPosition(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  bedType: BedType,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return areBedPlacementsValid(
+    replaceBedById(beds, {
+      ...targetBed,
+      orientation: bedType.orientation,
+      size: bedType.size,
+    }),
+    roomDimensions,
+  );
+}
+
+function findBedWallPlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  wallId: WallId,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const preferredType = getBedType(targetBed);
+
+  for (const bedType of getBedTypeSearchOrder(preferredType)) {
+    const placement = findFixedBedPlacement(
+      beds,
+      {
+        ...targetBed,
+        orientation: bedType.orientation,
+        size: bedType.size,
+        wallId,
+      },
+      roomDimensions,
+      targetBed.offsetCm / 100,
+    );
+
+    if (placement) {
+      return placement;
+    }
+  }
+
+  return null;
 }
 
 function doIntervalsOverlap(first: BedInterval, second: BedInterval) {
@@ -1610,11 +1817,15 @@ function canBedFitSize(
   size: VerticalWallBedSize,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  const candidateBeds = beds.map((bed) =>
-    bed.id === targetBed.id ? { ...bed, size } : bed,
+  return canBedFitTypeAtCurrentPosition(
+    beds,
+    targetBed,
+    {
+      orientation: targetBed.orientation,
+      size,
+    },
+    roomDimensions,
   );
-
-  return findValidBedLayout(candidateBeds, roomDimensions) !== null;
 }
 
 function canBedFitWall(
@@ -1627,14 +1838,7 @@ function canBedFitWall(
     return true;
   }
 
-  const candidateBeds = beds.map((bed) =>
-    bed.id === targetBed.id ? { ...bed, wallId } : bed,
-  );
-
-  return (
-    findValidBedLayout(candidateBeds, roomDimensions, getWallSearchOrder(wallId)) !==
-    null
-  );
+  return findBedWallPlacement(beds, targetBed, wallId, roomDimensions) !== null;
 }
 
 function getBedOffsetFromPositionCentimeters(
@@ -2030,26 +2234,25 @@ function getWallSearchOrder(preferredWallId: WallId) {
   ].map((wall) => wall.id);
 }
 
-function findNextBedPlacementForWallAndSize(
+function findNextBedPlacementForWallAndType(
   beds: WallBedConfig[],
   roomDimensions: WallBedRoomDimensions,
   wallId: WallId,
-  size: VerticalWallBedSize,
+  bedType: BedType,
 ): NewBedPlacement | null {
-  const candidateBed = createDefaultBed(-1, 0, size, wallId);
-  const nextBeds = findValidBedLayout(
-    [...beds, candidateBed],
+  const candidateBed = createBedWithType(-1, 0, bedType, wallId);
+  const placement = findFixedNewBedPlacement(
+    beds,
+    candidateBed,
     roomDimensions,
-    getWallSearchOrder(wallId),
   );
-  const placedBed = nextBeds?.find((bed) => bed.id === candidateBed.id);
 
-  if (!nextBeds || !placedBed) {
+  if (!placement) {
     return null;
   }
 
   return {
-    beds: nextBeds,
+    beds: placement.beds,
   };
 }
 
@@ -2059,31 +2262,28 @@ function findNextBedPlacement(
 ): NewBedPlacement | null {
   const preferredWallId =
     beds.length > 0 ? beds[beds.length - 1].wallId : WALL_OPTIONS[0].id;
+  const preferredType: BedType =
+    beds.length > 0
+      ? getBedType(beds[beds.length - 1])
+      : {
+          orientation: "vertical",
+          size: DEFAULT_VERTICAL_WALL_BED_SIZE,
+        };
   const wallSearchOrder = getWallSearchOrder(preferredWallId);
+  const bedTypeSearchOrder = getBedTypeSearchOrder(preferredType);
 
   for (const wallId of wallSearchOrder) {
-    const placement = findNextBedPlacementForWallAndSize(
-      beds,
-      roomDimensions,
-      wallId,
-      DEFAULT_VERTICAL_WALL_BED_SIZE,
-    );
+    for (const bedType of bedTypeSearchOrder) {
+      const placement = findNextBedPlacementForWallAndType(
+        beds,
+        roomDimensions,
+        wallId,
+        bedType,
+      );
 
-    if (placement) {
-      return placement;
-    }
-  }
-
-  for (const wallId of wallSearchOrder) {
-    const placement = findNextBedPlacementForWallAndSize(
-      beds,
-      roomDimensions,
-      wallId,
-      "single",
-    );
-
-    if (placement) {
-      return placement;
+      if (placement) {
+        return placement;
+      }
     }
   }
 
@@ -4138,12 +4338,8 @@ export function VerticalWallBedShowcase() {
     const candidateBeds = beds.map((bed) =>
       bed.id === bedId ? { ...bed, orientation } : bed,
     );
-    const nextBeds = findValidBedLayout(
-      candidateBeds,
-      safeRoomDimensions,
-    );
 
-    if (!nextBeds) {
+    if (!areBedPlacementsValid(candidateBeds, safeRoomDimensions)) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
         [bedId]: "Insufficient space.",
@@ -4152,7 +4348,7 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    setBeds(nextBeds);
+    setBeds(candidateBeds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -4170,16 +4366,12 @@ export function VerticalWallBedShowcase() {
     const candidateBeds = beds.map((bed) =>
       bed.id === bedId ? { ...bed, size } : bed,
     );
-    const nextBeds = findValidBedLayout(
-      candidateBeds,
-      safeRoomDimensions,
-    );
 
-    if (!nextBeds) {
+    if (!areBedPlacementsValid(candidateBeds, safeRoomDimensions)) {
       return;
     }
 
-    setBeds(nextBeds);
+    setBeds(candidateBeds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -4194,16 +4386,14 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    const candidateBeds = beds.map((bed) =>
-      bed.id === bedId ? { ...bed, wallId } : bed,
-    );
-    const nextBeds = findValidBedLayout(
-      candidateBeds,
+    const placement = findBedWallPlacement(
+      beds,
+      targetBed,
+      wallId,
       safeRoomDimensions,
-      getWallSearchOrder(wallId),
     );
 
-    if (!nextBeds) {
+    if (!placement) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
         [bedId]: "Insufficient space.",
@@ -4212,7 +4402,7 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    setBeds(nextBeds);
+    setBeds(placement.beds);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
