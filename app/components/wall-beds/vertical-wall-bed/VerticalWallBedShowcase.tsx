@@ -39,7 +39,7 @@ import {
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
 
-const CABINET_BACK_WALL_GAP = 0.01;
+const CABINET_BACK_WALL_GAP = 0.005;
 const BED_WALL_END_CLEARANCE = 0;
 const BED_ROOM_PROJECTION_CLEARANCE = 0.05;
 const OPEN_CLOSE_BUTTON_CLASS =
