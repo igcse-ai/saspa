@@ -68,7 +68,7 @@ function easeOutSine(value: number) {
 const SCENE_SCALE = 0.6;
 const scaled = (value: number) => value * SCENE_SCALE;
 
-const DEFAULT_ROOM_WIDTH_METERS = 4;
+const DEFAULT_ROOM_WIDTH_METERS = 3;
 const DEFAULT_ROOM_HEIGHT_METERS = 2.7;
 const DEFAULT_ROOM_DEPTH_METERS = 3.5;
 const CAMERA_REFERENCE_ROOM_WIDTH = scaled(8.5);

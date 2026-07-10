@@ -104,6 +104,7 @@ type BedOrientation = WallBedOrientation;
 type WallBedDimensions =
   | HorizontalWallBedDimensions
   | VerticalWallBedDimensions;
+type BedMeasurementMode = "full" | "height-position" | "width-position";
 type RoomDimensionId = keyof WallBedRoomDimensions;
 type RoomDimensionInputValues = Record<RoomDimensionId, string>;
 type RoomDimensionMinimums = Record<RoomDimensionId, number>;
@@ -731,10 +732,31 @@ function getBedFootprintProjection(dimensions: WallBedDimensions) {
   );
 }
 
+function getBedRequiredProjection(dimensions: WallBedDimensions) {
+  return getBedFootprintProjection(dimensions) + BED_ROOM_PROJECTION_CLEARANCE;
+}
+
 function getBedDimensions(bed: WallBedConfig) {
   return bed.orientation === "horizontal"
     ? HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size]
     : VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
+}
+
+function getBedMeasurementMode(
+  bed: WallBedConfig,
+  beds: WallBedConfig[],
+): BedMeasurementMode {
+  const firstBedOfType = beds.find(
+    (candidateBed) => candidateBed.orientation === bed.orientation,
+  );
+
+  if (firstBedOfType?.id === bed.id) {
+    return "full";
+  }
+
+  return bed.orientation === "horizontal"
+    ? "height-position"
+    : "width-position";
 }
 
 function getWallLength(
@@ -1209,35 +1231,77 @@ function findBedWallPlacement(
   return null;
 }
 
-function getBedTypeChangeCenters(
+function getBedTypeChangeClosestWallCenter(
   previousBed: WallBedConfig,
   nextBed: WallBedConfig,
   roomDimensions: WallBedRoomDimensions,
 ) {
   const wallLength = getWallLength(previousBed.wallId, roomDimensions);
-  const roomLeft = -wallLength / 2;
-  const roomRight = wallLength / 2;
+  const { left: roomLeft, right: roomRight } =
+    getWallUsableBounds(wallLength);
   const previousInterval = getBedInterval(previousBed);
   const nextWidth = getOccupiedBedWidth(nextBed);
   const leftDistance = Math.max(0, previousInterval.left - roomLeft);
   const rightDistance = Math.max(0, roomRight - previousInterval.right);
 
   if (Math.abs(leftDistance - rightDistance) <= BED_INTERVAL_EPSILON) {
-    return [previousInterval.center];
+    return previousInterval.center;
   }
 
   const leftDistanceCenter = roomLeft + leftDistance + nextWidth / 2;
   const rightDistanceCenter = roomRight - rightDistance - nextWidth / 2;
-  const [nearestEdgeCenter, farthestEdgeCenter] =
-    leftDistance < rightDistance
-      ? [leftDistanceCenter, rightDistanceCenter]
-      : [rightDistanceCenter, leftDistanceCenter];
 
-  return getUniqueCenterCandidates([
-    nearestEdgeCenter,
-    previousInterval.center,
-    farthestEdgeCenter,
-  ]);
+  return leftDistance < rightDistance
+    ? leftDistanceCenter
+    : rightDistanceCenter;
+}
+
+function getBedTypeChangeSpaceRange(
+  beds: WallBedConfig[],
+  previousBed: WallBedConfig,
+  nextBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const wallLength = getWallLength(previousBed.wallId, roomDimensions);
+  const { left: roomLeft, right: roomRight } =
+    getWallUsableBounds(wallLength);
+  const previousInterval = getBedInterval(previousBed);
+  const nextWidth = getOccupiedBedWidth(nextBed);
+  let spaceLeft = roomLeft;
+  let spaceRight = roomRight;
+
+  getSortedBedIntervals(
+    getBedsForWall(beds, previousBed.wallId).filter(
+      (bed) => bed.id !== previousBed.id,
+    ),
+  ).forEach(({ interval }) => {
+    if (interval.right <= previousInterval.left + BED_INTERVAL_EPSILON) {
+      spaceLeft = Math.max(spaceLeft, interval.right);
+
+      return;
+    }
+
+    if (interval.left >= previousInterval.right - BED_INTERVAL_EPSILON) {
+      spaceRight = Math.min(spaceRight, interval.left);
+    }
+  });
+
+  const min = spaceLeft + nextWidth / 2;
+  const max = spaceRight - nextWidth / 2;
+
+  return max >= min - BED_INTERVAL_EPSILON ? { min, max } : null;
+}
+
+function intersectCenterRanges(
+  ranges: CenterRange[],
+  clipRange: CenterRange,
+) {
+  return ranges
+    .map((range) => ({
+      min: Math.max(range.min, clipRange.min),
+      max: Math.min(range.max, clipRange.max),
+    }))
+    .filter((range) => range.max >= range.min - BED_INTERVAL_EPSILON);
 }
 
 function findBedTypeChangePlacement(
@@ -1252,24 +1316,48 @@ function findBedTypeChangePlacement(
     size: bedType.size,
   };
 
-  for (const center of getBedTypeChangeCenters(
+  const closestWallPlacement = createFixedBedPlacement(
+    beds,
+    nextBed,
+    roomDimensions,
+    getBedTypeChangeClosestWallCenter(
+      targetBed,
+      nextBed,
+      roomDimensions,
+    ),
+  );
+
+  if (closestWallPlacement) {
+    return closestWallPlacement;
+  }
+
+  const currentSpaceRange = getBedTypeChangeSpaceRange(
+    beds,
     targetBed,
     nextBed,
     roomDimensions,
-  )) {
-    const placement = createFixedBedPlacement(
-      beds,
-      nextBed,
-      roomDimensions,
-      center,
-    );
+  );
 
-    if (placement) {
-      return placement;
-    }
+  if (!currentSpaceRange) {
+    return null;
   }
 
-  return null;
+  const candidateBeds = replaceBedById(beds, nextBed);
+  const allowedRanges = intersectCenterRanges(
+    getAllowedBedCenterRanges(candidateBeds, nextBed, roomDimensions),
+    currentSpaceRange,
+  );
+  const center = getClosestAllowedCenter(
+    candidateBeds,
+    nextBed,
+    allowedRanges,
+    targetBed.offsetCm / 100,
+    roomDimensions,
+  );
+
+  return center === undefined
+    ? null
+    : createFixedBedPlacement(beds, nextBed, roomDimensions, center);
 }
 
 function doIntervalsOverlap(first: BedInterval, second: BedInterval) {
@@ -1284,7 +1372,7 @@ function isBedInsideRoom(
   roomDimensions: WallBedRoomDimensions,
 ) {
   const dimensions = getBedDimensions(bed);
-  const projection = getBedFootprintProjection(dimensions);
+  const requiredProjection = getBedRequiredProjection(dimensions);
   const height = dimensions.cabinet.height + BED_ROOM_CLEARANCE;
   const wallLength = getWallLength(bed.wallId, roomDimensions);
   const interval = getBedInterval(bed);
@@ -1292,7 +1380,7 @@ function isBedInsideRoom(
 
   return (
     height <= roomDimensions.height + BED_INTERVAL_EPSILON &&
-    projection <=
+    requiredProjection <=
       (bed.wallId === "wall-a"
         ? roomDimensions.depth
         : roomDimensions.width) +
@@ -1380,34 +1468,26 @@ function getMinimumWallLengthForBedDimensions(dimensions: WallBedDimensions) {
   );
 }
 
-function getMaximumBedProjection(beds: WallBedConfig[]) {
+function getMaximumBedProjectionRequirement(beds: WallBedConfig[]) {
   return beds.length > 0
     ? Math.max(
-        ...beds.map((bed) => getBedFootprintProjection(getBedDimensions(bed))),
+        ...beds.map((bed) => getBedRequiredProjection(getBedDimensions(bed))),
       )
     : 0;
 }
 
 function getProjectionMinimumForSingleWall(beds: WallBedConfig[]) {
-  const projection = getMaximumBedProjection(beds);
-
-  return projection > 0 ? projection + BED_ROOM_PROJECTION_CLEARANCE : 0;
+  return getMaximumBedProjectionRequirement(beds);
 }
 
 function getProjectionMinimumForOpposingWalls(
   firstWallBeds: WallBedConfig[],
   secondWallBeds: WallBedConfig[],
 ) {
-  const firstProjection = getMaximumBedProjection(firstWallBeds);
-  const secondProjection = getMaximumBedProjection(secondWallBeds);
-
-  if (firstProjection > 0 && secondProjection > 0) {
-    return firstProjection + secondProjection + BED_ROOM_PROJECTION_CLEARANCE;
-  }
-
-  return Math.max(firstProjection, secondProjection) > 0
-    ? Math.max(firstProjection, secondProjection) + BED_ROOM_PROJECTION_CLEARANCE
-    : 0;
+  return Math.max(
+    getMaximumBedProjectionRequirement(firstWallBeds),
+    getMaximumBedProjectionRequirement(secondWallBeds),
+  );
 }
 
 function subtractCenterRange(
@@ -1568,15 +1648,15 @@ function getAllowedBedCenterRanges(
   roomDimensions: WallBedRoomDimensions,
 ) {
   const dimensions = getBedDimensions(targetBed);
-  const projection = getBedFootprintProjection(dimensions);
+  const requiredProjection = getBedRequiredProjection(dimensions);
   const height = dimensions.cabinet.height + BED_ROOM_CLEARANCE;
 
   if (
     height > roomDimensions.height + BED_INTERVAL_EPSILON ||
     (targetBed.wallId === "wall-a" &&
-      projection > roomDimensions.depth + BED_INTERVAL_EPSILON) ||
+      requiredProjection > roomDimensions.depth + BED_INTERVAL_EPSILON) ||
     (targetBed.wallId !== "wall-a" &&
-      projection > roomDimensions.width + BED_INTERVAL_EPSILON)
+      requiredProjection > roomDimensions.width + BED_INTERVAL_EPSILON)
   ) {
     return [];
   }
@@ -2065,8 +2145,7 @@ function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
           wallBDepthMinimum,
           wallCDepthMinimum,
         )
-      : getBedFootprintProjection(fallbackDimensions) +
-        BED_ROOM_PROJECTION_CLEARANCE;
+      : getBedRequiredProjection(fallbackDimensions);
 
   return {
     width: roundRoomDimensionMinimum(widthMinimum),
@@ -3927,6 +4006,11 @@ const BUILD_RECEIPT_ROOM_DIMENSION_TABLE_HEIGHT = 124;
 const BUILD_RECEIPT_BED_TABLE_HEADER_HEIGHT = 48;
 const BUILD_RECEIPT_BED_TABLE_ROW_HEIGHT = 50;
 const BUILD_RECEIPT_EXPORT_SCALE = 2;
+const BUILD_RECEIPT_GRID_SQUARE_METERS = 0.2;
+const BUILD_RECEIPT_GRID_LABEL = "20x20 cm²";
+const BUILD_RECEIPT_BED_ROW_TINT_SATURATION = 42;
+const BUILD_RECEIPT_BED_CABINET_TINT_SATURATION = 54;
+const BUILD_RECEIPT_BED_TINT_LIGHTNESS = 95;
 const BUILD_RECEIPT_BEVEL_STYLE = {
   borderRadius: "28px",
 } satisfies CSSProperties;
@@ -3938,6 +4022,7 @@ type BuildReceiptFurnitureRow = {
   name: string;
   position: string;
   projection: string;
+  tint?: string;
   width: string;
 };
 
@@ -4027,6 +4112,45 @@ function formatBlueprintMeasurement(valueMeters: number) {
   return `${roundedCentimeters} cm`;
 }
 
+function formatBlueprintPositionMeasurement(valueMeters: number) {
+  return `${Math.round(valueMeters * 100)} cm`;
+}
+
+function getBuildReceiptBedTintBaseHue(pairIndex: number) {
+  if (pairIndex === 0) {
+    return 90;
+  }
+
+  if (pairIndex === 1) {
+    return 0;
+  }
+
+  const adjustedPairIndex = pairIndex - 2;
+  let levelStartIndex = 0;
+  let levelSlotCount = 2;
+
+  while (adjustedPairIndex >= levelStartIndex + levelSlotCount) {
+    levelStartIndex += levelSlotCount;
+    levelSlotCount *= 2;
+  }
+
+  const slotIndex = adjustedPairIndex - levelStartIndex;
+  const slotSize = 180 / levelSlotCount;
+
+  return slotSize * (slotIndex + 0.5);
+}
+
+function getBuildReceiptBedTint(
+  index: number,
+  saturation = BUILD_RECEIPT_BED_ROW_TINT_SATURATION,
+) {
+  const pairIndex = Math.floor(index / 2);
+  const pairOffset = index % 2 === 0 ? 0 : 180;
+  const hue = (getBuildReceiptBedTintBaseHue(pairIndex) + pairOffset) % 360;
+
+  return `hsl(${Number(hue.toFixed(3))}, ${saturation}%, ${BUILD_RECEIPT_BED_TINT_LIGHTNESS}%)`;
+}
+
 function getBedMeasurementProjection(dimensions: WallBedDimensions) {
   const { bed, cabinet, hinge } = dimensions;
 
@@ -4037,7 +4161,7 @@ function createBuildReceiptFurnitureRows(
   beds: WallBedConfig[],
   roomDimensions: WallBedRoomDimensions,
 ): BuildReceiptFurnitureRow[] {
-  return beds.map((bed) => {
+  return beds.map((bed, index) => {
     const dimensions = getBedDimensions(bed);
     const wallLength = getWallLength(bed.wallId, roomDimensions);
     const position = getBedPositionCentimeters(bed, wallLength) / 100;
@@ -4053,7 +4177,8 @@ function createBuildReceiptFurnitureRows(
       projection: formatBlueprintMeasurement(
         getBedMeasurementProjection(dimensions),
       ),
-      position: `${getWallLabel(bed.wallId)} ${formatBlueprintMeasurement(
+      tint: getBuildReceiptBedTint(index),
+      position: `${getWallLabel(bed.wallId)} ${formatBlueprintPositionMeasurement(
         position,
       )}`,
     };
@@ -4111,7 +4236,7 @@ function createBuildReceiptPlanRects(
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ + roomDimensions.depth / 2;
   const rects: BuildReceiptPlanRect[] = [];
 
-  beds.forEach((bed) => {
+  beds.forEach((bed, index) => {
     const dimensions = getBedDimensions(bed);
     const cabinetDepth = dimensions.cabinet.depth + CABINET_BACK_WALL_GAP;
     const cabinetHalfWidth = dimensions.cabinet.width / 2;
@@ -4119,7 +4244,10 @@ function createBuildReceiptPlanRects(
     const projection = getBedFootprintProjection(dimensions);
     const wallOffset = bed.offsetCm / 100;
     const mattressFill = "#dcecf2";
-    const furnitureFill = "rgba(255,255,255,0.72)";
+    const cabinetFill = getBuildReceiptBedTint(
+      index,
+      BUILD_RECEIPT_BED_CABINET_TINT_SATURATION,
+    );
 
     if (bed.wallId === "wall-b") {
       const centerZ = roomCenterZ + wallOffset;
@@ -4129,7 +4257,7 @@ function createBuildReceiptPlanRects(
         centerZ - cabinetHalfWidth,
         roomRight,
         centerZ + cabinetHalfWidth,
-        { fill: furnitureFill, label: bed.name },
+        { fill: cabinetFill, label: bed.name },
       );
 
       if (bedPosition === "closed") {
@@ -4146,7 +4274,6 @@ function createBuildReceiptPlanRects(
         centerZ + bedHalfWidth,
         { fill: "transparent" },
       );
-      const footX = roomRight - projection + dimensions.leg.yFromBedEnd;
 
       rects.push(
         cabinetRect,
@@ -4155,22 +4282,6 @@ function createBuildReceiptPlanRects(
           fill: mattressFill,
           stroke: "none",
         }),
-        createPlanRect(
-          `${bed.id}-leg-a`,
-          footX - dimensions.leg.depth / 2,
-          centerZ - bedHalfWidth + dimensions.leg.width,
-          footX + dimensions.leg.depth / 2,
-          centerZ - bedHalfWidth + dimensions.leg.width * 3,
-          { fill: "transparent", strokeWidth: 1.8 },
-        ),
-        createPlanRect(
-          `${bed.id}-leg-b`,
-          footX - dimensions.leg.depth / 2,
-          centerZ + bedHalfWidth - dimensions.leg.width,
-          footX + dimensions.leg.depth / 2,
-          centerZ + bedHalfWidth - dimensions.leg.width * 3,
-          { fill: "transparent", strokeWidth: 1.8 },
-        ),
       );
 
       return;
@@ -4184,7 +4295,7 @@ function createBuildReceiptPlanRects(
         centerZ - cabinetHalfWidth,
         roomLeft + cabinetDepth,
         centerZ + cabinetHalfWidth,
-        { fill: furnitureFill, label: bed.name },
+        { fill: cabinetFill, label: bed.name },
       );
 
       if (bedPosition === "closed") {
@@ -4201,7 +4312,6 @@ function createBuildReceiptPlanRects(
         centerZ + bedHalfWidth,
         { fill: "transparent" },
       );
-      const footX = roomLeft + projection - dimensions.leg.yFromBedEnd;
 
       rects.push(
         cabinetRect,
@@ -4210,22 +4320,6 @@ function createBuildReceiptPlanRects(
           fill: mattressFill,
           stroke: "none",
         }),
-        createPlanRect(
-          `${bed.id}-leg-a`,
-          footX - dimensions.leg.depth / 2,
-          centerZ - bedHalfWidth + dimensions.leg.width,
-          footX + dimensions.leg.depth / 2,
-          centerZ - bedHalfWidth + dimensions.leg.width * 3,
-          { fill: "transparent", strokeWidth: 1.8 },
-        ),
-        createPlanRect(
-          `${bed.id}-leg-b`,
-          footX - dimensions.leg.depth / 2,
-          centerZ + bedHalfWidth - dimensions.leg.width,
-          footX + dimensions.leg.depth / 2,
-          centerZ + bedHalfWidth - dimensions.leg.width * 3,
-          { fill: "transparent", strokeWidth: 1.8 },
-        ),
       );
 
       return;
@@ -4238,7 +4332,7 @@ function createBuildReceiptPlanRects(
       WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
       centerX + cabinetHalfWidth,
       WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetDepth,
-      { fill: furnitureFill, label: bed.name },
+      { fill: cabinetFill, label: bed.name },
     );
 
     if (bedPosition === "closed") {
@@ -4255,11 +4349,6 @@ function createBuildReceiptPlanRects(
       WALL_BED_SCENE_LAYOUT.wallSurfaceZ + projection,
       { fill: "transparent" },
     );
-    const footZ =
-      WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
-      projection -
-      dimensions.leg.yFromBedEnd;
-
     rects.push(
       cabinetRect,
       bedRect,
@@ -4267,22 +4356,6 @@ function createBuildReceiptPlanRects(
         fill: mattressFill,
         stroke: "none",
       }),
-      createPlanRect(
-        `${bed.id}-leg-a`,
-        centerX - bedHalfWidth + dimensions.leg.width,
-        footZ - dimensions.leg.depth / 2,
-        centerX - bedHalfWidth + dimensions.leg.width * 3,
-        footZ + dimensions.leg.depth / 2,
-        { fill: "transparent", strokeWidth: 1.8 },
-      ),
-      createPlanRect(
-        `${bed.id}-leg-b`,
-        centerX + bedHalfWidth - dimensions.leg.width,
-        footZ - dimensions.leg.depth / 2,
-        centerX + bedHalfWidth - dimensions.leg.width * 3,
-        footZ + dimensions.leg.depth / 2,
-        { fill: "transparent", strokeWidth: 1.8 },
-      ),
     );
   });
 
@@ -4335,21 +4408,50 @@ function createBuildReceiptSvg(
     roomDimensions,
     bedPosition,
   );
-  const gridSpacing = 36;
+  const bedTitleNoun = beds.length === 1 ? "bed" : "beds";
+  const bedPositionTitle = bedPosition === "open" ? "opened" : "closed";
+  const blueprintTitleY = blueprintY - 34;
+  const gridSquareSize = blueprintScale * BUILD_RECEIPT_GRID_SQUARE_METERS;
+  const gridLegendSquareSize = Math.min(Math.max(gridSquareSize, 22), 32);
+  const gridLegendEqualsGap = 12;
+  const gridLegendEqualsWidth = 18;
+  const gridLegendLabelGap = 12;
+  const gridLegendLabelWidth = 121;
+  const gridLegendEqualsX = gridLegendSquareSize + gridLegendEqualsGap;
+  const gridLegendLabelX =
+    gridLegendEqualsX +
+    gridLegendEqualsWidth +
+    gridLegendLabelGap;
+  const gridLegendWidth = gridLegendLabelX + gridLegendLabelWidth;
+  const gridLegendX = contentX + contentWidth - gridLegendWidth;
+  const gridLegendY = blueprintTitleY - gridLegendSquareSize / 2 - 2;
+  const gridLegend = `
+    <g transform="translate(${gridLegendX} ${gridLegendY})">
+      <rect width="${gridLegendSquareSize}" height="${gridLegendSquareSize}" class="grid-legend-square" />
+      <text x="${gridLegendEqualsX}" y="${gridLegendSquareSize / 2 + 8}" class="grid-legend-text">=</text>
+      <text x="${gridLegendWidth}" y="${gridLegendSquareSize / 2 + 8}" class="grid-legend-text" text-anchor="end">${BUILD_RECEIPT_GRID_LABEL}</text>
+    </g>
+  `;
   const gridLines = Array.from({
-    length: Math.floor(blueprintWidth / gridSpacing) + 1,
+    length:
+      Math.floor(roomWidth / BUILD_RECEIPT_GRID_SQUARE_METERS + 0.0001) + 1,
   })
     .map((_, index) => {
-      const x = blueprintX + index * gridSpacing;
+      const x = mapX(
+        roomWorldLeft + index * BUILD_RECEIPT_GRID_SQUARE_METERS,
+      );
 
       return `<path d="M ${x} ${blueprintY} V ${blueprintY + blueprintHeight}" class="grid-line" />`;
     })
     .join("") +
     Array.from({
-      length: Math.floor(blueprintHeight / gridSpacing) + 1,
+      length:
+        Math.floor(roomDepth / BUILD_RECEIPT_GRID_SQUARE_METERS + 0.0001) + 1,
     })
       .map((_, index) => {
-        const y = blueprintY + index * gridSpacing;
+        const y = mapZ(
+          roomWorldTop + index * BUILD_RECEIPT_GRID_SQUARE_METERS,
+        );
 
         return `<path d="M ${blueprintX} ${y} H ${blueprintX + blueprintWidth}" class="grid-line" />`;
       })
@@ -4427,6 +4529,19 @@ function createBuildReceiptSvg(
             position: "-",
           },
         ];
+  const bedTableRowFills = bedRowValues
+    .map((row, rowIndex) => {
+      if (!row.tint) {
+        return "";
+      }
+
+      const y =
+        BUILD_RECEIPT_BED_TABLE_HEADER_HEIGHT +
+        rowIndex * BUILD_RECEIPT_BED_TABLE_ROW_HEIGHT;
+
+      return `<rect x="0" y="${y}" width="${contentWidth}" height="${BUILD_RECEIPT_BED_TABLE_ROW_HEIGHT}" fill="${row.tint}" />`;
+    })
+    .join("");
   const bedTableRows = bedRowValues
     .map((row, rowIndex) => {
       const y =
@@ -4466,6 +4581,7 @@ function createBuildReceiptSvg(
     <text x="${contentX}" y="${bedTableY}" class="table-title">Beds &amp; cabinets</text>
     <g transform="translate(${contentX} ${bedTableY + 18})">
       <rect width="${contentWidth}" height="${bedTableHeight - 42}" class="table-outer" />
+      ${bedTableRowFills}
       <path d="M 0 ${BUILD_RECEIPT_BED_TABLE_HEADER_HEIGHT} H ${contentWidth}" class="table-line" />
       ${bedColumnOffsets
         .slice(0, -1)
@@ -4482,12 +4598,15 @@ function createBuildReceiptSvg(
         })
         .join("")}
       ${bedTableRows}
+      <rect width="${contentWidth}" height="${bedTableHeight - 42}" class="table-outline" />
     </g>
   `;
   const markup = `
     <svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}">
       <style>
         .grid-line { fill: none; stroke: #d7e4e8; stroke-width: 1; }
+        .grid-legend-square { fill: #f7fbfc; stroke: #d7e4e8; stroke-width: 1.4; }
+        .grid-legend-text { fill: #111111; font-family: Arial, sans-serif; font-size: 25px; font-weight: 700; }
         .plan-label { fill: #111111; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
         .table-title { fill: #111111; font-family: Arial, sans-serif; font-size: 26px; font-weight: 700; }
         .table-head { fill: #111111; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
@@ -4496,12 +4615,14 @@ function createBuildReceiptSvg(
         .footer-note { fill: #344238; font-family: Arial, sans-serif; font-size: 17px; font-weight: 600; }
         .table-line { fill: none; stroke: #111111; stroke-width: 1.7; }
         .table-outer { fill: rgba(255,255,255,0.5); stroke: #111111; stroke-width: 2; }
+        .table-outline { fill: none; stroke: #111111; stroke-width: 2; }
       </style>
       <rect width="${imageWidth}" height="${imageHeight}" fill="#fdfcf8" />
       <rect x="${blueprintX}" y="${blueprintY}" width="${blueprintWidth}" height="${blueprintHeight}" fill="#f7fbfc" stroke="#111111" stroke-width="3" />
       ${gridLines}
       <rect x="${blueprintX}" y="${blueprintY}" width="${blueprintWidth}" height="${blueprintHeight}" fill="none" stroke="#111111" stroke-width="3" />
-      <text x="${contentX + contentWidth / 2}" y="${blueprintY - 34}" class="table-title" text-anchor="middle">Room blueprint - beds ${bedPosition}</text>
+      <text x="${contentX + contentWidth / 2}" y="${blueprintTitleY}" class="table-title" text-anchor="middle">Room blueprint - ${bedTitleNoun} ${bedPositionTitle}</text>
+      ${gridLegend}
       <text x="${blueprintX + blueprintWidth / 2}" y="${blueprintY - 8}" class="table-head" text-anchor="middle">Wall A</text>
       ${rectMarkup}
       <text x="${blueprintX + blueprintWidth + 18}" y="${blueprintY + blueprintHeight / 2}" class="table-head" text-anchor="middle" transform="rotate(90 ${blueprintX + blueprintWidth + 18} ${blueprintY + blueprintHeight / 2})">Wall B</text>
@@ -4615,27 +4736,18 @@ function BuildReceiptOverlay({
       aria-label="Room blueprint receipt"
       onClick={onClose}
     >
-      <button
-        className="fixed right-4 top-4 z-[2600] flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#fdfcf8] text-[#22352b] shadow-[0_12px_34px_rgba(0,0,0,0.24)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-black/60"
-        type="button"
-        aria-label="Close receipt"
-        onClick={onClose}
-      >
-        <CloseIcon />
-      </button>
-
       <div
         className="relative z-10 flex min-h-[calc(100svh-3rem)] w-full flex-col items-center justify-center gap-4 py-12"
       >
-        <div className="grid w-full max-w-[34rem] grid-cols-1 items-start gap-4 xl:max-w-[70rem] xl:grid-cols-2">
+        <div className="grid w-full max-w-[34rem] grid-cols-1 items-start gap-x-4 gap-y-20 xl:max-w-[70rem] xl:grid-cols-2 xl:gap-y-4">
           {receipts.map((receiptItem) => (
             <div
               key={`receipt-${receiptItem.label}`}
-              className="flex min-w-0 flex-col items-end gap-2"
+              className="relative min-w-0"
               onClick={(event) => event.stopPropagation()}
             >
               <button
-                className="flex h-10 items-center gap-2 rounded-full border border-white/25 bg-[#fdfcf8] px-4 font-sans text-sm font-bold capitalize text-[#22352b] shadow-[0_12px_34px_rgba(0,0,0,0.24)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-black/60"
+                className="absolute bottom-[calc(100%+0.5rem)] left-1/2 z-10 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-[#fdfcf8] px-4 font-sans text-sm font-bold capitalize text-[#22352b] shadow-[0_12px_34px_rgba(0,0,0,0.24)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-black/60"
                 type="button"
                 onClick={() =>
                   downloadBuildReceiptImage(
@@ -4719,7 +4831,7 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
         className="w-full shrink-0 px-5 pt-3 sm:px-8"
         aria-label="Price and payment"
       >
-        <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
+        <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-start justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
           <div className="min-w-0">
             <span className="mb-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
               Total price
@@ -4730,37 +4842,31 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
           </div>
           <div
             ref={reviewRootRef}
-            className="relative ml-auto flex shrink-0 items-center justify-end gap-3"
+            className="relative ml-auto mt-1.5 flex shrink-0 items-center justify-end gap-3"
           >
             <button
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#30483b] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+              className="flex h-10 cursor-pointer items-center whitespace-nowrap px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
               type="button"
-              aria-label="Show room blueprint receipt"
-              title="Show receipt"
               onClick={() => {
                 setIsReviewOpen(false);
                 setIsReceiptOpen(true);
               }}
             >
-              <ReceiptIcon />
+              <span>Show blueprint</span>
             </button>
 
             <button
               ref={reviewButtonRef}
-              className="flex h-10 cursor-pointer items-center gap-1.5 px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#30483b] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
               type="button"
+              aria-label="Review order"
               aria-controls={isReviewOpen ? "wall-bed-order-review" : undefined}
               aria-expanded={isReviewOpen}
               aria-haspopup="dialog"
+              title="Review order"
               onClick={() => setIsReviewOpen((currentIsOpen) => !currentIsOpen)}
             >
-              <span>Review order</span>
-              <span className="text-[#6d7d6f]">
-                <ChevronIcon
-                  className="h-3.5 w-3.5"
-                  direction={isReviewOpen ? "down" : "up"}
-                />
-              </span>
+              <ReceiptIcon />
             </button>
 
             {isReviewOpen ? (
@@ -5678,8 +5784,9 @@ export function VerticalWallBedShowcase() {
             </div>
           }
         >
-          {beds.map((bed, index) => {
+          {beds.map((bed) => {
             const dimensions = getBedDimensions(bed);
+            const measurementMode = getBedMeasurementMode(bed, beds);
             const transform = getWallBedTransform(
               bed,
               dimensions,
@@ -5704,7 +5811,7 @@ export function VerticalWallBedShowcase() {
                     positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
                     dimensions={dimensions}
                     label={bed.name}
-                    showExtendedMeasurements={beds.length === 1 || index === 0}
+                    measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
                     woodTextureUrl={selectedBedTextureUrl}
                   />
@@ -5720,7 +5827,7 @@ export function VerticalWallBedShowcase() {
                     positionGuideLevel={positionGuideLevels.get(bed.id) ?? 0}
                     dimensions={dimensions}
                     label={bed.name}
-                    showExtendedMeasurements={beds.length === 1 || index === 0}
+                    measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
                     woodTextureUrl={selectedBedTextureUrl}
                   />

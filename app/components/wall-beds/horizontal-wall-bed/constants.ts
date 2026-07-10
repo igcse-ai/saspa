@@ -42,7 +42,7 @@ function createHorizontalWallBedDimensions(
       depth: CABINET_DEPTH,
       rail: RAIL,
       baseHeight: BASE_HEIGHT,
-      backPlankHeight: scaled(0.35),
+      backPlankHeight: scaled(0.5),
       backPlankDepth: scaled(0.045),
       backPlankOrientation: "vertical" as WallBedBackPlankOrientation,
       backPlankY: BASE_HEIGHT + scaled(0.62),

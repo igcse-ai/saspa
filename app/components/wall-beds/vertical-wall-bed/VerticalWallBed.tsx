@@ -20,6 +20,7 @@ type VerticalWallBedProps = {
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
   label?: string;
+  measurementMode?: MeasurementMode;
   showExtendedMeasurements?: boolean;
   showMeasurements?: boolean;
   woodTextureUrl?: string;
@@ -77,6 +78,7 @@ const BED_LABEL_TEXTURE_STYLE = {
 } as const satisfies LabelTextureStyle;
 
 type MeasurementAxis = "x" | "y" | "z";
+type MeasurementMode = "full" | "height-position" | "width-position";
 
 function formatMeasurementCentimeters(value: number) {
   return `${Number((value * 100).toFixed(1))} cm`;
@@ -507,16 +509,16 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
 }
 
 type MeasurementGuidesProps = VerticalWallBedDimensionsProps & {
+  measurementMode: MeasurementMode;
   positionFromWallStart?: number;
   positionGuideLevel?: number;
-  showExtendedMeasurements?: boolean;
 };
 
 function MeasurementGuides({
   dimensions,
+  measurementMode,
   positionFromWallStart,
   positionGuideLevel = 0,
-  showExtendedMeasurements = true,
 }: MeasurementGuidesProps) {
   const { bed, cabinet, hinge } = dimensions;
   const frontZ = cabinet.depth / 2 + 0.026;
@@ -531,9 +533,15 @@ function MeasurementGuides({
   const projectionLineY = 0.04;
   const projectionLineZ = cabinetBackZ + projectionLength / 2;
   const positionLineY = cabinet.height + 0.22 + positionGuideLevel * 0.2;
-  const positionLineZ = frontZ + 0.035;
+  const positionLineZ = cabinetBackZ - 0.035;
   const positionGuideLength = positionFromWallStart ?? 0;
   const hasPositionGuide = positionGuideLength > 0.005;
+  const showDepthMeasurement = measurementMode === "full";
+  const showHeightMeasurement =
+    measurementMode === "full" || measurementMode === "height-position";
+  const showProjectionMeasurement = measurementMode === "full";
+  const showWidthMeasurement =
+    measurementMode === "full" || measurementMode === "width-position";
 
   return (
     <group>
@@ -563,19 +571,23 @@ function MeasurementGuides({
         </>
       ) : null}
 
-      <MeasurementLine
-        axis="x"
-        color={MEASUREMENT_COLORS.width}
-        length={cabinet.width}
-        position={[0, widthLineY, frontZ]}
-      />
-      <MeasurementLabel
-        color={MEASUREMENT_COLORS.width}
-        position={[0, widthLineY - 0.11, frontZ + 0.026]}
-        text={`Width ${formatMeasurementCentimeters(cabinet.width)}`}
-      />
+      {showWidthMeasurement ? (
+        <>
+          <MeasurementLine
+            axis="x"
+            color={MEASUREMENT_COLORS.width}
+            length={cabinet.width}
+            position={[0, widthLineY, frontZ]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.width}
+            position={[0, widthLineY - 0.11, frontZ + 0.026]}
+            text={`Width ${formatMeasurementCentimeters(cabinet.width)}`}
+          />
+        </>
+      ) : null}
 
-      {showExtendedMeasurements ? (
+      {showHeightMeasurement ? (
         <>
           <MeasurementLine
             axis="y"
@@ -588,7 +600,11 @@ function MeasurementGuides({
             position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
             text={`Height ${formatMeasurementCentimeters(cabinet.height)}`}
           />
+        </>
+      ) : null}
 
+      {showDepthMeasurement ? (
+        <>
           <MeasurementLine
             axis="z"
             color={MEASUREMENT_COLORS.depth}
@@ -600,7 +616,11 @@ function MeasurementGuides({
             position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
             text={`Depth ${formatMeasurementCentimeters(cabinet.depth)}`}
           />
+        </>
+      ) : null}
 
+      {showProjectionMeasurement ? (
+        <>
           <MeasurementLine
             axis="z"
             color={MEASUREMENT_COLORS.projection}
@@ -631,7 +651,8 @@ export function VerticalWallBed({
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
   label,
-  showExtendedMeasurements = true,
+  measurementMode,
+  showExtendedMeasurements,
   showMeasurements = true,
   woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
@@ -651,6 +672,9 @@ export function VerticalWallBed({
     isOpen,
     dimensions,
   };
+  const resolvedMeasurementMode =
+    measurementMode ??
+    (showExtendedMeasurements === false ? "width-position" : "full");
 
   return (
     <group>
@@ -658,9 +682,9 @@ export function VerticalWallBed({
       {showMeasurements ? (
         <MeasurementGuides
           dimensions={dimensions}
+          measurementMode={resolvedMeasurementMode}
           positionFromWallStart={positionFromWallStart}
           positionGuideLevel={positionGuideLevel}
-          showExtendedMeasurements={showExtendedMeasurements}
         />
       ) : null}
 
