@@ -54,14 +54,6 @@ const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_OPTION_PALETTE_CLASS =
   "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
-const BED_OPTION_GRID_CLASS =
-  "mt-3 grid grid-cols-3 gap-2";
-const BED_OPTION_BUTTON_CLASS =
-  "min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]";
-const BED_OPTION_THUMBNAIL_CLASS =
-  "block aspect-square w-full rounded-lg border border-[#c4d0bc] bg-white";
-const BED_OPTION_LABEL_CLASS =
-  "mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight text-[#30483b]";
 const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
 const OFFSET_INPUT_MAX_FONT_SIZE_PX = 16;
@@ -3318,10 +3310,12 @@ type PaletteSegmentedToggleProps<TValue extends string> = {
   ariaLabel: string;
   onChange: (value: TValue) => void;
   options: ReadonlyArray<{
+    disabled?: boolean;
+    disabledDescription?: string;
     id: TValue;
     label: string;
   }>;
-  value: TValue;
+  value: TValue | null;
 };
 
 function PaletteSegmentedToggle<TValue extends string>({
@@ -3330,10 +3324,7 @@ function PaletteSegmentedToggle<TValue extends string>({
   options,
   value,
 }: PaletteSegmentedToggleProps<TValue>) {
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex((option) => option.id === value),
-  );
+  const selectedIndex = options.findIndex((option) => option.id === value);
   const optionWidth = 100 / options.length;
   const sliderStyle = {
     left: `calc(${selectedIndex * optionWidth}% + 0.25rem)`,
@@ -3350,22 +3341,40 @@ function PaletteSegmentedToggle<TValue extends string>({
       role="group"
       aria-label={ariaLabel}
     >
-      <span
-        className="absolute inset-y-1 rounded-full bg-[#dfe8dc] transition-[left] duration-300 ease-out"
-        style={sliderStyle}
-        aria-hidden="true"
-      />
-      {options.map((option) => (
-        <button
-          key={option.id}
-          className="relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-1 text-center leading-[1.05] transition-colors duration-200 hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-2"
-          type="button"
-          aria-pressed={option.id === value}
-          onClick={() => onChange(option.id)}
-        >
-          {option.label}
-        </button>
-      ))}
+      {selectedIndex >= 0 ? (
+        <span
+          className="absolute inset-y-1 rounded-full bg-[#dfe8dc] transition-[left] duration-300 ease-out"
+          style={sliderStyle}
+          aria-hidden="true"
+        />
+      ) : null}
+      {options.map((option) => {
+        const isSelected = option.id === value;
+
+        return (
+          <button
+            key={option.id}
+            className={`relative z-10 flex h-full min-w-0 items-center justify-center rounded-full px-1 text-center leading-[1.05] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-2 ${
+              option.disabled
+                ? "cursor-not-allowed text-[#9aa394] opacity-65"
+                : "hover:text-[#22352b]"
+            }`}
+            type="button"
+            aria-disabled={option.disabled || undefined}
+            aria-label={
+              option.disabled && option.disabledDescription
+                ? `${option.label}, ${option.disabledDescription}`
+                : undefined
+            }
+            aria-pressed={isSelected}
+            disabled={option.disabled}
+            title={option.disabled ? option.disabledDescription : undefined}
+            onClick={() => onChange(option.id)}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -3380,7 +3389,6 @@ type WallBedTypeDropdownProps = {
   orientation: BedOrientation;
   size: VerticalWallBedSize;
   sizeAvailabilityByOrientation: BedSizeAvailabilityByOrientation;
-  thumbnails: WallBedThumbnailGroups["types"];
   useStackedLayout: boolean;
 };
 
@@ -3391,7 +3399,6 @@ function WallBedTypeDropdown({
   orientation,
   size,
   sizeAvailabilityByOrientation,
-  thumbnails,
   useStackedLayout,
 }: WallBedTypeDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -3409,13 +3416,12 @@ function WallBedTypeDropdown({
     VERTICAL_WALL_BED_SIZE_OPTIONS.find((option) => option.id === size)?.label ??
     size;
   const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
-  const currentThumbnails = thumbnails[previewOrientation] ?? {};
   const previewSizeAvailability =
     sizeAvailabilityByOrientation[previewOrientation];
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
-      ? "inset-x-[-2rem]"
-      : "left-[-2rem] w-[calc(200%+4.625rem)]"
+      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]"
+      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] lg:left-[-2.125rem] lg:w-[calc(200%+4.875rem)]"
   }`;
   const isPaletteRendered = isOpen || isScrollRestoring;
   const openDropdown = useCallback(() => {
@@ -3543,53 +3549,21 @@ function WallBedTypeDropdown({
             }}
           />
 
-          <div className={BED_OPTION_GRID_CLASS}>
-            {VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
-              const isSelected =
-                previewOrientation === orientation && option.id === size;
-              const isAvailable = previewSizeAvailability[option.id];
-              const thumbnailUrl = currentThumbnails[option.label];
-
-              return (
-                <button
-                  key={option.id}
-                  className={`${BED_OPTION_BUTTON_CLASS} ${
-                    !isAvailable
-                      ? "cursor-not-allowed opacity-55"
-                      : isSelected
-                        ? "bg-[#dfe8dc]"
-                        : "hover:bg-[#eef3eb]"
-                  }`}
-                  type="button"
-                  aria-disabled={!isAvailable}
-                  aria-pressed={isSelected}
-                  disabled={!isAvailable}
-                  onClick={() => {
-                    if (!isAvailable) {
-                      return;
-                    }
-
-                    if (onTypeChange(previewOrientation, option.id)) {
-                      closeDropdown();
-                    }
-                  }}
-                >
-                  <span
-                    className={BED_OPTION_THUMBNAIL_CLASS}
-                    style={createThumbnailPreviewStyle(thumbnailUrl)}
-                    aria-hidden="true"
-                  />
-                  <span className={BED_OPTION_LABEL_CLASS}>
-                    {option.label}
-                  </span>
-                  {!isAvailable ? (
-                    <span className="mt-0.5 block text-center font-sans text-[0.58rem] font-bold leading-tight text-[#9a463a]">
-                      Insufficient space
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
+          <div className="mt-3">
+            <PaletteSegmentedToggle
+              ariaLabel={`${bedName} size`}
+              value={previewOrientation === orientation ? size : null}
+              options={VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => ({
+                ...option,
+                disabled: !previewSizeAvailability[option.id],
+                disabledDescription: "Insufficient space",
+              }))}
+              onChange={(nextSize) => {
+                if (onTypeChange(previewOrientation, nextSize)) {
+                  closeDropdown();
+                }
+              }}
+            />
           </div>
         </div>
       ) : null}
@@ -3710,7 +3684,7 @@ function AddCabinetDropdown({
       {isPaletteRendered ? (
         <div
           ref={paletteRef}
-          className={`absolute inset-x-[-2rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 ${
+          className={`absolute inset-x-[-0.75rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 sm:inset-x-[-1rem] lg:inset-x-[-2.125rem] ${
             isOpen ? "" : "invisible pointer-events-none"
           }`}
           role="dialog"
@@ -3833,7 +3807,6 @@ function BedControlCard({
             orientation={bed.orientation}
             size={bed.size}
             sizeAvailabilityByOrientation={sizeAvailabilityByOrientation}
-            thumbnails={thumbnails.types}
             useStackedLayout={useStackedLayout}
             onOpenChange={setIsTypeDropdownOpen}
             onTypeChange={(orientation, size) =>

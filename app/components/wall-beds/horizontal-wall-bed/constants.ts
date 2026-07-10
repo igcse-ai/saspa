@@ -71,12 +71,12 @@ function createHorizontalWallBedDimensions(
       mountOffsetZ: scaled(0.005),
     },
     handle: {
-      width: scaled(0.27),
-      height: scaled(0.02),
-      depth: scaled(0.027),
-      barRadius: scaled(0.009),
-      postRadius: scaled(0.006),
-      postInsetX: scaled(0.047),
+      width: scaled(0.22),
+      height: scaled(0.016),
+      depth: scaled(0.022),
+      barRadius: scaled(0.0075),
+      postRadius: scaled(0.005),
+      postInsetX: scaled(0.038),
       yFromBedEnd: scaled(0.32),
     },
   };
