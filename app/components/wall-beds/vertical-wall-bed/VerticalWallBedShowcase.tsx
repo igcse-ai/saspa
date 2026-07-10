@@ -53,7 +53,7 @@ const BED_CONTROL_FIELD_CLASS =
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_OPTION_PALETTE_CLASS =
-  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
+  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
 const OFFSET_INPUT_MAX_FONT_SIZE_PX = 16;
@@ -224,6 +224,10 @@ const BED_SIZE_OPTION_INDEX_BY_SIZE = Object.fromEntries(
 const BED_ORIENTATION_OPTION_INDEX_BY_ORIENTATION = Object.fromEntries(
   WALL_BED_ORIENTATION_OPTIONS.map((option, index) => [option.id, index]),
 ) as Record<BedOrientation, number>;
+const EMPTY_ROOM_MINIMUM_BED_TYPES = [
+  { orientation: "vertical", size: "single" },
+  { orientation: "horizontal", size: "single" },
+] as const satisfies ReadonlyArray<BedType>;
 
 type OpenCloseToggleProps = {
   isOpen: boolean;
@@ -728,10 +732,14 @@ function getBedRequiredProjection(dimensions: WallBedDimensions) {
   return getBedFootprintProjection(dimensions) + BED_ROOM_PROJECTION_CLEARANCE;
 }
 
+function getBedTypeDimensions(bedType: BedType) {
+  return bedType.orientation === "horizontal"
+    ? HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bedType.size]
+    : VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bedType.size];
+}
+
 function getBedDimensions(bed: WallBedConfig) {
-  return bed.orientation === "horizontal"
-    ? HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size]
-    : VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.size];
+  return getBedTypeDimensions(bed);
 }
 
 function getBedMeasurementMode(
@@ -2100,9 +2108,12 @@ function getBedSizeAvailabilityByOrientation(
 }
 
 function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
-  const fallbackDimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.single;
+  const verticalSingleDimensions = VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.single;
+  const emptyRoomDimensions = EMPTY_ROOM_MINIMUM_BED_TYPES.map(
+    getBedTypeDimensions,
+  );
   const dimensions =
-    beds.length > 0 ? beds.map(getBedDimensions) : [fallbackDimensions];
+    beds.length > 0 ? beds.map(getBedDimensions) : [verticalSingleDimensions];
   const wallABeds = getBedsForWall(beds, "wall-a");
   const wallBBeds = getBedsForWall(beds, "wall-b");
   const wallCBeds = getBedsForWall(beds, "wall-c");
@@ -2126,7 +2137,9 @@ function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
   const widthMinimum =
     beds.length > 0
       ? Math.max(wallAWidthMinimum, sideWallProjectionMinimum)
-      : getMinimumWallLengthForBedDimensions(fallbackDimensions);
+      : Math.min(
+          ...emptyRoomDimensions.map(getMinimumWallLengthForBedDimensions),
+        );
   const heightMinimum = Math.max(
     ...dimensions.map(({ cabinet }) => cabinet.height + BED_ROOM_CLEARANCE),
   );
@@ -2137,7 +2150,7 @@ function getRoomDimensionLowerBounds(beds: WallBedConfig[]) {
           wallBDepthMinimum,
           wallCDepthMinimum,
         )
-      : getBedRequiredProjection(fallbackDimensions);
+      : Math.min(...emptyRoomDimensions.map(getBedRequiredProjection));
 
   return {
     width: roundRoomDimensionMinimum(widthMinimum),
@@ -2152,10 +2165,6 @@ function findMinimumSolvableRoomDimension(
   dimension: "width" | "depth",
   lowerBounds: RoomDimensionMinimums,
 ) {
-  if (beds.length === 0) {
-    return lowerBounds[dimension];
-  }
-
   const otherDimension = dimension === "width" ? "depth" : "width";
   const searchDimensions = {
     ...roomDimensions,
@@ -2167,11 +2176,28 @@ function findMinimumSolvableRoomDimension(
   };
   const lowerBoundCentimeters = Math.ceil(lowerBounds[dimension] * 100);
   const maxCentimeters = ROOM_DIMENSION_MAX_METERS * 100;
-  const canSolveAtCentimeters = (centimeters: number) =>
-    findValidBedLayout(beds, {
+  const canSolveAtCentimeters = (centimeters: number) => {
+    const candidateRoomDimensions = {
       ...searchDimensions,
       [dimension]: centimeters / 100,
-    }) !== null;
+    };
+
+    if (beds.length > 0) {
+      return findValidBedLayout(beds, candidateRoomDimensions) !== null;
+    }
+
+    return WALL_OPTIONS.some((wallOption) =>
+      EMPTY_ROOM_MINIMUM_BED_TYPES.some(
+        (bedType) =>
+          findNextBedPlacementForWallAndType(
+            [],
+            candidateRoomDimensions,
+            wallOption.id,
+            bedType,
+          ) !== null,
+      ),
+    );
+  };
 
   if (canSolveAtCentimeters(lowerBoundCentimeters)) {
     return lowerBoundCentimeters / 100;
@@ -3592,11 +3618,13 @@ function CabinetPlacementToggle({
 
 type AddCabinetDropdownProps = {
   bedName: string;
+  onOpenChange?: (isOpen: boolean) => void;
   thumbnails: WallBedThumbnailGroups["cabinets"];
 };
 
 function AddCabinetDropdown({
   bedName,
+  onOpenChange,
   thumbnails,
 }: AddCabinetDropdownProps) {
   const paletteRef = useRef<HTMLDivElement>(null);
@@ -3615,14 +3643,16 @@ function AddCabinetDropdown({
     dropdownScrollRestorationRef.current = null;
     setIsScrollRestoring(false);
     setIsOpen(true);
-  }, []);
+    onOpenChange?.(true);
+  }, [onOpenChange]);
   const closeDropdown = useCallback(() => {
     if (dropdownScrollRestorationRef.current) {
       setIsScrollRestoring(true);
     }
 
     setIsOpen(false);
-  }, []);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
 
   useEffect(() => {
     if (isOpen) {
@@ -3684,7 +3714,7 @@ function AddCabinetDropdown({
       {isPaletteRendered ? (
         <div
           ref={paletteRef}
-          className={`absolute inset-x-[-0.75rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 sm:inset-x-[-1rem] lg:inset-x-[-2.125rem] ${
+          className={`absolute inset-x-[-0.75rem] top-[calc(100%+0.45rem)] z-40 rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem] ${
             isOpen ? "" : "invisible pointer-events-none"
           }`}
           role="dialog"
@@ -3765,12 +3795,13 @@ function BedControlCard({
   wallAvailability,
 }: BedControlCardProps) {
   const offsetInputId = `bed-${bed.id}-offset-input`;
+  const [isCabinetDropdownOpen, setIsCabinetDropdownOpen] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
 
   return (
     <article
       className={`relative grid min-h-[9rem] w-full grid-cols-1 grid-rows-[auto_minmax(4.75rem,1fr)_auto] items-start gap-y-2 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
-        isTypeDropdownOpen ? "z-[1300]" : "z-0"
+        isTypeDropdownOpen || isCabinetDropdownOpen ? "z-[1300]" : "z-0"
       }`}
     >
       <button
@@ -3876,6 +3907,7 @@ function BedControlCard({
 
       <AddCabinetDropdown
         bedName={bed.name}
+        onOpenChange={setIsCabinetDropdownOpen}
         thumbnails={thumbnails.cabinets}
       />
     </article>
