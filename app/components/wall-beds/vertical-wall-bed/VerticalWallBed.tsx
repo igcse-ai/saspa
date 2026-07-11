@@ -3,7 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { VerticalWallBedAddOn } from "./add-ons";
+import type { VerticalWallBedAddOn } from "./add-ons/types";
 import type { VerticalWallBedDimensions } from "./constants";
 import {
   VERTICAL_WALL_BED_ASSETS,
@@ -41,7 +41,7 @@ const MEASUREMENT_COLORS = {
   position: "#111111",
 } as const;
 const MEASUREMENT_LINE_THICKNESS = 0.012;
-type LabelTextureStyle = {
+export type LabelTextureStyle = {
   canvasHeight: number;
   canvasWidth: number;
   fontSize: number;
@@ -235,7 +235,7 @@ type MeasurementLabelProps = {
   text: string;
 };
 
-function MeasurementLabel({
+export function MeasurementLabel({
   color,
   position,
   renderOrder = 30,

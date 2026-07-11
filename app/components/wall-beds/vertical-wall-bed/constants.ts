@@ -6,11 +6,11 @@ const previousScaled = (value: number) => value * PREVIOUS_MODEL_SCALE;
 const CABINET_HEIGHT = scaled(2.14);
 const CABINET_DEPTH = scaled(0.38);
 const WALL_PROJECTION = scaled(2.16);
-const FRAME_THICKNESS = scaled(0.035);
+const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const HINGE_Y = BASE_HEIGHT + scaled(0.23);
+const HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const HINGE_Z = scaled(0.13);
 const LEG_THICKNESS = scaled(0.018);
 const LEG_FACE_WIDTH = scaled(0.075);
@@ -69,7 +69,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       rail: RAIL,
       baseHeight: BASE_HEIGHT,
       backPlankHeight: scaled(0.28),
-      backPlankDepth: scaled(0.045),
+      backPlankDepth: RAIL,
       backPlankOrientation: "horizontal" as WallBedBackPlankOrientation,
       backPlankY: BASE_HEIGHT + scaled(0.62),
     },

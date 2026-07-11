@@ -92,7 +92,10 @@ const TOP_CORNER_CAMERA_MIN_BACK_OFFSET = scaled(2.5);
 const TOP_EDGE_CENTER_CAMERA_BACK_SHIFT = scaled(2.8);
 const TOP_CORNER_CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 const TOP_CORNER_CAMERA_MAX_POLAR_ANGLE = Math.PI * 0.92;
-const ROOM_SEAM_BEVEL_SIZE = scaled(0.07);
+const FLOOR_RAIL_HEIGHT = 0.05;
+const FLOOR_RAIL_DEPTH = 0.015;
+const CEILING_RAIL_HEIGHT = FLOOR_RAIL_HEIGHT;
+const CEILING_RAIL_DEPTH = FLOOR_RAIL_DEPTH;
 const FLOOR_WORLD_Y = SCENE_CONTENT_Y_OFFSET;
 const WALL_WORLD_Z = WALL_SURFACE_Z * SCENE_CONTENT_SCALE;
 const CAMERA_MIN_WORLD_Y = FLOOR_WORLD_Y + CAMERA_FLOOR_CLEARANCE;
@@ -153,6 +156,7 @@ export const WALL_BED_SCENE_LAYOUT = {
   contentScale: SCENE_CONTENT_SCALE,
   contentYOffset: SCENE_CONTENT_Y_OFFSET,
   floorWorldY: FLOOR_WORLD_Y,
+  floorRailDepth: FLOOR_RAIL_DEPTH,
   wallRenderScale: 1,
   wallSurfaceZ: WALL_SURFACE_Z,
 } as const;
@@ -1203,8 +1207,11 @@ function RoomSurfaces({
   roomHeight,
   roomWidth,
 }: RoomSurfacesProps) {
-  const seamBevelCenter = ROOM_SEAM_BEVEL_SIZE / 2;
-  const labelInset = ROOM_SEAM_BEVEL_SIZE + scaled(0.035);
+  const floorRailDepthCenter = FLOOR_RAIL_DEPTH / 2;
+  const floorRailHeightCenter = FLOOR_RAIL_HEIGHT / 2;
+  const ceilingRailDepthCenter = CEILING_RAIL_DEPTH / 2;
+  const ceilingRailHeightCenter = CEILING_RAIL_HEIGHT / 2;
+  const labelInset = CEILING_RAIL_DEPTH + scaled(0.035);
   const labelY = Math.max(roomHeight - scaled(0.42), roomHeight * 0.72);
   const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
@@ -1266,17 +1273,17 @@ function RoomSurfaces({
         receiveShadow
         position={[
           0,
-          seamBevelCenter,
-          WALL_SURFACE_Z + seamBevelCenter,
+          floorRailHeightCenter,
+          WALL_SURFACE_Z + floorRailDepthCenter,
         ]}
       >
         <BeveledBoxGeometry
           args={[
             roomWidth,
-            ROOM_SEAM_BEVEL_SIZE,
-            ROOM_SEAM_BEVEL_SIZE,
+            FLOOR_RAIL_HEIGHT,
+            FLOOR_RAIL_DEPTH,
           ]}
-          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
         />
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
@@ -1286,17 +1293,17 @@ function RoomSurfaces({
           receiveShadow
           position={[
             0,
-            roomHeight - seamBevelCenter,
-            WALL_SURFACE_Z + seamBevelCenter,
+            roomHeight - ceilingRailHeightCenter,
+            WALL_SURFACE_Z + ceilingRailDepthCenter,
           ]}
         >
           <BeveledBoxGeometry
             args={[
               roomWidth,
-              ROOM_SEAM_BEVEL_SIZE,
-              ROOM_SEAM_BEVEL_SIZE,
+              CEILING_RAIL_HEIGHT,
+              CEILING_RAIL_DEPTH,
             ]}
-            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+            radius={Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42}
           />
           <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
         </mesh>
@@ -1306,18 +1313,18 @@ function RoomSurfaces({
             key={`side-ceiling-seam-${side}`}
             receiveShadow
             position={[
-              side * (roomHalfWidth - seamBevelCenter),
-              roomHeight - seamBevelCenter,
+                side * (roomHalfWidth - ceilingRailDepthCenter),
+                roomHeight - ceilingRailHeightCenter,
               roomCenterZ,
             ]}
           >
             <BeveledBoxGeometry
               args={[
-                ROOM_SEAM_BEVEL_SIZE,
-                ROOM_SEAM_BEVEL_SIZE,
+                  CEILING_RAIL_DEPTH,
+                  CEILING_RAIL_HEIGHT,
                 roomDepth,
               ]}
-              radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+                radius={Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42}
             />
             <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
           </mesh>
@@ -1327,17 +1334,17 @@ function RoomSurfaces({
           receiveShadow
           position={[
             0,
-            roomHeight - seamBevelCenter,
-            roomFrontZ - seamBevelCenter,
+              roomHeight - ceilingRailHeightCenter,
+              roomFrontZ - ceilingRailDepthCenter,
           ]}
         >
           <BeveledBoxGeometry
             args={[
               roomWidth,
-              ROOM_SEAM_BEVEL_SIZE,
-              ROOM_SEAM_BEVEL_SIZE,
+              CEILING_RAIL_HEIGHT,
+              CEILING_RAIL_DEPTH,
             ]}
-            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+            radius={Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42}
           />
           <meshStandardMaterial color={ROOM_COLORS.ceilingRail} roughness={0.9} />
         </mesh>
@@ -1348,18 +1355,18 @@ function RoomSurfaces({
           key={`side-seam-${side}`}
           receiveShadow
           position={[
-            side * (roomHalfWidth - seamBevelCenter),
-            seamBevelCenter,
+            side * (roomHalfWidth - floorRailDepthCenter),
+            floorRailHeightCenter,
             roomCenterZ,
           ]}
         >
           <BeveledBoxGeometry
             args={[
-              ROOM_SEAM_BEVEL_SIZE,
-              ROOM_SEAM_BEVEL_SIZE,
+              FLOOR_RAIL_DEPTH,
+              FLOOR_RAIL_HEIGHT,
               roomDepth,
             ]}
-            radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+            radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
           />
           <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
         </mesh>
@@ -1367,15 +1374,19 @@ function RoomSurfaces({
 
       <mesh
         receiveShadow
-        position={[0, seamBevelCenter, roomFrontZ - seamBevelCenter]}
+        position={[
+          0,
+          floorRailHeightCenter,
+          roomFrontZ - floorRailDepthCenter,
+        ]}
       >
         <BeveledBoxGeometry
           args={[
             roomWidth,
-            ROOM_SEAM_BEVEL_SIZE,
-            ROOM_SEAM_BEVEL_SIZE,
+            FLOOR_RAIL_HEIGHT,
+            FLOOR_RAIL_DEPTH,
           ]}
-          radius={ROOM_SEAM_BEVEL_SIZE * 0.42}
+          radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
         />
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
