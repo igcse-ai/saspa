@@ -90,7 +90,6 @@ const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
 const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
 const OPEN_DROPDOWN_SCROLL_PADDING_PX = 12;
-const DROPDOWN_SCROLL_RESTORE_DURATION_MS = 450;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
@@ -206,10 +205,6 @@ type ParameterDragScrollState = {
   pointerId: number;
   scrollTop: number;
   startY: number;
-};
-type DropdownScrollRestoration = {
-  scrollContainer: HTMLElement;
-  scrollTop: number;
 };
 type WallBedTransform = {
   position: [number, number, number];
@@ -551,10 +546,7 @@ function getNearestVerticalScrollContainer(element: HTMLElement) {
   return null;
 }
 
-function scrollOpenDropdownIntoView(
-  dropdown: HTMLElement | null,
-  onScroll?: (restoration: DropdownScrollRestoration) => void,
-) {
+function scrollOpenDropdownIntoView(dropdown: HTMLElement | null) {
   if (!dropdown || typeof window === "undefined") {
     return;
   }
@@ -588,10 +580,6 @@ function scrollOpenDropdownIntoView(
       dropdownBounds.top;
 
     if (bottomOverflow > 0) {
-      onScroll?.({
-        scrollContainer,
-        scrollTop: scrollContainer.scrollTop,
-      });
       scrollContainer.scrollBy({
         behavior: "smooth",
         top: Math.ceil(bottomOverflow),
@@ -601,26 +589,11 @@ function scrollOpenDropdownIntoView(
     }
 
     if (topOverflow > 0) {
-      onScroll?.({
-        scrollContainer,
-        scrollTop: scrollContainer.scrollTop,
-      });
       scrollContainer.scrollBy({
         behavior: "smooth",
         top: -Math.ceil(topOverflow),
       });
     }
-  });
-}
-
-function restoreDropdownScroll(restoration: DropdownScrollRestoration | null) {
-  if (!restoration || !restoration.scrollContainer.isConnected) {
-    return;
-  }
-
-  restoration.scrollContainer.scrollTo({
-    behavior: "smooth",
-    top: restoration.scrollTop,
   });
 }
 
@@ -3781,10 +3754,7 @@ function WallBedTypeDropdown({
 }: WallBedTypeDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
-  const dropdownScrollRestorationRef =
-    useRef<DropdownScrollRestoration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [isScrollRestoring, setIsScrollRestoring] = useState(false);
   const [previewOrientation, setPreviewOrientation] =
     useState<BedOrientation>(orientation);
   const selectedOrientationLabel =
@@ -3801,19 +3771,12 @@ function WallBedTypeDropdown({
       ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]"
       : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] lg:left-[-2.125rem] lg:w-[calc(200%+4.875rem)]"
   }`;
-  const isPaletteRendered = isOpen || isScrollRestoring;
   const openDropdown = useCallback(() => {
-    dropdownScrollRestorationRef.current = null;
-    setIsScrollRestoring(false);
     setPreviewOrientation(orientation);
     setIsOpen(true);
     onOpenChange?.(true);
   }, [onOpenChange, orientation]);
   const closeDropdown = useCallback(() => {
-    if (dropdownScrollRestorationRef.current) {
-      setIsScrollRestoring(true);
-    }
-
     setPreviewOrientation(orientation);
     setIsOpen(false);
     onOpenChange?.(false);
@@ -3825,25 +3788,10 @@ function WallBedTypeDropdown({
 
   useEffect(() => {
     if (!isOpen) {
-      const restoration = dropdownScrollRestorationRef.current;
-
-      if (!restoration) {
-        return;
-      }
-
-      restoreDropdownScroll(restoration);
-
-      const timeoutId = window.setTimeout(() => {
-        dropdownScrollRestorationRef.current = null;
-        setIsScrollRestoring(false);
-      }, DROPDOWN_SCROLL_RESTORE_DURATION_MS);
-
-      return () => window.clearTimeout(timeoutId);
+      return;
     }
 
-    scrollOpenDropdownIntoView(paletteRef.current, (restoration) => {
-      dropdownScrollRestorationRef.current = restoration;
-    });
+    scrollOpenDropdownIntoView(paletteRef.current);
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -3904,14 +3852,11 @@ function WallBedTypeDropdown({
         </span>
       </button>
 
-      {isPaletteRendered ? (
+      {isOpen ? (
         <div
           ref={paletteRef}
-          className={`${paletteClassName} ${
-            isOpen ? "" : "invisible pointer-events-none"
-          }`}
+          className={paletteClassName}
           role="dialog"
-          aria-hidden={!isOpen}
           aria-label={`${bedName} type options`}
         >
           <PaletteSegmentedToggle
@@ -3995,11 +3940,7 @@ function AddCabinetDropdown({
 }: AddCabinetDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
-  const dropdownScrollRestorationRef =
-    useRef<DropdownScrollRestoration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [isScrollRestoring, setIsScrollRestoring] = useState(false);
-  const [paletteHeight, setPaletteHeight] = useState(0);
   const [cabinetPlacement, setCabinetPlacement] =
     useState<CabinetPlacement>("left");
   const [selectedCabinetId, setSelectedCabinetId] = useState<CabinetOptionId>(
@@ -4020,11 +3961,8 @@ function AddCabinetDropdown({
         ? "Add Cabinet 1"
         : "Insufficient space";
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
-  const isPaletteRendered = isOpen || isScrollRestoring;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
-    dropdownScrollRestorationRef.current = null;
-    setIsScrollRestoring(false);
     setCabinetPlacement((currentPlacement) => {
       if (placementAvailability[currentPlacement]) {
         return currentPlacement;
@@ -4040,49 +3978,16 @@ function AddCabinetDropdown({
     onOpenChange?.(true);
   }, [onOpenChange, placementAvailability]);
   const closeDropdown = useCallback(() => {
-    if (dropdownScrollRestorationRef.current) {
-      setIsScrollRestoring(true);
-    }
-
     setIsOpen(false);
     onOpenChange?.(false);
   }, [onOpenChange]);
 
-  useLayoutEffect(() => {
-    if (!isPaletteRendered || !paletteRef.current) {
-      setPaletteHeight(0);
-
-      return;
-    }
-
-    setPaletteHeight(paletteRef.current.offsetHeight);
-  }, [isPaletteRendered]);
-
   useEffect(() => {
     if (!isOpen) {
-      const restoration = dropdownScrollRestorationRef.current;
-
-      if (!restoration) {
-        return;
-      }
-
-      restoreDropdownScroll(restoration);
-
-      const timeoutId = window.setTimeout(() => {
-        dropdownScrollRestorationRef.current = null;
-        setIsScrollRestoring(false);
-      }, DROPDOWN_SCROLL_RESTORE_DURATION_MS);
-
-      return () => window.clearTimeout(timeoutId);
-    }
-
-    if (paletteHeight <= 0) {
       return;
     }
 
-    scrollOpenDropdownIntoView(paletteRef.current, (restoration) => {
-      dropdownScrollRestorationRef.current = restoration;
-    });
+    scrollOpenDropdownIntoView(paletteRef.current);
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -4116,7 +4021,7 @@ function AddCabinetDropdown({
       document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [closeDropdown, isOpen, paletteHeight]);
+  }, [closeDropdown, isOpen]);
 
   return (
     <div className="min-w-0">
@@ -4144,14 +4049,11 @@ function AddCabinetDropdown({
           </span>
         </button>
 
-        {isPaletteRendered ? (
+        {isOpen ? (
           <div
             ref={paletteRef}
-            className={`${paletteClassName} ${
-              isOpen ? "" : "invisible pointer-events-none"
-            }`}
+            className={paletteClassName}
             role="dialog"
-            aria-hidden={!isOpen}
             aria-labelledby={triggerId}
           >
             <CabinetPlacementToggle
@@ -4226,14 +4128,6 @@ function AddCabinetDropdown({
           </div>
         ) : null}
       </div>
-
-      {isPaletteRendered ? (
-        <div
-          className="pointer-events-none"
-          style={{ height: paletteHeight + OPEN_DROPDOWN_SCROLL_PADDING_PX }}
-          aria-hidden="true"
-        />
-      ) : null}
     </div>
   );
 }
