@@ -274,7 +274,7 @@ type BedNameLabelProps = {
 function BedNameLabel({ dimensions, label }: BedNameLabelProps) {
   const { bed } = dimensions;
   const labelY = bed.length / 2 - bed.pivotOffsetY;
-  const labelZ = bed.panelThickness / 2 + 0.08;
+  const labelZ = bed.panelCenterZ + bed.panelThickness / 2 + 0.08;
 
   return (
     <MeasurementLabel
@@ -404,7 +404,11 @@ function BedFrame({
 
   return (
     <group>
-      <mesh castShadow receiveShadow position={[0, bedCenterY, 0]}>
+      <mesh
+        castShadow
+        receiveShadow
+        position={[0, bedCenterY, bed.panelCenterZ]}
+      >
         <BeveledBoxGeometry
           args={[bed.width, bed.length, bed.panelThickness]}
         />
@@ -413,7 +417,11 @@ function BedFrame({
 
       {hasCenterSeam ? (
         <mesh
-          position={[0, bedCenterY, bed.panelThickness / 2 + 0.0005]}
+          position={[
+            0,
+            bedCenterY,
+            bed.panelCenterZ + bed.panelThickness / 2 + 0.0005,
+          ]}
         >
           <planeGeometry args={[0.006, bed.length]} />
           <meshStandardMaterial color="#d3cfc7" roughness={0.9} />
@@ -465,7 +473,10 @@ function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
     bed.mattressGap +
     mattressLength / 2;
   const mattressZ =
-    -bed.panelThickness / 2 - bed.mattressThickness / 2 + bed.mattressDrop;
+    bed.panelCenterZ -
+    bed.panelThickness / 2 -
+    bed.mattressThickness / 2 +
+    bed.mattressDrop;
 
   return (
     <mesh castShadow receiveShadow position={[0, mattressY, mattressZ]}>
@@ -481,7 +492,7 @@ function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
 function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
   const { bed, handle } = dimensions;
   const handleY = bed.length - bed.pivotOffsetY - handle.yFromBedEnd;
-  const frameBackZ = bed.panelThickness / 2;
+  const frameBackZ = bed.panelCenterZ + bed.panelThickness / 2;
   const postCenterZ = frameBackZ + handle.depth / 2 + 0.004;
   const barZ = frameBackZ + handle.depth + handle.barRadius + 0.004;
   const postXs = [

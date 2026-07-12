@@ -38,7 +38,8 @@ import {
 } from "./constants";
 import {
   CABINET_ONE_HEIGHT,
-  CabinetOne,
+  Cabinet,
+  type CabinetVariant,
   type VerticalWallBedAddOn,
 } from "./add-ons";
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
@@ -69,8 +70,12 @@ const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
 const BED_FOOTPRINT_CLEARANCE = 0.04;
 const OFFSET_STEP_CM = 5;
 const CABINET_ONE_DEFAULT_WIDTH_CM = 30;
+const HANGER_CABINET_DEFAULT_WIDTH_CM = 50;
 const DEFAULT_ROOM_WIDTH_METERS = 3.2;
-const CABINET_ONE_WIDTH_OPTIONS_CM = [30, 40, 50, 60, 70, 80, 90, 100] as const;
+const CABINET_ONE_WIDTH_OPTIONS_CM = [
+  30, 40, 50, 60, 70, 80, 90, 100,
+] as const;
+const HANGER_CABINET_WIDTH_OPTIONS_CM = [50, 100] as const;
 const OFFSET_CENTER_PRECISION = 0.001;
 const BED_INTERVAL_EPSILON = 0.0001;
 const ROOM_DIMENSION_MAX_METERS = 10;
@@ -115,7 +120,7 @@ type WallBedCabinetConfig = {
   id: number;
   name: string;
   placement: SideCabinetPlacement;
-  type: "cabinet-1";
+  type: CabinetVariant;
   widthCm: number;
 };
 type WallId = "wall-a" | "wall-b" | "wall-c";
@@ -184,6 +189,10 @@ type BedSizeAvailabilityByOrientation = Record<
 >;
 type WallAvailability = Record<WallId, boolean>;
 type CabinetPlacementAvailability = Record<CabinetPlacement, boolean>;
+type CabinetPlacementAvailabilityByType = Record<
+  CabinetOptionId,
+  CabinetPlacementAvailability
+>;
 type NewBedPlacement = {
   beds: WallBedConfig[];
 };
@@ -546,6 +555,31 @@ function getNearestVerticalScrollContainer(element: HTMLElement) {
   return null;
 }
 
+function smoothlyScrollContainerBy(
+  scrollContainer: HTMLElement,
+  scrollDistance: number,
+) {
+  const currentScrollTop = scrollContainer.scrollTop;
+
+  // Cancel any completed or interrupted native smooth-scroll operation so a
+  // repeated dropdown opening always starts a fresh animation.
+  scrollContainer.scrollTo({
+    behavior: "auto",
+    top: currentScrollTop,
+  });
+
+  requestAnimationFrame(() => {
+    if (!scrollContainer.isConnected) {
+      return;
+    }
+
+    scrollContainer.scrollBy({
+      behavior: "smooth",
+      top: scrollDistance,
+    });
+  });
+}
+
 function scrollOpenDropdownIntoView(dropdown: HTMLElement | null) {
   if (!dropdown || typeof window === "undefined") {
     return;
@@ -580,19 +614,16 @@ function scrollOpenDropdownIntoView(dropdown: HTMLElement | null) {
       dropdownBounds.top;
 
     if (bottomOverflow > 0) {
-      scrollContainer.scrollBy({
-        behavior: "smooth",
-        top: Math.ceil(bottomOverflow),
-      });
+      smoothlyScrollContainerBy(
+        scrollContainer,
+        Math.ceil(bottomOverflow),
+      );
 
       return;
     }
 
     if (topOverflow > 0) {
-      scrollContainer.scrollBy({
-        behavior: "smooth",
-        top: -Math.ceil(topOverflow),
-      });
+      smoothlyScrollContainerBy(scrollContainer, -Math.ceil(topOverflow));
     }
   });
 }
@@ -702,23 +733,55 @@ function formatOrdinal(value: number) {
   return `${value}th`;
 }
 
+function getCabinetOption(cabinetType: CabinetOptionId) {
+  return WALL_BED_CABINET_OPTIONS.find((option) => option.id === cabinetType);
+}
+
+function getCabinetLabel(cabinetType: CabinetOptionId) {
+  return getCabinetOption(cabinetType)?.label ?? "Cabinet";
+}
+
+function getCabinetDefaultWidthCm(cabinetType: CabinetOptionId) {
+  return cabinetType === "cabinet-1"
+    ? CABINET_ONE_DEFAULT_WIDTH_CM
+    : HANGER_CABINET_DEFAULT_WIDTH_CM;
+}
+
+function getCabinetWidthOptionsCm(cabinetType: CabinetOptionId) {
+  return cabinetType === "cabinet-1"
+    ? CABINET_ONE_WIDTH_OPTIONS_CM
+    : HANGER_CABINET_WIDTH_OPTIONS_CM;
+}
+
+function getCabinetPlanLabel(cabinetType: CabinetOptionId) {
+  return `Cab${cabinetType.at(-1)}`;
+}
+
 function renameCabinets(beds: WallBedConfig[]) {
   const cabinetOrder = beds
     .flatMap((bed) => bed.cabinets)
     .slice()
     .sort((first, second) => first.id - second.id);
-  const cabinetIndexById = new Map(
-    cabinetOrder.map((cabinet, index) => [cabinet.id, index] as const),
-  );
+  const cabinetCountByType = new Map<CabinetOptionId, number>();
+  const cabinetNameById = new Map<number, string>();
+
+  cabinetOrder.forEach((cabinet) => {
+    const count = (cabinetCountByType.get(cabinet.type) ?? 0) + 1;
+    const label = getCabinetLabel(cabinet.type);
+
+    cabinetCountByType.set(cabinet.type, count);
+    cabinetNameById.set(
+      cabinet.id,
+      count === 1 ? label : `${formatOrdinal(count)} ${label}`,
+    );
+  });
 
   return beds.map((bed) => ({
     ...bed,
     cabinets: bed.cabinets.map((cabinet) => {
-      const index = cabinetIndexById.get(cabinet.id) ?? 0;
-
       return {
         ...cabinet,
-        name: index === 0 ? "Cabinet 1" : `${formatOrdinal(index + 1)} Cabinet 1`,
+        name: cabinetNameById.get(cabinet.id) ?? getCabinetLabel(cabinet.type),
       };
     }),
   }));
@@ -864,10 +927,11 @@ function createCabinetAddOns(
     ({ cabinet, positionX, width }) => ({
       id: `cabinet-${cabinet.id}`,
       render: ({ dimensions }) => (
-        <CabinetOne
+        <Cabinet
           dimensions={dimensions}
           label={cabinet.name}
           positionX={positionX}
+          variant={cabinet.type}
           width={width}
           woodTextureUrl={woodTextureUrl}
         />
@@ -1414,16 +1478,17 @@ function findCabinetChangePlacement(
     : createFixedBedPlacement(beds, candidateBed, roomDimensions, center);
 }
 
-function createCabinetOneConfig(
+function createCabinetConfig(
   id: number,
+  cabinetType: CabinetOptionId,
   placement: SideCabinetPlacement,
-  widthCm = CABINET_ONE_DEFAULT_WIDTH_CM,
+  widthCm = getCabinetDefaultWidthCm(cabinetType),
 ): WallBedCabinetConfig {
   return {
     id,
-    name: "Cabinet 1",
+    name: getCabinetLabel(cabinetType),
     placement,
-    type: "cabinet-1",
+    type: cabinetType,
     widthCm,
   };
 }
@@ -1431,6 +1496,7 @@ function createCabinetOneConfig(
 function getCabinetAdditionPlacement(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
+  cabinetType: CabinetOptionId,
   placement: SideCabinetPlacement,
   roomDimensions: WallBedRoomDimensions,
   cabinetId = -1,
@@ -1439,7 +1505,7 @@ function getCabinetAdditionPlacement(
     ...targetBed,
     cabinets: [
       ...targetBed.cabinets,
-      createCabinetOneConfig(cabinetId, placement),
+      createCabinetConfig(cabinetId, cabinetType, placement),
     ],
   };
 
@@ -1455,13 +1521,26 @@ function getCabinetPlacementAvailability(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
   roomDimensions: WallBedRoomDimensions,
+  cabinetType: CabinetOptionId,
 ): CabinetPlacementAvailability {
   return {
     left: Boolean(
-      getCabinetAdditionPlacement(beds, targetBed, "left", roomDimensions),
+      getCabinetAdditionPlacement(
+        beds,
+        targetBed,
+        cabinetType,
+        "left",
+        roomDimensions,
+      ),
     ),
     right: Boolean(
-      getCabinetAdditionPlacement(beds, targetBed, "right", roomDimensions),
+      getCabinetAdditionPlacement(
+        beds,
+        targetBed,
+        cabinetType,
+        "right",
+        roomDimensions,
+      ),
     ),
     top: false,
   };
@@ -1496,7 +1575,7 @@ function getCabinetMaximumWidthCm(
   roomDimensions: WallBedRoomDimensions,
 ) {
   return (
-    CABINET_ONE_WIDTH_OPTIONS_CM.filter((widthCm) =>
+    getCabinetWidthOptionsCm(cabinet.type).filter((widthCm) =>
       Boolean(
         getCabinetWidthPlacement(
           beds,
@@ -3894,12 +3973,14 @@ function WallBedTypeDropdown({
 
 type CabinetPlacementToggleProps = {
   availability: CabinetPlacementAvailability;
+  cabinetLabel: string;
   onChange: (placement: CabinetPlacement) => void;
   value: CabinetPlacement;
 };
 
 function CabinetPlacementToggle({
   availability,
+  cabinetLabel,
   onChange,
   value,
 }: CabinetPlacementToggleProps) {
@@ -3912,7 +3993,7 @@ function CabinetPlacementToggle({
         disabled: !availability[option.id],
         disabledDescription:
           option.id === "top"
-            ? "Cabinet 1 is only available on the left or right side"
+            ? `${cabinetLabel} is only available on the left or right side`
             : "Insufficient space",
       }))}
       onChange={onChange}
@@ -3927,7 +4008,7 @@ type AddCabinetDropdownProps = {
     placement: SideCabinetPlacement,
   ) => boolean;
   onOpenChange?: (isOpen: boolean) => void;
-  placementAvailability: CabinetPlacementAvailability;
+  placementAvailabilityByType: CabinetPlacementAvailabilityByType;
   thumbnails: WallBedThumbnailGroups["cabinets"];
 };
 
@@ -3935,7 +4016,7 @@ function AddCabinetDropdown({
   bedName,
   onAddCabinet,
   onOpenChange,
-  placementAvailability,
+  placementAvailabilityByType,
   thumbnails,
 }: AddCabinetDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -3946,20 +4027,19 @@ function AddCabinetDropdown({
   const [selectedCabinetId, setSelectedCabinetId] = useState<CabinetOptionId>(
     WALL_BED_CABINET_OPTIONS[0].id,
   );
+  const selectedCabinetLabel = getCabinetLabel(selectedCabinetId);
+  const placementAvailability =
+    placementAvailabilityByType[selectedCabinetId];
   const currentThumbnails = thumbnails[cabinetPlacement] ?? {};
   const isSidePlacement = cabinetPlacement !== "top";
-  const isSelectedCabinetImplemented = selectedCabinetId === "cabinet-1";
   const canAddSelectedCabinet =
-    isSelectedCabinetImplemented &&
     isSidePlacement &&
     placementAvailability[cabinetPlacement];
-  const addButtonLabel = !isSelectedCabinetImplemented
-    ? "Coming soon"
-    : !isSidePlacement
-      ? "Choose left or right"
-      : canAddSelectedCabinet
-        ? "Add Cabinet 1"
-        : "Insufficient space";
+  const addButtonLabel = !isSidePlacement
+    ? "Choose left or right"
+    : canAddSelectedCabinet
+      ? `Add ${selectedCabinetLabel}`
+      : "Insufficient space";
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
@@ -4058,6 +4138,7 @@ function AddCabinetDropdown({
           >
             <CabinetPlacementToggle
               availability={placementAvailability}
+              cabinetLabel={selectedCabinetLabel}
               value={cabinetPlacement}
               onChange={setCabinetPlacement}
             />
@@ -4065,28 +4146,36 @@ function AddCabinetDropdown({
             <div className="mt-3 grid grid-cols-3 gap-2">
               {WALL_BED_CABINET_OPTIONS.map((option) => {
                 const isSelected = option.id === selectedCabinetId;
-                const isImplemented = option.id === "cabinet-1";
                 const thumbnailUrl = currentThumbnails[option.label];
 
                 return (
                   <button
                     key={option.id}
                     className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
-                      !isImplemented
-                        ? "cursor-not-allowed opacity-45"
-                        : isSelected
-                          ? "bg-[#dfe8dc]"
-                          : "hover:bg-[#eef3eb]"
+                      isSelected
+                        ? "bg-[#dfe8dc]"
+                        : "hover:bg-[#eef3eb]"
                     }`}
                     type="button"
-                    aria-disabled={!isImplemented}
                     aria-pressed={isSelected}
-                    disabled={!isImplemented}
-                    title={isImplemented ? undefined : "Coming soon"}
                     onClick={() => {
-                      if (isImplemented) {
-                        setSelectedCabinetId(option.id);
-                      }
+                      const nextAvailability =
+                        placementAvailabilityByType[option.id];
+
+                      setSelectedCabinetId(option.id);
+                      setCabinetPlacement((currentPlacement) => {
+                        if (nextAvailability[currentPlacement]) {
+                          return currentPlacement;
+                        }
+
+                        if (nextAvailability.left) {
+                          return "left";
+                        }
+
+                        return nextAvailability.right
+                          ? "right"
+                          : currentPlacement;
+                      });
                     }}
                   >
                     <span
@@ -4176,66 +4265,91 @@ function CabinetControlSection({
         <div className="flex items-center justify-between gap-3">
           <label
             className="font-sans text-[0.7rem] font-bold text-[#596d60] sm:text-xs"
-            htmlFor={widthInputId}
+            htmlFor={cabinet.type === "cabinet-1" ? widthInputId : undefined}
           >
             Width
           </label>
           <output
             className="rounded-full bg-[#eaf0e6] px-2.5 py-1 font-sans text-[0.68rem] font-bold text-[#30483b]"
-            htmlFor={widthInputId}
+            htmlFor={cabinet.type === "cabinet-1" ? widthInputId : undefined}
           >
             {cabinet.widthCm} cm
           </output>
         </div>
-        <input
-          id={widthInputId}
-          className="mt-2 h-5 w-full cursor-pointer accent-[#789072] disabled:cursor-not-allowed"
-          type="range"
-          min={CABINET_ONE_WIDTH_OPTIONS_CM[0]}
-          max={CABINET_ONE_WIDTH_OPTIONS_CM.at(-1)}
-          step={10}
-          value={cabinet.widthCm}
-          aria-describedby={
-            maximumWidthCm < 100 ? widthAvailabilityId : undefined
-          }
-          aria-label={`${cabinet.name} width`}
-          aria-valuetext={`${cabinet.widthCm} centimeters`}
-          onChange={(event) => {
-            const requestedWidth = Number(event.currentTarget.value);
+        {cabinet.type === "cabinet-1" ? (
+          <>
+            <input
+              id={widthInputId}
+              className="mt-2 h-5 w-full cursor-pointer accent-[#789072] disabled:cursor-not-allowed"
+              type="range"
+              min={CABINET_ONE_WIDTH_OPTIONS_CM[0]}
+              max={CABINET_ONE_WIDTH_OPTIONS_CM.at(-1)}
+              step={10}
+              value={cabinet.widthCm}
+              aria-describedby={
+                maximumWidthCm < 100 ? widthAvailabilityId : undefined
+              }
+              aria-label={`${cabinet.name} width`}
+              aria-valuetext={`${cabinet.widthCm} centimeters`}
+              onChange={(event) => {
+                const requestedWidth = Number(event.currentTarget.value);
 
-            onWidthChange(
-              cabinet.id,
-              Math.min(requestedWidth, maximumWidthCm),
-            );
-          }}
-        />
-        <div
-          className="mt-0.5 flex items-center justify-between px-0.5"
-          aria-hidden="true"
-        >
-          {CABINET_ONE_WIDTH_OPTIONS_CM.map((widthCm) => (
-            <span
-              key={widthCm}
-              className={`h-1.5 w-1.5 rounded-full ${
-                widthCm > maximumWidthCm
-                  ? "bg-[#ddd8cf] opacity-55"
-                  : widthCm <= cabinet.widthCm
-                    ? "bg-[#789072]"
-                    : "bg-[#cfd9cb]"
-              }`}
+                onWidthChange(
+                  cabinet.id,
+                  Math.min(requestedWidth, maximumWidthCm),
+                );
+              }}
             />
-          ))}
-        </div>
-        <div className="mt-1 flex items-center justify-between font-sans text-[0.6rem] font-semibold text-[#778579]">
-          <span>30 cm</span>
-          <span>100 cm</span>
-        </div>
+            <div
+              className="mt-0.5 flex items-center justify-between px-0.5"
+              aria-hidden="true"
+            >
+              {CABINET_ONE_WIDTH_OPTIONS_CM.map((widthCm) => (
+                <span
+                  key={widthCm}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    widthCm > maximumWidthCm
+                      ? "bg-[#ddd8cf] opacity-55"
+                      : widthCm <= cabinet.widthCm
+                        ? "bg-[#789072]"
+                        : "bg-[#cfd9cb]"
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="mt-1 flex items-center justify-between font-sans text-[0.6rem] font-semibold text-[#778579]">
+              <span>30 cm</span>
+              <span>100 cm</span>
+            </div>
+          </>
+        ) : (
+          <div className="mt-2">
+            <PaletteSegmentedToggle
+              ariaLabel={`${cabinet.name} width`}
+              value={cabinet.widthCm === 100 ? "wide" : "normal"}
+              options={[
+                { id: "normal", label: "Normal" },
+                {
+                  id: "wide",
+                  label: "Wide",
+                  disabled: maximumWidthCm < 100,
+                  disabledDescription: "Insufficient space",
+                },
+              ]}
+              onChange={(size) =>
+                onWidthChange(cabinet.id, size === "wide" ? 100 : 50)
+              }
+            />
+          </div>
+        )}
         {maximumWidthCm < 100 ? (
           <p
             id={widthAvailabilityId}
             className="mt-1 text-center font-sans text-[0.6rem] font-semibold text-[#8a6c58]"
           >
-            Available up to {maximumWidthCm} cm; wider steps need more room.
+            {cabinet.type === "cabinet-1"
+              ? `Available up to ${maximumWidthCm} cm; wider steps need more room.`
+              : "Wide needs more room."}
           </p>
         ) : null}
       </div>
@@ -4246,7 +4360,7 @@ function CabinetControlSection({
 type BedControlCardProps = {
   bed: WallBedConfig;
   cabinetMaximumWidths: ReadonlyMap<number, number>;
-  cabinetPlacementAvailability: CabinetPlacementAvailability;
+  cabinetPlacementAvailabilityByType: CabinetPlacementAvailabilityByType;
   offsetError: string;
   offsetInputValue: string;
   onAddCabinet: (
@@ -4279,7 +4393,7 @@ type BedControlCardProps = {
 function BedControlCard({
   bed,
   cabinetMaximumWidths,
-  cabinetPlacementAvailability,
+  cabinetPlacementAvailabilityByType,
   offsetError,
   offsetInputValue,
   onAddCabinet,
@@ -4427,7 +4541,7 @@ function BedControlCard({
           onAddCabinet(bed.id, cabinetType, placement)
         }
         onOpenChange={setIsCabinetDropdownOpen}
-        placementAvailability={cabinetPlacementAvailability}
+        placementAvailabilityByType={cabinetPlacementAvailabilityByType}
         thumbnails={thumbnails.cabinets}
       />
     </article>
@@ -4490,7 +4604,17 @@ function BedControls({
       new Map(
         beds.map((bed) => [
           bed.id,
-          getCabinetPlacementAvailability(beds, bed, roomDimensions),
+          Object.fromEntries(
+            WALL_BED_CABINET_OPTIONS.map((option) => [
+              option.id,
+              getCabinetPlacementAvailability(
+                beds,
+                bed,
+                roomDimensions,
+                option.id,
+              ),
+            ]),
+          ) as CabinetPlacementAvailabilityByType,
         ] as const),
       ),
     [beds, roomDimensions],
@@ -4522,11 +4646,11 @@ function BedControls({
               key={bed.id}
               bed={bed}
               cabinetMaximumWidths={cabinetMaximumWidths}
-              cabinetPlacementAvailability={
+              cabinetPlacementAvailabilityByType={
                 cabinetPlacementAvailabilityByBedId.get(bed.id) ?? {
-                  left: false,
-                  right: false,
-                  top: false,
+                  "cabinet-1": { left: false, right: false, top: false },
+                  "cabinet-2": { left: false, right: false, top: false },
+                  "cabinet-3": { left: false, right: false, top: false },
                 }
               }
               offsetError={getOffsetError(bed.id)}
@@ -4874,7 +4998,7 @@ function createBuildReceiptPlanRects(
             cabinetCenterZ - width / 2,
             roomRight - CABINET_BACK_WALL_GAP,
             cabinetCenterZ + width / 2,
-            { fill: cabinetFill, label: "Cab1" },
+            { fill: cabinetFill, label: getCabinetPlanLabel(cabinet.type) },
           );
         },
       );
@@ -4927,7 +5051,7 @@ function createBuildReceiptPlanRects(
             cabinetCenterZ - width / 2,
             roomLeft + cabinetFrontProjection,
             cabinetCenterZ + width / 2,
-            { fill: cabinetFill, label: "Cab1" },
+            { fill: cabinetFill, label: getCabinetPlanLabel(cabinet.type) },
           );
         },
       );
@@ -4979,7 +5103,7 @@ function createBuildReceiptPlanRects(
           WALL_BED_SCENE_LAYOUT.wallSurfaceZ + CABINET_BACK_WALL_GAP,
           cabinetCenterX + width / 2,
           WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetFrontProjection,
-          { fill: cabinetFill, label: "Cab1" },
+          { fill: cabinetFill, label: getCabinetPlanLabel(cabinet.type) },
         );
       },
     );
@@ -6338,10 +6462,6 @@ export function VerticalWallBedShowcase() {
     cabinetType: CabinetOptionId,
     placement: SideCabinetPlacement,
   ) => {
-    if (cabinetType !== "cabinet-1") {
-      return false;
-    }
-
     const targetBed = beds.find((bed) => bed.id === bedId);
 
     if (!targetBed) {
@@ -6356,6 +6476,7 @@ export function VerticalWallBedShowcase() {
     const cabinetPlacement = getCabinetAdditionPlacement(
       beds,
       targetBed,
+      cabinetType,
       placement,
       safeRoomDimensions,
       nextCabinetId,
@@ -6388,7 +6509,9 @@ export function VerticalWallBedShowcase() {
     if (
       !targetBed ||
       !cabinet ||
-      !CABINET_ONE_WIDTH_OPTIONS_CM.some((option) => option === widthCm)
+      !getCabinetWidthOptionsCm(cabinet.type).some(
+        (option) => option === widthCm,
+      )
     ) {
       return false;
     }
@@ -6634,7 +6757,7 @@ export function VerticalWallBedShowcase() {
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-anchor:none] [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
