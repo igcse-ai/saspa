@@ -69,6 +69,7 @@ const OPEN_BED_CAMERA_VERTICAL_CLEARANCE = 0.1;
 const BED_FOOTPRINT_CLEARANCE = 0.04;
 const OFFSET_STEP_CM = 5;
 const CABINET_ONE_DEFAULT_WIDTH_CM = 30;
+const DEFAULT_ROOM_WIDTH_METERS = 3.2;
 const CABINET_ONE_WIDTH_OPTIONS_CM = [30, 40, 50, 60, 70, 80, 90, 100] as const;
 const OFFSET_CENTER_PRECISION = 0.001;
 const BED_INTERVAL_EPSILON = 0.0001;
@@ -2771,8 +2772,8 @@ function parseRoomDimensionInput(
   if (!normalizedInput) {
     return {
       isValid: false,
-      isEmpty: true,
-      message: "",
+      isEmpty: false,
+      message: createRoomDimensionMinimumMessage(minimumValue),
       value: 0,
     };
   }
@@ -3936,9 +3937,7 @@ function WallBedTypeDropdown({
                 disabledDescription: "Insufficient space",
               }))}
               onChange={(nextSize) => {
-                if (onTypeChange(previewOrientation, nextSize)) {
-                  closeDropdown();
-                }
+                onTypeChange(previewOrientation, nextSize);
               }}
             />
           </div>
@@ -4694,7 +4693,8 @@ const BUILD_RECEIPT_EXPORT_SCALE = 2;
 const BUILD_RECEIPT_GRID_SQUARE_METERS = 0.2;
 const BUILD_RECEIPT_GRID_LABEL = "20x20 cm²";
 const BUILD_RECEIPT_BED_ROW_TINT_SATURATION = 42;
-const BUILD_RECEIPT_BED_CABINET_TINT_SATURATION = 54;
+const BUILD_RECEIPT_BED_CABINET_TINT_SATURATION =
+  BUILD_RECEIPT_BED_ROW_TINT_SATURATION;
 const BUILD_RECEIPT_BED_TINT_LIGHTNESS = 95;
 const BUILD_RECEIPT_BEVEL_STYLE = {
   borderRadius: "28px",
@@ -5361,7 +5361,7 @@ function createBuildReceiptSvg(
     <svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}">
       <style>
         .grid-line { fill: none; stroke: #d7e4e8; stroke-width: 1; }
-        .grid-legend-square { fill: #f7fbfc; stroke: #d7e4e8; stroke-width: 1.4; }
+        .grid-legend-square { fill: #d7e4e8; fill-opacity: 1; stroke: #b9ced4; stroke-width: 1.4; }
         .grid-legend-text { fill: #111111; font-family: Arial, sans-serif; font-size: 25px; font-weight: 700; }
         .plan-label { fill: #111111; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
         .table-title { fill: #111111; font-family: Arial, sans-serif; font-size: 26px; font-weight: 700; }
@@ -5745,7 +5745,7 @@ export function VerticalWallBedShowcase() {
   const [roomDimensionInputs, setRoomDimensionInputs] =
     useState<RoomDimensionInputValues>({
       width: formatRoomDimensionInputValue(
-        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.width,
+        DEFAULT_ROOM_WIDTH_METERS,
       ),
       depth: formatRoomDimensionInputValue(
         WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.depth,
@@ -5762,6 +5762,7 @@ export function VerticalWallBedShowcase() {
     });
   const [roomDimensions, setRoomDimensions] = useState<WallBedRoomDimensions>({
     ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
+    width: DEFAULT_ROOM_WIDTH_METERS,
   });
 
   useLayoutEffect(() => {
@@ -6125,7 +6126,10 @@ export function VerticalWallBedShowcase() {
       return;
     }
 
-    if (rawValue !== null && rawValue > 0 && rawValue < minimumValue) {
+    if (
+      !normalizedValue ||
+      (rawValue !== null && rawValue > 0 && rawValue < minimumValue)
+    ) {
       if (!applyRoomDimensionValue(dimension, minimumValue)) {
         return;
       }
@@ -6704,6 +6708,7 @@ export function VerticalWallBedShowcase() {
                     label={bed.name}
                     measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
+                    size={bed.size}
                     woodTextureUrl={selectedBedTextureUrl}
                   />
                 ) : (
@@ -6721,6 +6726,7 @@ export function VerticalWallBedShowcase() {
                     label={bed.name}
                     measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
+                    size={bed.size}
                     woodTextureUrl={selectedBedTextureUrl}
                   />
                 )}

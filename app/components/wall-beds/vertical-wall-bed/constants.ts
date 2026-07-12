@@ -12,7 +12,7 @@ const BASE_HEIGHT = FRAME_THICKNESS;
 
 const HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const HINGE_Z = scaled(0.13);
-const LEG_THICKNESS = scaled(0.018);
+const LEG_THICKNESS = scaled(0.015);
 const LEG_FACE_WIDTH = scaled(0.075);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
@@ -93,7 +93,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       width: LEG_THICKNESS,
       depth: LEG_FACE_WIDTH,
       length: scaled(0.26),
-      yFromBedEnd: scaled(0.35),
+      yFromBedEnd: scaled(0.25),
       mountOffsetZ: scaled(0.005),
     },
     handle: {

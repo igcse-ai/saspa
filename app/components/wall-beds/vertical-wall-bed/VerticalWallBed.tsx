@@ -4,8 +4,12 @@ import { useLoader } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { VerticalWallBedAddOn } from "./add-ons/types";
-import type { VerticalWallBedDimensions } from "./constants";
+import type {
+  VerticalWallBedDimensions,
+  VerticalWallBedSize,
+} from "./constants";
 import {
+  DEFAULT_VERTICAL_WALL_BED_SIZE,
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
   VERTICAL_WALL_BED_DIMENSIONS,
@@ -23,6 +27,7 @@ type VerticalWallBedProps = {
   measurementMode?: MeasurementMode;
   showExtendedMeasurements?: boolean;
   showMeasurements?: boolean;
+  size?: VerticalWallBedSize;
   woodTextureUrl?: string;
 };
 
@@ -387,18 +392,34 @@ function Cabinet({
 
 function BedFrame({
   dimensions,
+  size,
   woodTextureUrl,
-}: VerticalWallBedDimensionsProps & VerticalWallBedWoodProps) {
+}: VerticalWallBedDimensionsProps &
+  VerticalWallBedWoodProps & {
+    size: VerticalWallBedSize;
+  }) {
   const { bed } = dimensions;
   const bedCenterY = bed.length / 2 - bed.pivotOffsetY;
+  const hasCenterSeam = size === "twin" || size === "queen";
 
   return (
-    <mesh castShadow receiveShadow position={[0, bedCenterY, 0]}>
-      <BeveledBoxGeometry
-        args={[bed.width, bed.length, bed.panelThickness]}
-      />
-      <WhiteWoodMaterial roughness={0.72} textureUrl={woodTextureUrl} />
-    </mesh>
+    <group>
+      <mesh castShadow receiveShadow position={[0, bedCenterY, 0]}>
+        <BeveledBoxGeometry
+          args={[bed.width, bed.length, bed.panelThickness]}
+        />
+        <WhiteWoodMaterial roughness={0.72} textureUrl={woodTextureUrl} />
+      </mesh>
+
+      {hasCenterSeam ? (
+        <mesh
+          position={[0, bedCenterY, bed.panelThickness / 2 + 0.0005]}
+        >
+          <planeGeometry args={[0.006, bed.length]} />
+          <meshStandardMaterial color="#d3cfc7" roughness={0.9} />
+        </mesh>
+      ) : null}
+    </group>
   );
 }
 
@@ -654,6 +675,7 @@ export function VerticalWallBed({
   measurementMode,
   showExtendedMeasurements,
   showMeasurements = true,
+  size = DEFAULT_VERTICAL_WALL_BED_SIZE,
   woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
   const { bed, hinge, leg } = dimensions;
@@ -689,7 +711,11 @@ export function VerticalWallBed({
       ) : null}
 
       <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
-        <BedFrame dimensions={dimensions} woodTextureUrl={woodTextureUrl} />
+        <BedFrame
+          dimensions={dimensions}
+          size={size}
+          woodTextureUrl={woodTextureUrl}
+        />
         <Mattress dimensions={dimensions} />
         {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
         <Handle dimensions={dimensions} />
