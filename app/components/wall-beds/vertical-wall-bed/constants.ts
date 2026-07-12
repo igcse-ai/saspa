@@ -11,7 +11,7 @@ const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
 const LEG_THICKNESS = scaled(0.015);
-const LEG_FACE_WIDTH = scaled(0.075);
+const LEG_FACE_WIDTH = scaled(0.06);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const ORIGINAL_HINGE_Z = scaled(0.13);
@@ -81,7 +81,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       depth: CABINET_DEPTH,
       rail: RAIL,
       baseHeight: BASE_HEIGHT,
-      backPlankHeight: scaled(0.28),
+      backPlankHeight: scaled(0.3),
       backPlankDepth: RAIL,
       backPlankOrientation: "horizontal" as WallBedBackPlankOrientation,
       backPlankY: BASE_HEIGHT + scaled(0.62),
@@ -100,14 +100,14 @@ function createVerticalWallBedDimensions(widthCm: number) {
       sideRailWidth: scaled(0.015),
       footRailHeight: scaled(0.015),
       mattressGap: scaled(0.01),
-      mattressThickness: previousScaled(0.22),
-      mattressDrop: scaled(0.02),
+      mattressThickness: scaled(0.2),
+      mattressDrop: 0,
     },
     leg: {
       width: LEG_THICKNESS,
       depth: LEG_FACE_WIDTH,
       length: HINGE_Y - BED_PANEL_CENTER_Z,
-      yFromBedEnd: scaled(0.25),
+      yFromBedEnd: scaled(0.15),
       mountOffsetZ: BED_PANEL_CENTER_Z,
     },
     handle: {
@@ -143,13 +143,13 @@ export const VERTICAL_WALL_BED_COLORS = {
   leg: "#c4beb3",
   handle: "#d6d1c8",
   mattressBase: "#f3f0e9",
+  mattressTape: "#d8d1c5",
 } as const;
 
 export const VERTICAL_WALL_BED_ASSETS = {
   bedTextureFolderUrl: "/textures/bed",
   cabinetThumbnailFolderUrl: "/thumbnails/cabinets",
   mattressTextureUrl: "/textures/matress%20texture.png",
-  mattressTextureRepeat: [0.9, 1.8] as const,
   typeThumbnailFolderUrl: "/thumbnails/types",
   whiteWoodTextureUrl: "/textures/bed/white%20wood.png",
   whiteWoodTextureRepeat: [0.24, 0.38] as const,

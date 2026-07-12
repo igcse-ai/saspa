@@ -3,6 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { VerticalWallBedAddOn } from "./add-ons/types";
 import type {
   VerticalWallBedDimensions,
@@ -431,11 +432,17 @@ function BedFrame({
   );
 }
 
-function MattressMaterial() {
+type MattressMaterialProps = {
+  attach: string;
+  repeat: readonly [number, number];
+};
+
+function MattressMaterial({ attach, repeat }: MattressMaterialProps) {
   const loadedTexture = useLoader(
     THREE.TextureLoader,
     VERTICAL_WALL_BED_ASSETS.mattressTextureUrl,
   );
+  const [repeatX, repeatY] = repeat;
 
   const mattressTexture = useMemo(() => {
     const texture = loadedTexture.clone();
@@ -443,17 +450,18 @@ function MattressMaterial() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.mattressTextureRepeat);
+    texture.repeat.set(repeatX, repeatY);
     texture.anisotropy = 8;
     texture.needsUpdate = true;
 
     return texture;
-  }, [loadedTexture]);
+  }, [loadedTexture, repeatX, repeatY]);
 
   useEffect(() => () => mattressTexture.dispose(), [mattressTexture]);
 
   return (
     <meshStandardMaterial
+      attach={attach}
       color={VERTICAL_WALL_BED_COLORS.mattressBase}
       map={mattressTexture}
       roughness={0.9}
@@ -461,8 +469,129 @@ function MattressMaterial() {
   );
 }
 
+function createMattressTextureSeamPath(
+  geometry: THREE.BufferGeometry,
+  materialIndex: number,
+) {
+  const group = geometry.groups.find(
+    (candidate) => candidate.materialIndex === materialIndex,
+  );
+  const path = new THREE.CurvePath<THREE.Vector3>();
+
+  if (!group || geometry.index) {
+    return path;
+  }
+
+  const positions = geometry.getAttribute("position");
+  const vertices = new Map<string, THREE.Vector3>();
+  const edgeCounts = new Map<string, number>();
+  const edgeVertices = new Map<string, readonly [string, string]>();
+  const positionKey = (vertexIndex: number) =>
+    [
+      positions.getX(vertexIndex),
+      positions.getY(vertexIndex),
+      positions.getZ(vertexIndex),
+    ]
+      .map((value) => value.toFixed(6))
+      .join(",");
+  const addEdge = (firstIndex: number, secondIndex: number) => {
+    const firstKey = positionKey(firstIndex);
+    const secondKey = positionKey(secondIndex);
+    const edgeKey =
+      firstKey < secondKey
+        ? `${firstKey}|${secondKey}`
+        : `${secondKey}|${firstKey}`;
+
+    vertices.set(
+      firstKey,
+      new THREE.Vector3(
+        positions.getX(firstIndex),
+        positions.getY(firstIndex),
+        positions.getZ(firstIndex),
+      ),
+    );
+    vertices.set(
+      secondKey,
+      new THREE.Vector3(
+        positions.getX(secondIndex),
+        positions.getY(secondIndex),
+        positions.getZ(secondIndex),
+      ),
+    );
+    edgeCounts.set(edgeKey, (edgeCounts.get(edgeKey) ?? 0) + 1);
+    edgeVertices.set(edgeKey, [firstKey, secondKey]);
+  };
+
+  for (
+    let vertexIndex = group.start;
+    vertexIndex < group.start + group.count;
+    vertexIndex += 3
+  ) {
+    addEdge(vertexIndex, vertexIndex + 1);
+    addEdge(vertexIndex + 1, vertexIndex + 2);
+    addEdge(vertexIndex + 2, vertexIndex);
+  }
+
+  const adjacency = new Map<string, string[]>();
+
+  edgeCounts.forEach((count, edgeKey) => {
+    if (count !== 1) {
+      return;
+    }
+
+    const [firstKey, secondKey] = edgeVertices.get(edgeKey)!;
+
+    adjacency.set(firstKey, [
+      ...(adjacency.get(firstKey) ?? []),
+      secondKey,
+    ]);
+    adjacency.set(secondKey, [
+      ...(adjacency.get(secondKey) ?? []),
+      firstKey,
+    ]);
+  });
+
+  const startKey = adjacency.keys().next().value as string | undefined;
+
+  if (!startKey) {
+    return path;
+  }
+
+  const orderedKeys: string[] = [];
+  let previousKey: string | undefined;
+  let currentKey = startKey;
+
+  do {
+    orderedKeys.push(currentKey);
+    const neighbors = adjacency.get(currentKey) ?? [];
+    const nextKey = neighbors.find((candidate) => candidate !== previousKey);
+
+    if (!nextKey) {
+      return new THREE.CurvePath<THREE.Vector3>();
+    }
+
+    previousKey = currentKey;
+    currentKey = nextKey;
+  } while (currentKey !== startKey && orderedKeys.length <= adjacency.size);
+
+  orderedKeys.forEach((vertexKey, index) => {
+    const nextKey = orderedKeys[(index + 1) % orderedKeys.length];
+
+    path.add(
+      new THREE.LineCurve3(
+        vertices.get(vertexKey)!.clone(),
+        vertices.get(nextKey)!.clone(),
+      ),
+    );
+  });
+
+  return path;
+}
+
 function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
   const { bed } = dimensions;
+  const bevelRadius = 0.04;
+  const textureRepeatsPerMeter = 0.8;
   const mattressWidth =
     bed.width - bed.sideRailWidth * 2 - bed.mattressGap * 2;
   const mattressLength =
@@ -477,14 +606,68 @@ function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
     bed.panelThickness / 2 -
     bed.mattressThickness / 2 +
     bed.mattressDrop;
+  const widthTextureRepeat = mattressWidth * textureRepeatsPerMeter;
+  const lengthTextureRepeat = mattressLength * textureRepeatsPerMeter;
+  const heightTextureRepeat =
+    bed.mattressThickness * textureRepeatsPerMeter;
+  const tapeRadius = 0.008;
+  const mattressGeometry = useMemo(
+    () =>
+      new RoundedBoxGeometry(
+        mattressWidth,
+        mattressLength,
+        bed.mattressThickness,
+        2,
+        bevelRadius,
+      ),
+    [bed.mattressThickness, bevelRadius, mattressLength, mattressWidth],
+  );
+
+  useEffect(() => () => mattressGeometry.dispose(), [mattressGeometry]);
+
+  const tapePaths = useMemo(
+    () => [
+      createMattressTextureSeamPath(mattressGeometry, 5),
+      createMattressTextureSeamPath(mattressGeometry, 4),
+    ],
+    [mattressGeometry],
+  );
+  const faceTextureRepeats = [
+    [heightTextureRepeat, lengthTextureRepeat],
+    [heightTextureRepeat, lengthTextureRepeat],
+    [widthTextureRepeat, heightTextureRepeat],
+    [widthTextureRepeat, heightTextureRepeat],
+    [widthTextureRepeat, lengthTextureRepeat],
+    [widthTextureRepeat, lengthTextureRepeat],
+  ] as const;
 
   return (
-    <mesh castShadow receiveShadow position={[0, mattressY, mattressZ]}>
-      <BeveledBoxGeometry
-        args={[mattressWidth, mattressLength, bed.mattressThickness]}
-        radius={0.045}
-      />
-      <MattressMaterial />
+    <mesh
+      castShadow
+      receiveShadow
+      position={[0, mattressY, mattressZ]}
+    >
+      <primitive attach="geometry" object={mattressGeometry} />
+      {faceTextureRepeats.map((repeat, materialIndex) => (
+        <MattressMaterial
+          key={`mattress-material-${materialIndex}`}
+          attach={`material-${materialIndex}`}
+          repeat={repeat}
+        />
+      ))}
+      {tapePaths.map((path, seamIndex) => (
+        <mesh
+          key={`mattress-tape-${seamIndex}`}
+          castShadow
+          receiveShadow
+        >
+          <tubeGeometry args={[path, 160, tapeRadius, 8, true]} />
+          <meshStandardMaterial
+            color={VERTICAL_WALL_BED_COLORS.mattressTape}
+            roughness={0.78}
+          />
+        </mesh>
+      ))}
     </mesh>
   );
 }
