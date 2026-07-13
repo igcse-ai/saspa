@@ -1,6 +1,8 @@
 export {
   CABINET_ONE_HEIGHT,
   Cabinet,
+  getCabinetDoorCount,
+  type CabinetDoorStyle,
   type CabinetVariant,
 } from "./CabinetOne";
 export {

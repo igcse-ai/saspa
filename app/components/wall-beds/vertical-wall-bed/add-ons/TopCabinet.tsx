@@ -30,6 +30,7 @@ type TopCabinetProps = {
   dimensions: VerticalWallBedDimensions;
   hasDoor: boolean;
   height: number;
+  horizontalSeparatorCount?: number;
   isOpen: boolean;
   label?: string;
   outerSeparatorMode?: TopCabinetOuterSeparatorMode;
@@ -65,6 +66,7 @@ export function TopCabinet({
   dimensions,
   hasDoor,
   height,
+  horizontalSeparatorCount = 0,
   isOpen,
   label,
   outerSeparatorMode,
@@ -198,6 +200,25 @@ export function TopCabinet({
           />
         );
       })}
+
+      {Array.from({ length: horizontalSeparatorCount }, (_, index) => (
+        <TopCabinetPanel
+          key={`top-cabinet-full-horizontal-separator-${index}`}
+          args={[
+            interiorWidth,
+            panelThickness,
+            cabinet.depth - backThickness,
+          ]}
+          position={[
+            0,
+            panelThickness +
+              (interiorHeight * (index + 1)) /
+                (horizontalSeparatorCount + 1),
+            backThickness / 2,
+          ]}
+          texture={cabinetTexture}
+        />
+      ))}
 
       {hasDoor
         ? Array.from({ length: doorCount }, (_, index) => {

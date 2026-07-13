@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -41,8 +42,10 @@ import {
   CABINET_ONE_HEIGHT,
   CABINET_TOP_LEVEL,
   Cabinet,
+  getCabinetDoorCount,
   TopCabinet,
   VERTICAL_TOP_CABINET_HEIGHT,
+  type CabinetDoorStyle,
   type CabinetVariant,
   type VerticalWallBedAddOn,
 } from "./add-ons";
@@ -122,7 +125,7 @@ type RoomDimensionWarningMessages = Record<RoomDimensionId, string>;
 type CabinetPlacement = WallBedCabinetPlacement;
 type SideCabinetPlacement = Exclude<CabinetPlacement, "top">;
 type CabinetOptionId = (typeof WALL_BED_CABINET_OPTIONS)[number]["id"];
-type CabinetDoorStyle = "none" | "full";
+type TopCabinetCompartmentCount = 4 | 6;
 type WallBedSideCabinetConfig = {
   doorStyle: CabinetDoorStyle;
   id: number;
@@ -132,6 +135,7 @@ type WallBedSideCabinetConfig = {
   widthCm: number;
 };
 type WallBedTopCabinetConfig = {
+  compartmentCount: TopCabinetCompartmentCount;
   doorStyle: CabinetDoorStyle;
   id: number;
   name: string;
@@ -782,7 +786,10 @@ function renameCabinets(beds: WallBedConfig[]) {
       .filter(isTopCabinet)
       .slice()
       .sort((first, second) => first.id - second.id)
-      .map((cabinet, index) => [cabinet.id, `Top ${index + 1}`] as const),
+      .map(
+        (cabinet, index) =>
+          [cabinet.id, `Top cabinet ${index + 1}`] as const,
+      ),
   );
   const cabinetCountByType = new Map<CabinetOptionId, number>();
   const cabinetNameById = new Map<number, string>();
@@ -997,8 +1004,8 @@ function createCabinetAddOns(
       render: ({ dimensions, isOpen }) => (
         <Cabinet
           dimensions={dimensions}
+          doorStyle={cabinet.doorStyle}
           doorHinge={cabinet.placement}
-          hasDoor={cabinet.doorStyle === "full"}
           isOpen={isOpen}
           label={cabinet.name}
           positionX={positionX}
@@ -1020,12 +1027,14 @@ function createCabinetAddOns(
   const topCabinetAddOn: VerticalWallBedAddOn = {
     id: `top-cabinet-${bed.id}`,
     render: ({ dimensions, isOpen }) => {
+      const hasSelectableCompartments =
+        bed.orientation === "horizontal" && bed.size === "single";
       const topCabinetHeight =
         bed.orientation === "horizontal"
           ? CABINET_TOP_LEVEL - dimensions.cabinet.height
           : VERTICAL_TOP_CABINET_HEIGHT;
       const outerSeparatorMode =
-        bed.orientation !== "horizontal"
+        hasSelectableCompartments || bed.orientation !== "horizontal"
           ? undefined
           : bed.size === "queen"
             ? "none"
@@ -1060,21 +1069,30 @@ function createCabinetAddOns(
               dimensions={dimensions}
               hasDoor={topCabinet.doorStyle === "full"}
               height={topCabinetHeight}
+              horizontalSeparatorCount={
+                hasSelectableCompartments
+                  ? topCabinet.compartmentCount === 6
+                    ? 2
+                    : 1
+                  : undefined
+              }
               isOpen={isOpen}
               label={index === 0 ? topCabinet.name : undefined}
               outerSeparatorMode={outerSeparatorMode}
               positionX={span.positionX}
               preferredDoorHinge={span.preferredDoorHinge}
               separatorCount={
-                bed.orientation === "horizontal"
-                  ? 3
-                  : index === 0
-                    ? bed.size === "queen"
-                      ? 3
-                      : bed.size === "twin"
-                        ? 2
-                        : 1
-                    : undefined
+                hasSelectableCompartments
+                  ? 1
+                  : bed.orientation === "horizontal"
+                    ? 3
+                    : index === 0
+                      ? bed.size === "queen"
+                        ? 3
+                        : bed.size === "twin"
+                          ? 2
+                          : 1
+                      : undefined
               }
               showHeightMeasurement
               showMeasurements={showMeasurements && index === 0}
@@ -1217,21 +1235,25 @@ function getBedFootprintParts(bed: WallBedConfig): BedFootprintPart[] {
       projection: cabinetProjection,
       width,
     })),
-    ...positionedCabinets.flatMap(({ cabinet, positionX, width }) =>
-      cabinet.doorStyle === "full"
-        ? [
-            {
-              centerOffset:
-                metrics.bedCenterOffset +
-                positionX +
-                (cabinet.placement === "left" ? -width / 2 : width / 2),
-              clearance: SIDE_CABINET_DOOR_CLEARANCE,
-              projection: cabinetProjection + width,
-              width: 0,
-            },
-          ]
-        : [],
-    ),
+    ...positionedCabinets.flatMap(({ cabinet, positionX, width }) => {
+      if (cabinet.doorStyle === "none") {
+        return [];
+      }
+
+      const doorCount = getCabinetDoorCount(width);
+      const doorWidth = width / doorCount;
+      const hingeOffsets =
+        doorCount === 2
+          ? [-width / 2, width / 2]
+          : [cabinet.placement === "left" ? -width / 2 : width / 2];
+
+      return hingeOffsets.map((hingeOffset) => ({
+        centerOffset: metrics.bedCenterOffset + positionX + hingeOffset,
+        clearance: SIDE_CABINET_DOOR_CLEARANCE,
+        projection: cabinetProjection + doorWidth,
+        width: 0,
+      }));
+    }),
   ];
 }
 
@@ -1672,6 +1694,7 @@ function createCabinetConfig(
 
 function createTopCabinetConfig(id: number): WallBedTopCabinetConfig {
   return {
+    compartmentCount: 4,
     doorStyle: "none",
     id,
     name: TOP_WALL_BED_CABINET_OPTION.label,
@@ -1782,6 +1805,11 @@ function getCabinetSwapPlacement(
       isSideCabinet(candidateCabinet) && candidateCabinet.id === cabinet.id
         ? {
             ...candidateCabinet,
+            doorStyle:
+              cabinetType === "cabinet-2" &&
+              candidateCabinet.doorStyle === "half"
+                ? "full"
+                : candidateCabinet.doorStyle,
             type: cabinetType,
             widthCm: getCabinetSwapWidthCm(cabinet, cabinetType),
           }
@@ -1818,27 +1846,6 @@ function getCabinetSwapAvailability(
         ),
     ]),
   ) as CabinetSwapAvailability;
-}
-
-function getCabinetMaximumWidthCm(
-  beds: WallBedConfig[],
-  targetBed: WallBedConfig,
-  cabinet: WallBedSideCabinetConfig,
-  roomDimensions: WallBedRoomDimensions,
-) {
-  return (
-    getCabinetWidthOptionsCm(cabinet.type).filter((widthCm) =>
-      Boolean(
-        getCabinetWidthPlacement(
-          beds,
-          targetBed,
-          cabinet.id,
-          widthCm,
-          roomDimensions,
-        ),
-      ),
-    ).at(-1) ?? cabinet.widthCm
-  );
 }
 
 function canBedFitTypeChange(
@@ -3219,7 +3226,9 @@ function TopCornerCameraButton({
       }`}
       type="button"
       aria-label={
-        isActive ? "Reset room camera view" : "View room from top front center"
+        isActive
+          ? "Reset room camera view"
+          : "Zoom out from the wall currently in view"
       }
       aria-pressed={isActive}
       onClick={onToggle}
@@ -3419,6 +3428,7 @@ type WallSelectorDropdownProps = {
   availability: WallAvailability;
   bedName: string;
   onChange: (wallId: WallId) => void;
+  onOpenChange?: (isOpen: boolean) => void;
   value: WallId;
 };
 
@@ -3426,12 +3436,17 @@ function WallSelectorDropdown({
   availability,
   bedName,
   onChange,
+  onOpenChange,
   value,
 }: WallSelectorDropdownProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const selectedLabel = getWallLabel(value);
+  const closeDropdown = useCallback(() => {
+    setIsOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -3445,11 +3460,11 @@ function WallSelectorDropdown({
         return;
       }
 
-      setIsOpen(false);
+      closeDropdown();
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsOpen(false);
+        closeDropdown();
         buttonRef.current?.focus();
       }
     };
@@ -3463,7 +3478,7 @@ function WallSelectorDropdown({
       document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isOpen]);
+  }, [closeDropdown, isOpen]);
 
   return (
     <div ref={rootRef} className="absolute left-2 top-2 z-30">
@@ -3474,7 +3489,16 @@ function WallSelectorDropdown({
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-label={`${bedName} wall: ${selectedLabel}`}
-        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+        onClick={() => {
+          if (isOpen) {
+            closeDropdown();
+
+            return;
+          }
+
+          setIsOpen(true);
+          onOpenChange?.(true);
+        }}
       >
         <span className="min-w-0 truncate">{selectedLabel}</span>
         <span className="shrink-0 text-[#6d7d6f]">
@@ -3516,7 +3540,7 @@ function WallSelectorDropdown({
                   }
 
                   onChange(option.id);
-                  setIsOpen(false);
+                  closeDropdown();
                 }}
               >
                 <span>{option.label}</span>
@@ -3989,20 +4013,23 @@ function createThumbnailPreviewStyle(thumbnailUrl?: string) {
     : undefined;
 }
 
-type PaletteSegmentedToggleProps<TValue extends string> = {
+type PaletteSegmentedToggleProps<TValue extends string | number> = {
   ariaLabel: string;
+  compact?: boolean;
   onChange: (value: TValue) => void;
   options: ReadonlyArray<{
     disabled?: boolean;
     disabledDescription?: string;
+    icon?: ReactNode;
     id: TValue;
     label: string;
   }>;
   value: TValue | null;
 };
 
-function PaletteSegmentedToggle<TValue extends string>({
+function PaletteSegmentedToggle<TValue extends string | number>({
   ariaLabel,
+  compact = false,
   onChange,
   options,
   value,
@@ -4019,7 +4046,9 @@ function PaletteSegmentedToggle<TValue extends string>({
 
   return (
     <div
-      className="relative grid h-12 w-full overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[0.72rem] font-semibold text-[#30483b] sm:text-[0.84rem]"
+      className={`relative grid w-full overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans text-[0.72rem] font-semibold text-[#30483b] sm:text-[0.84rem] ${
+        compact ? "h-11" : "h-12"
+      }`}
       style={gridStyle}
       role="group"
       aria-label={ariaLabel}
@@ -4054,7 +4083,14 @@ function PaletteSegmentedToggle<TValue extends string>({
             title={option.disabled ? option.disabledDescription : undefined}
             onClick={() => onChange(option.id)}
           >
-            {option.label}
+            <span className="flex min-w-0 items-center justify-center gap-1.5">
+              <span>{option.label}</span>
+              {option.icon ? (
+                <span className="shrink-0" aria-hidden="true">
+                  {option.icon}
+                </span>
+              ) : null}
+            </span>
           </button>
         );
       })}
@@ -4218,6 +4254,137 @@ function WallBedTypeDropdown({
               }}
             />
           </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type CabinetDoorDropdownProps = {
+  cabinet: WallBedCabinetConfig;
+  fullDoorLabel: string;
+  onChange: (doorStyle: CabinetDoorStyle) => void;
+  onOpenChange?: (isOpen: boolean) => void;
+  useStackedLayout: boolean;
+};
+
+function CabinetDoorDropdown({
+  cabinet,
+  fullDoorLabel,
+  onChange,
+  onOpenChange,
+  useStackedLayout,
+}: CabinetDoorDropdownProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedLabel =
+    cabinet.doorStyle === "half"
+      ? "Half-door"
+      : cabinet.doorStyle === "full"
+        ? fullDoorLabel
+        : "No door";
+  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
+    useStackedLayout
+      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]"
+      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] lg:left-[-2.125rem] lg:w-[calc(200%+4.875rem)]"
+  }`;
+  const openDropdown = useCallback(() => {
+    setIsOpen(true);
+    onOpenChange?.(true);
+  }, [onOpenChange]);
+  const closeDropdown = useCallback(() => {
+    setIsOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    scrollOpenDropdownIntoView(paletteRef.current);
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Node)) {
+        return;
+      }
+
+      if (
+        buttonRef.current?.contains(target) ||
+        paletteRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      closeDropdown();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeDropdown();
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [closeDropdown, isOpen]);
+
+  return (
+    <div className={`relative min-w-0 ${isOpen ? "z-[1100]" : "z-0"}`}>
+      <button
+        ref={buttonRef}
+        className={BED_CONTROL_FIELD_CLASS}
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        aria-label={`${cabinet.name} door`}
+        onClick={() => {
+          if (isOpen) {
+            closeDropdown();
+
+            return;
+          }
+
+          openDropdown();
+        }}
+      >
+        <AdaptivePillLabel text={selectedLabel} />
+        <span className="shrink-0 text-[#6d7d6f]">
+          <ChevronIcon isOpen={isOpen} />
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          ref={paletteRef}
+          className={paletteClassName}
+          role="dialog"
+          aria-label={`${cabinet.name} door options`}
+        >
+          <PaletteSegmentedToggle
+            ariaLabel={`${cabinet.name} door`}
+            value={cabinet.doorStyle}
+            options={[
+              { id: "none", label: "No door" },
+              ...(isSideCabinet(cabinet) &&
+              (cabinet.type === "cabinet-1" ||
+                cabinet.type === "cabinet-3")
+                ? [{ id: "half" as const, label: "Half-door" }]
+                : []),
+              { id: "full", label: fullDoorLabel },
+            ]}
+            onChange={onChange}
+          />
         </div>
       ) : null}
     </div>
@@ -4591,7 +4758,7 @@ function CabinetSwapControl({
   return (
     <div
       ref={rootRef}
-      className={`absolute right-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2 ${
+      className={`absolute left-0 top-2 ${
         isOpen ? "z-[1200]" : "z-10"
       }`}
     >
@@ -4601,7 +4768,7 @@ function CabinetSwapControl({
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        aria-label={`Swap ${cabinet.name} style`}
+        aria-label={`Change ${cabinet.name} style`}
         onClick={() => {
           const nextIsOpen = !isOpen;
 
@@ -4610,13 +4777,13 @@ function CabinetSwapControl({
         }}
       >
         <SwapIcon />
-        <span>Swap</span>
+        <span>Change</span>
       </button>
 
       {isOpen ? (
         <div
           ref={paletteRef}
-          className="absolute right-[calc(100%+0.45rem)] top-0 flex w-28 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-28 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
           role="listbox"
           aria-label={`Swap ${cabinet.name} style options`}
         >
@@ -4672,43 +4839,57 @@ function CabinetSwapControl({
 type CabinetControlSectionProps = {
   cabinetSwapAvailability: CabinetSwapAvailability;
   cabinet: WallBedSideCabinetConfig;
-  maximumWidthCm: number;
   onDoorStyleChange: (
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
   ) => void;
+  onDoorOpenChange?: (isOpen: boolean) => void;
   onRemove: (cabinetId: number) => void;
   onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
   onSwapOpenChange?: (isOpen: boolean) => void;
   onWidthChange: (cabinetId: number, widthCm: number) => boolean;
   thumbnails: ThumbnailUrlMap;
+  useStackedLayout: boolean;
 };
 
 function CabinetControlSection({
   cabinetSwapAvailability,
   cabinet,
-  maximumWidthCm,
+  onDoorOpenChange,
   onDoorStyleChange,
   onRemove,
   onSwap,
   onSwapOpenChange,
   onWidthChange,
   thumbnails,
+  useStackedLayout,
 }: CabinetControlSectionProps) {
-  const widthInputId = `cabinet-${cabinet.id}-width`;
-  const widthAvailabilityId = `cabinet-${cabinet.id}-width-availability`;
+  const [hasWidthError, setHasWidthError] = useState(false);
+  const widthOptions: readonly number[] = getCabinetWidthOptionsCm(cabinet.type);
+  const minimumWidthCm = widthOptions[0];
+  const maximumWidthCm = widthOptions.at(-1);
+  const stepWidth = (direction: -1 | 1) => {
+    const currentWidthIndex = widthOptions.indexOf(cabinet.widthCm);
+    const requestedWidthCm = widthOptions[currentWidthIndex + direction];
+
+    if (requestedWidthCm === undefined) {
+      return;
+    }
+
+    setHasWidthError(!onWidthChange(cabinet.id, requestedWidthCm));
+  };
 
   return (
     <section className="relative border-t border-[#d4decf] pt-3">
+      <CabinetSwapControl
+        availability={cabinetSwapAvailability}
+        cabinet={cabinet}
+        onOpenChange={onSwapOpenChange}
+        onSwap={onSwap}
+        thumbnails={thumbnails}
+      />
       <div className="relative flex min-h-7 items-center justify-center px-24">
-        <div className="relative">
-          <CabinetSwapControl
-            availability={cabinetSwapAvailability}
-            cabinet={cabinet}
-            onOpenChange={onSwapOpenChange}
-            onSwap={onSwap}
-            thumbnails={thumbnails}
-          />
+        <div>
           <h3 className="whitespace-nowrap font-sans text-[0.8rem] font-bold leading-tight text-[#30483b]">
             {cabinet.name}
           </h3>
@@ -4724,109 +4905,105 @@ function CabinetControlSection({
         <CloseIcon />
       </button>
 
-      <div className="mt-2 rounded-[1.2rem] border border-[#d4decf] bg-[#fdfcf8] px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <label
-            className="font-sans text-[0.7rem] font-bold text-[#596d60] sm:text-xs"
-            htmlFor={cabinet.type === "cabinet-1" ? widthInputId : undefined}
-          >
-            Width
-          </label>
-          <output
-            className="rounded-full bg-[#eaf0e6] px-2.5 py-1 font-sans text-[0.68rem] font-bold text-[#30483b]"
-            htmlFor={cabinet.type === "cabinet-1" ? widthInputId : undefined}
-          >
-            {cabinet.widthCm} cm
-          </output>
-        </div>
-        {cabinet.type === "cabinet-1" ? (
-          <>
-            <input
-              id={widthInputId}
-              className="mt-2 h-5 w-full cursor-pointer accent-[#789072] disabled:cursor-not-allowed"
-              type="range"
-              min={CABINET_ONE_WIDTH_OPTIONS_CM[0]}
-              max={CABINET_ONE_WIDTH_OPTIONS_CM.at(-1)}
-              step={10}
-              value={cabinet.widthCm}
-              aria-describedby={
-                maximumWidthCm < 100 ? widthAvailabilityId : undefined
-              }
-              aria-label={`${cabinet.name} width`}
-              aria-valuetext={`${cabinet.widthCm} centimeters`}
-              onChange={(event) => {
-                const requestedWidth = Number(event.currentTarget.value);
-
-                onWidthChange(
-                  cabinet.id,
-                  Math.min(requestedWidth, maximumWidthCm),
-                );
-              }}
-            />
-            <div
-              className="mt-0.5 flex items-center justify-between px-0.5"
-              aria-hidden="true"
-            >
-              {CABINET_ONE_WIDTH_OPTIONS_CM.map((widthCm) => (
-                <span
-                  key={widthCm}
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    widthCm > maximumWidthCm
-                      ? "bg-[#ddd8cf] opacity-55"
-                      : widthCm <= cabinet.widthCm
-                        ? "bg-[#789072]"
-                        : "bg-[#cfd9cb]"
-                  }`}
-                />
-              ))}
-            </div>
-            <div className="mt-1 flex items-center justify-between font-sans text-[0.6rem] font-semibold text-[#778579]">
-              <span>30 cm</span>
-              <span>100 cm</span>
-            </div>
-          </>
-        ) : (
-          <div className="mt-2">
-            <PaletteSegmentedToggle
-              ariaLabel={`${cabinet.name} width`}
-              value={cabinet.widthCm === 100 ? "wide" : "normal"}
-              options={[
-                { id: "normal", label: "Normal" },
-                {
-                  id: "wide",
-                  label: "Wide",
-                  disabled: maximumWidthCm < 100,
-                  disabledDescription: "Insufficient space",
-                },
-              ]}
-              onChange={(size) =>
-                onWidthChange(cabinet.id, size === "wide" ? 100 : 50)
-              }
-            />
-          </div>
-        )}
-        {maximumWidthCm < 100 ? (
-          <p
-            id={widthAvailabilityId}
-            className="mt-1 text-center font-sans text-[0.6rem] font-semibold text-[#8a6c58]"
-          >
-            {cabinet.type === "cabinet-1"
-              ? `Available up to ${maximumWidthCm} cm; wider steps need more room.`
-              : "Wide needs more room."}
-          </p>
-        ) : null}
-        <div className="mt-3">
-          <PaletteSegmentedToggle
-            ariaLabel={`${cabinet.name} door`}
-            value={cabinet.doorStyle}
-            options={[
-              { id: "none", label: "No door" },
-              { id: "full", label: "Full-door" },
-            ]}
+      <div
+        className={`relative mt-2 grid w-full self-center gap-2.5 ${
+          useStackedLayout
+            ? "grid-cols-1"
+            : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
+        }`}
+      >
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className={BED_PARAMETER_LABEL_CLASS}>Door</span>
+          <CabinetDoorDropdown
+            cabinet={cabinet}
+            fullDoorLabel="Full-door"
             onChange={(doorStyle) =>
               onDoorStyleChange(cabinet.id, doorStyle)
             }
+            onOpenChange={onDoorOpenChange}
+            useStackedLayout={useStackedLayout}
           />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-h-4 items-center justify-center gap-1.5 px-1">
+            <span className={BED_PARAMETER_LABEL_CLASS}>Width</span>
+            <span className="sr-only" aria-live="polite">
+              {hasWidthError ? "Insufficient space for a wider cabinet." : ""}
+            </span>
+          </div>
+          {cabinet.type === "cabinet-1" ? (
+            <div
+              className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
+                hasWidthError
+                  ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                  : "border-[#ccd9c8] focus-within:border-[#8ca084]"
+              }`}
+              role="group"
+              aria-label={`${cabinet.name} width`}
+              aria-invalid={hasWidthError}
+            >
+              <button
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49]"
+                type="button"
+                aria-label={`Decrease ${cabinet.name} width`}
+                disabled={cabinet.widthCm === minimumWidthCm}
+                onClick={() => stepWidth(-1)}
+              >
+                <ArrowIcon direction="left" />
+              </button>
+              <output
+                className="min-w-0 flex-1 bg-transparent text-center font-sans font-semibold leading-none text-[#30483b] outline-none"
+                style={{ fontSize: `${OFFSET_INPUT_MAX_FONT_SIZE_PX}px` }}
+                aria-live="polite"
+              >
+                {cabinet.widthCm}
+              </output>
+              <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+                cm
+              </span>
+              <button
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49]"
+                type="button"
+                aria-label={`Increase ${cabinet.name} width`}
+                disabled={cabinet.widthCm === maximumWidthCm}
+                onClick={() => stepWidth(1)}
+              >
+                <ArrowIcon direction="right" />
+              </button>
+            </div>
+          ) : (
+            <div
+              className={`relative grid h-11 w-full grid-cols-2 overflow-hidden rounded-full border bg-[#fdfcf8] font-sans text-[0.82rem] font-semibold text-[#30483b] transition-colors ${
+                hasWidthError
+                  ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                  : "border-[#ccd9c8]"
+              }`}
+              role="group"
+              aria-label={`${cabinet.name} width`}
+              aria-invalid={hasWidthError}
+            >
+              <span
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#dfe8dc] transition-transform duration-300 ease-out ${
+                  cabinet.widthCm === 100 ? "translate-x-full" : "translate-x-0"
+                }`}
+                aria-hidden="true"
+              />
+              {[50, 100].map((widthCm) => (
+                <button
+                  key={widthCm}
+                  className="relative z-10 flex min-w-0 items-center justify-center rounded-full px-2 text-center leading-none transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  type="button"
+                  aria-pressed={cabinet.widthCm === widthCm}
+                  onClick={() =>
+                    setHasWidthError(!onWidthChange(cabinet.id, widthCm))
+                  }
+                >
+                  {widthCm} cm
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -4835,17 +5012,57 @@ function CabinetControlSection({
 
 type TopCabinetControlSectionProps = {
   cabinet: WallBedTopCabinetConfig;
+  isHorizontalSingle: boolean;
+  onCompartmentCountChange: (
+    cabinetId: number,
+    compartmentCount: TopCabinetCompartmentCount,
+  ) => void;
+  onDoorOpenChange?: (isOpen: boolean) => void;
   onDoorStyleChange: (
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
   ) => void;
   onRemove: (cabinetId: number) => void;
+  useStackedLayout: boolean;
 };
+
+function TopCabinetCompartmentIcon({
+  count,
+}: {
+  count: TopCabinetCompartmentCount;
+}) {
+  return (
+    <svg
+      className="h-4 w-7"
+      viewBox="0 0 30 18"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
+    >
+      <rect x="1" y="2" width="28" height="14" rx="1.5" />
+      <path d="M15 2v14" />
+      {count === 4 ? (
+        <path d="M1 9h28" />
+      ) : (
+        <>
+          <path d="M1 6.67h28" />
+          <path d="M1 11.33h28" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function TopCabinetControlSection({
   cabinet,
+  isHorizontalSingle,
+  onCompartmentCountChange,
+  onDoorOpenChange,
   onDoorStyleChange,
   onRemove,
+  useStackedLayout,
 }: TopCabinetControlSectionProps) {
   return (
     <section className="relative border-t border-[#d4decf] pt-3">
@@ -4864,26 +5081,72 @@ function TopCabinetControlSection({
         <CloseIcon />
       </button>
 
-      <div className="mt-2">
-        <PaletteSegmentedToggle
-          ariaLabel={`${cabinet.name} door`}
-          value={cabinet.doorStyle}
-          options={[
-            { id: "none", label: "No door" },
-            { id: "full", label: "Door" },
-          ]}
-          onChange={(doorStyle) =>
-            onDoorStyleChange(cabinet.id, doorStyle)
-          }
-        />
-      </div>
+      {isHorizontalSingle ? (
+        <div
+          className={`relative mt-2 grid w-full self-center gap-2.5 ${
+            useStackedLayout
+              ? "grid-cols-1"
+              : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
+          }`}
+        >
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={BED_PARAMETER_LABEL_CLASS}>Door</span>
+            <CabinetDoorDropdown
+              cabinet={cabinet}
+              fullDoorLabel="Door"
+              onChange={(doorStyle) =>
+                onDoorStyleChange(cabinet.id, doorStyle)
+              }
+              onOpenChange={onDoorOpenChange}
+              useStackedLayout={useStackedLayout}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className={BED_PARAMETER_LABEL_CLASS}>Compartments</span>
+            <PaletteSegmentedToggle<TopCabinetCompartmentCount>
+              compact
+              ariaLabel={`${cabinet.name} compartments`}
+              value={cabinet.compartmentCount}
+              options={[
+                {
+                  id: 4,
+                  icon: <TopCabinetCompartmentIcon count={4} />,
+                  label: "4",
+                },
+                {
+                  id: 6,
+                  icon: <TopCabinetCompartmentIcon count={6} />,
+                  label: "6",
+                },
+              ]}
+              onChange={(compartmentCount) =>
+                onCompartmentCountChange(cabinet.id, compartmentCount)
+              }
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <PaletteSegmentedToggle
+            ariaLabel={`${cabinet.name} door`}
+            value={cabinet.doorStyle}
+            options={[
+              { id: "none", label: "No door" },
+              { id: "full", label: "Door" },
+            ]}
+            onChange={(doorStyle) =>
+              onDoorStyleChange(cabinet.id, doorStyle)
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }
 
 type BedControlCardProps = {
   bed: WallBedConfig;
-  cabinetMaximumWidths: ReadonlyMap<number, number>;
   cabinetPlacementAvailabilityByType: CabinetPlacementAvailabilityByType;
   cabinetSwapAvailabilityByCabinetId: ReadonlyMap<
     number,
@@ -4900,6 +5163,11 @@ type BedControlCardProps = {
     bedId: number,
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
+  ) => void;
+  onTopCabinetCompartmentCountChange: (
+    bedId: number,
+    cabinetId: number,
+    compartmentCount: TopCabinetCompartmentCount,
   ) => void;
   onCabinetRemove: (bedId: number, cabinetId: number) => void;
   onCabinetSwap: (
@@ -4930,7 +5198,6 @@ type BedControlCardProps = {
 
 function BedControlCard({
   bed,
-  cabinetMaximumWidths,
   cabinetPlacementAvailabilityByType,
   cabinetSwapAvailabilityByCabinetId,
   offsetError,
@@ -4940,6 +5207,7 @@ function BedControlCard({
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
+  onTopCabinetCompartmentCountChange,
   onOffsetInputBlur,
   onOffsetInputChange,
   onOffsetStep,
@@ -4952,15 +5220,22 @@ function BedControlCard({
   wallAvailability,
 }: BedControlCardProps) {
   const offsetInputId = `bed-${bed.id}-offset-input`;
+  const [isCabinetDoorDropdownOpen, setIsCabinetDoorDropdownOpen] =
+    useState(false);
   const [isCabinetDropdownOpen, setIsCabinetDropdownOpen] = useState(false);
   const [isCabinetSwapOpen, setIsCabinetSwapOpen] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
+  const [isWallDropdownOpen, setIsWallDropdownOpen] = useState(false);
 
   return (
     <article
       className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
-        isTypeDropdownOpen || isCabinetDropdownOpen || isCabinetSwapOpen
-          ? "z-[1300]"
+        isTypeDropdownOpen ||
+        isCabinetDropdownOpen ||
+        isCabinetDoorDropdownOpen ||
+        isCabinetSwapOpen ||
+        isWallDropdownOpen
+          ? "z-[2000]"
           : "z-0"
       }`}
     >
@@ -4978,6 +5253,7 @@ function BedControlCard({
         bedName={bed.name}
         value={bed.wallId}
         onChange={(wallId) => onWallChange(bed.id, wallId)}
+        onOpenChange={setIsWallDropdownOpen}
       />
 
       <div className="flex min-h-7 items-center justify-center px-24 font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
@@ -4985,7 +5261,7 @@ function BedControlCard({
       </div>
 
       <div
-        className={`relative z-20 grid w-full self-center gap-2.5 ${
+        className={`relative grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
@@ -5012,7 +5288,7 @@ function BedControlCard({
               className={BED_PARAMETER_LABEL_CLASS}
               htmlFor={offsetInputId}
             >
-              Position
+              Position From left wall
             </label>
             <span
               className={
@@ -5065,15 +5341,30 @@ function BedControlCard({
         </div>
       </div>
 
-      {bed.cabinets.map((cabinet) =>
+      {[
+        ...bed.cabinets.filter(isSideCabinet),
+        ...bed.cabinets.filter(isTopCabinet),
+      ].map((cabinet) =>
         cabinet.placement === "top" ? (
           <TopCabinetControlSection
             key={cabinet.id}
             cabinet={cabinet}
+            isHorizontalSingle={
+              bed.orientation === "horizontal" && bed.size === "single"
+            }
+            onCompartmentCountChange={(cabinetId, compartmentCount) =>
+              onTopCabinetCompartmentCountChange(
+                bed.id,
+                cabinetId,
+                compartmentCount,
+              )
+            }
+            onDoorOpenChange={setIsCabinetDoorDropdownOpen}
             onDoorStyleChange={(cabinetId, doorStyle) =>
               onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
             }
             onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
+            useStackedLayout={useStackedLayout}
           />
         ) : (
           <CabinetControlSection
@@ -5086,12 +5377,10 @@ function BedControlCard({
                 "cabinet-3": false,
               }
             }
-            maximumWidthCm={
-              cabinetMaximumWidths.get(cabinet.id) ?? cabinet.widthCm
-            }
             onDoorStyleChange={(cabinetId, doorStyle) =>
               onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
             }
+            onDoorOpenChange={setIsCabinetDoorDropdownOpen}
             onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
             onSwap={(cabinetId, cabinetType) =>
               onCabinetSwap(bed.id, cabinetId, cabinetType)
@@ -5101,6 +5390,7 @@ function BedControlCard({
               onCabinetWidthChange(bed.id, cabinetId, widthCm)
             }
             thumbnails={thumbnails.cabinets[cabinet.placement]}
+            useStackedLayout={useStackedLayout}
           />
         ),
       )}
@@ -5137,6 +5427,11 @@ type BedControlsProps = {
     bedId: number,
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
+  ) => void;
+  onTopCabinetCompartmentCountChange: (
+    bedId: number,
+    cabinetId: number,
+    compartmentCount: TopCabinetCompartmentCount,
   ) => void;
   onCabinetRemove: (bedId: number, cabinetId: number) => void;
   onCabinetSwap: (
@@ -5175,6 +5470,7 @@ function BedControls({
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
+  onTopCabinetCompartmentCountChange,
   onOffsetInputBlur,
   onOffsetInputChange,
   onOffsetStep,
@@ -5205,23 +5501,6 @@ function BedControls({
       ),
     [beds, roomDimensions],
   );
-  const cabinetMaximumWidths = useMemo(
-    () =>
-      new Map(
-        beds.flatMap((bed) =>
-          bed.cabinets.filter(isSideCabinet).map((cabinet) => [
-            cabinet.id,
-            getCabinetMaximumWidthCm(
-              beds,
-              bed,
-              cabinet,
-              roomDimensions,
-            ),
-          ] as const),
-        ),
-      ),
-    [beds, roomDimensions],
-  );
   const cabinetSwapAvailabilityByCabinetId = useMemo(
     () =>
       new Map(
@@ -5248,7 +5527,6 @@ function BedControls({
             <BedControlCard
               key={bed.id}
               bed={bed}
-              cabinetMaximumWidths={cabinetMaximumWidths}
               cabinetPlacementAvailabilityByType={
                 cabinetPlacementAvailabilityByBedId.get(bed.id) ?? {
                   "cabinet-1": { left: false, right: false, top: false },
@@ -5266,6 +5544,9 @@ function BedControls({
               onCabinetRemove={onCabinetRemove}
               onCabinetSwap={onCabinetSwap}
               onCabinetWidthChange={onCabinetWidthChange}
+              onTopCabinetCompartmentCountChange={
+                onTopCabinetCompartmentCountChange
+              }
               onOffsetInputBlur={onOffsetInputBlur}
               onOffsetInputChange={onOffsetInputChange}
               onOffsetStep={onOffsetStep}
@@ -7279,8 +7560,17 @@ export function VerticalWallBedShowcase() {
     doorStyle: CabinetDoorStyle,
   ) => {
     const targetBed = beds.find((bed) => bed.id === bedId);
+    const targetCabinet = targetBed?.cabinets.find(
+      (cabinet) => cabinet.id === cabinetId,
+    );
 
-    if (!targetBed) {
+    if (
+      !targetBed ||
+      !targetCabinet ||
+      (doorStyle === "half" &&
+        (!isSideCabinet(targetCabinet) ||
+          targetCabinet.type === "cabinet-2"))
+    ) {
       return;
     }
 
@@ -7302,6 +7592,32 @@ export function VerticalWallBedShowcase() {
     }
 
     setBeds(renameCabinets(cabinetPlacement.beds));
+  };
+  const updateTopCabinetCompartmentCount = (
+    bedId: number,
+    cabinetId: number,
+    compartmentCount: TopCabinetCompartmentCount,
+  ) => {
+    setBeds((currentBeds) =>
+      currentBeds.map((bed) => {
+        if (
+          bed.id !== bedId ||
+          bed.orientation !== "horizontal" ||
+          bed.size !== "single"
+        ) {
+          return bed;
+        }
+
+        return {
+          ...bed,
+          cabinets: bed.cabinets.map((cabinet) =>
+            cabinet.id === cabinetId && isTopCabinet(cabinet)
+              ? { ...cabinet, compartmentCount }
+              : cabinet,
+          ),
+        };
+      }),
+    );
   };
   const removeCabinet = (bedId: number, cabinetId: number) => {
     const targetBed = beds.find((bed) => bed.id === bedId);
@@ -7447,7 +7763,6 @@ export function VerticalWallBedShowcase() {
           occupiedWalls={occupiedWalls}
           primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
-          topCornerFocusWall={beds[0]?.wallId ?? "wall-a"}
           controls={
             <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
@@ -7519,7 +7834,7 @@ export function VerticalWallBedShowcase() {
             onPointerUp={endParameterDragScroll}
           >
             <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
-              <h2 className="px-1 font-sans text-sm font-bold text-[#22352b]">
+              <h2 className="px-1 font-sans text-base font-bold text-[#22352b]">
                 Room dimensions
               </h2>
               <RoomDimensionControls
@@ -7553,6 +7868,9 @@ export function VerticalWallBedShowcase() {
               onCabinetRemove={removeCabinet}
               onCabinetSwap={swapCabinet}
               onCabinetWidthChange={updateCabinetWidth}
+              onTopCabinetCompartmentCountChange={
+                updateTopCabinetCompartmentCount
+              }
               onOffsetInputBlur={commitOffsetInput}
               onOffsetInputChange={updateOffsetInput}
               onOffsetStep={stepOffsetInput}

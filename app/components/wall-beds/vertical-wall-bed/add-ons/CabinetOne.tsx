@@ -106,11 +106,16 @@ const CLOTHES_HANGER_HOOK_CURVE = new THREE.CatmullRomCurve3(
 );
 
 export type CabinetVariant = "cabinet-1" | "cabinet-2" | "cabinet-3";
+export type CabinetDoorStyle = "none" | "half" | "full";
+
+export function getCabinetDoorCount(width: number) {
+  return width > 0.7 ? 2 : 1;
+}
 
 type CabinetProps = {
   dimensions: VerticalWallBedDimensions;
+  doorStyle: CabinetDoorStyle;
   doorHinge: CabinetDoorHinge;
-  hasDoor: boolean;
   isOpen: boolean;
   label: string;
   positionX: number;
@@ -189,8 +194,8 @@ function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
 
 export function Cabinet({
   dimensions,
+  doorStyle,
   doorHinge,
-  hasDoor,
   isOpen,
   label,
   positionX,
@@ -257,15 +262,32 @@ export function Cabinet({
     cabinet.depth / 2 - footerPanelInset - panelThickness / 2;
   const doorGap = 0.004;
   const doorThickness = Math.min(0.012, panelThickness * 0.55);
-  const doorWidth = Math.max(0.04, width - doorGap * 2);
-  const doorHeight = cabinetHeight - doorGap * 2;
+  const doorCount = getCabinetDoorCount(width);
+  const doorSectionWidth = width / doorCount;
+  const doorWidth = Math.max(0.04, doorSectionWidth - doorGap * 2);
   const doorZ = cabinet.depth / 2 + doorThickness / 2;
-  const doorHingeX =
-    doorHinge === "left" ? -width / 2 + doorGap : width / 2 - doorGap;
-  const doorCenterFromHinge =
-    doorHinge === "left" ? doorWidth / 2 : -doorWidth / 2;
-  const doorHandleX =
-    doorHinge === "left" ? doorWidth - 0.05 : -doorWidth + 0.05;
+  const halfDoorSections =
+    variant === "cabinet-1"
+      ? [
+          { bottom: 0, id: "bottom", top: allShelfYs[0] },
+          {
+            bottom: allShelfYs[allShelfYs.length - 1],
+            id: "top",
+            top: cabinetHeight,
+          },
+        ]
+      : variant === "cabinet-3"
+        ? [
+            { bottom: 0, id: "bottom", top: allShelfYs[0] },
+            { bottom: allShelfYs[1], id: "top", top: cabinetHeight },
+          ]
+        : [];
+  const doorSections =
+    doorStyle === "full"
+      ? [{ bottom: 0, id: "full", top: cabinetHeight }]
+      : doorStyle === "half"
+        ? halfDoorSections
+        : [];
 
   useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);
 
@@ -352,25 +374,48 @@ export function Cabinet({
         <meshStandardMaterial map={cabinetTexture} roughness={0.82} />
       </mesh>
 
-      {hasDoor ? (
-        <CabinetDoorPivot
-          hinge={doorHinge}
-          isOpen={isOpen}
-          positionX={doorHingeX}
-          positionZ={doorZ}
-        >
-          <CabinetPanel
-            args={[doorWidth, doorHeight, doorThickness]}
-            position={[doorCenterFromHinge, cabinetHeight / 2, 0]}
-            texture={cabinetTexture}
-          />
-          <CabinetDoorHandle
-            positionX={doorHandleX}
-            positionY={cabinetHeight / 2}
-            surfaceZ={doorThickness / 2}
-          />
-        </CabinetDoorPivot>
-      ) : null}
+      {doorSections.flatMap((doorSection) => {
+        const doorHeight =
+          doorSection.top - doorSection.bottom - doorGap * 2;
+        const doorCenterY =
+          (doorSection.bottom + doorSection.top) / 2;
+
+        return Array.from({ length: doorCount }, (_, index) => {
+          const hinge: CabinetDoorHinge =
+            doorCount === 1 ? doorHinge : index === 0 ? "left" : "right";
+          const sectionLeft = -width / 2 + doorSectionWidth * index;
+          const sectionRight = sectionLeft + doorSectionWidth;
+          const hingeX =
+            hinge === "left"
+              ? sectionLeft + doorGap
+              : sectionRight - doorGap;
+          const doorCenterFromHinge =
+            hinge === "left" ? doorWidth / 2 : -doorWidth / 2;
+          const doorHandleX =
+            hinge === "left" ? doorWidth - 0.05 : -doorWidth + 0.05;
+
+          return (
+            <CabinetDoorPivot
+              key={`cabinet-door-${doorSection.id}-${index}`}
+              hinge={hinge}
+              isOpen={isOpen}
+              positionX={hingeX}
+              positionZ={doorZ}
+            >
+              <CabinetPanel
+                args={[doorWidth, doorHeight, doorThickness]}
+                position={[doorCenterFromHinge, doorCenterY, 0]}
+                texture={cabinetTexture}
+              />
+              <CabinetDoorHandle
+                positionX={doorHandleX}
+                positionY={doorCenterY}
+                surfaceZ={doorThickness / 2}
+              />
+            </CabinetDoorPivot>
+          );
+        });
+      })}
 
       {showMeasurements ? (
         <CabinetMeasurementGuide
