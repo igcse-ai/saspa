@@ -65,6 +65,10 @@ const BED_CONTROL_FIELD_CLASS =
   "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
 const BED_PARAMETER_LABEL_CLASS =
   "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
+const BED_CARD_TITLE_CLASS =
+  "font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]";
+const CABINET_CARD_TITLE_CLASS =
+  "font-sans text-[0.9rem] font-bold leading-tight text-[#22352b]";
 const BED_OPTION_PALETTE_CLASS =
   "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
@@ -168,7 +172,6 @@ type BedType = {
 type OrderReviewChildItem = {
   id: string;
   label: string;
-  priceKwd: number | null;
 };
 type OrderReviewBedItem = {
   id: string;
@@ -180,7 +183,6 @@ type OrderReviewBedItem = {
 };
 type OrderReviewSummary = {
   bedItems: OrderReviewBedItem[];
-  hasPendingPrice: boolean;
   totalKwd: number;
 };
 type BedInterval = {
@@ -449,7 +451,6 @@ function createOrderReviewBedItem(bed: WallBedConfig): OrderReviewBedItem {
   const childItems = bed.cabinets.map((cabinet) => ({
     id: `cabinet-${cabinet.id}`,
     label: cabinet.name,
-    priceKwd: null,
   })) satisfies OrderReviewChildItem[];
   const basePriceKwd = getWallBedBasePriceKwd(bed);
 
@@ -461,9 +462,7 @@ function createOrderReviewBedItem(bed: WallBedConfig): OrderReviewBedItem {
     )} ${getSizeLabel(bed.size)}`,
     basePriceKwd,
     childItems,
-    subtotalKwd:
-      basePriceKwd +
-      childItems.reduce((total, item) => total + (item.priceKwd ?? 0), 0),
+    subtotalKwd: basePriceKwd,
   };
 }
 
@@ -472,9 +471,6 @@ function createOrderReviewSummary(beds: WallBedConfig[]): OrderReviewSummary {
 
   return {
     bedItems,
-    hasPendingPrice: bedItems.some((item) =>
-      item.childItems.some((childItem) => childItem.priceKwd === null),
-    ),
     totalKwd: bedItems.reduce((total, item) => total + item.subtotalKwd, 0),
   };
 }
@@ -4890,7 +4886,7 @@ function CabinetControlSection({
       />
       <div className="relative flex min-h-7 items-center justify-center px-24">
         <div>
-          <h3 className="whitespace-nowrap font-sans text-[0.8rem] font-bold leading-tight text-[#30483b]">
+          <h3 className={`whitespace-nowrap ${CABINET_CARD_TITLE_CLASS}`}>
             {cabinet.name}
           </h3>
         </div>
@@ -4906,7 +4902,7 @@ function CabinetControlSection({
       </button>
 
       <div
-        className={`relative mt-2 grid w-full self-center gap-2.5 ${
+        className={`relative mt-4 grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
@@ -5067,7 +5063,7 @@ function TopCabinetControlSection({
   return (
     <section className="relative border-t border-[#d4decf] pt-3">
       <div className="relative flex min-h-7 items-center justify-center px-24">
-        <h3 className="font-sans text-[0.8rem] font-bold leading-tight text-[#30483b]">
+        <h3 className={CABINET_CARD_TITLE_CLASS}>
           {cabinet.name}
         </h3>
       </div>
@@ -5083,7 +5079,7 @@ function TopCabinetControlSection({
 
       {isHorizontalSingle ? (
         <div
-          className={`relative mt-2 grid w-full self-center gap-2.5 ${
+          className={`relative mt-4 grid w-full self-center gap-2.5 ${
             useStackedLayout
               ? "grid-cols-1"
               : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
@@ -5127,7 +5123,7 @@ function TopCabinetControlSection({
           </div>
         </div>
       ) : (
-        <div className="mt-2">
+        <div className="mt-4">
           <PaletteSegmentedToggle
             ariaLabel={`${cabinet.name} door`}
             value={cabinet.doorStyle}
@@ -5256,12 +5252,12 @@ function BedControlCard({
         onOpenChange={setIsWallDropdownOpen}
       />
 
-      <div className="flex min-h-7 items-center justify-center px-24 font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]">
-        <span>{bed.name}</span>
+      <div className="flex min-h-7 items-center justify-center px-24">
+        <span className={BED_CARD_TITLE_CLASS}>{bed.name}</span>
       </div>
 
       <div
-        className={`relative grid w-full self-center gap-2.5 ${
+        className={`relative mt-2 grid w-full self-center gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
@@ -6599,16 +6595,11 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
         <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-start justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
           <div className="min-w-0">
             <span className="mb-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
-              {orderReview.hasPendingPrice ? "Base price" : "Total price"}
+              Total price
             </span>
             <span className="block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
               {formatKwdPrice(orderReview.totalKwd)}
             </span>
-            {orderReview.hasPendingPrice ? (
-              <span className="mt-1 block font-sans text-[0.68rem] font-semibold text-[#8a6c58]">
-                Cabinet pricing pending
-              </span>
-            ) : null}
           </div>
           <div
             ref={reviewRootRef}
@@ -6672,15 +6663,10 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
                             {item.childItems.map((childItem) => (
                               <div
                                 key={childItem.id}
-                                className="flex items-start justify-between gap-3 font-sans text-xs font-semibold text-[#596d60]"
+                                className="font-sans text-xs font-semibold text-[#596d60]"
                               >
-                                <span className="min-w-0 truncate">
+                                <span className="block truncate">
                                   {childItem.label}
-                                </span>
-                                <span className="shrink-0">
-                                  {childItem.priceKwd === null
-                                    ? "Price pending"
-                                    : formatKwdPrice(childItem.priceKwd)}
                                 </span>
                               </div>
                             ))}
@@ -6696,9 +6682,7 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
                 </div>
 
                 <div className="mt-2 flex items-center justify-between gap-4 border-t border-[#d8e2d4] px-1 pt-3 font-sans text-sm font-bold text-[#22352b]">
-                  <span>
-                    {orderReview.hasPendingPrice ? "Base total" : "Total"}
-                  </span>
+                  <span>Total</span>
                   <span>{formatKwdPrice(orderReview.totalKwd)}</span>
                 </div>
               </div>
