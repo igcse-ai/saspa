@@ -11,6 +11,7 @@ import {
 } from "../VerticalWallBed";
 import {
   VERTICAL_WALL_BED_ASSETS,
+  WALL_BED_CABINET_EDGE_RADIUS,
   type VerticalWallBedDimensions,
 } from "../constants";
 import {
@@ -134,7 +135,10 @@ function CabinetPanel({
 }: CabinetPanelProps) {
   return (
     <mesh castShadow receiveShadow position={position}>
-      <BeveledBoxGeometry args={args} />
+      <BeveledBoxGeometry
+        args={args}
+        radius={WALL_BED_CABINET_EDGE_RADIUS}
+      />
       <meshStandardMaterial map={texture} roughness={roughness} />
     </mesh>
   );

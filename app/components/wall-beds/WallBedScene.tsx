@@ -22,6 +22,7 @@ type WallBedSceneProps = {
   fitBounds?: WallBedSceneFitBounds;
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
+  primaryLightWall?: WallBedSceneWall;
   roomDimensions?: WallBedRoomDimensions;
   topCornerFocusWall?: WallBedSceneWall;
 };
@@ -137,7 +138,13 @@ const WALL_LIGHT_SPOT_INTENSITY = 1.25;
 const WALL_LIGHT_SPOT_ANGLE = 0.78;
 const WALL_LIGHT_SPOT_PENUMBRA = 0.95;
 const WALL_LIGHT_SPOT_SHADOW_RADIUS = 8;
-const WALL_LIGHT_SHADOW_NORMAL_BIAS = 0.025;
+const WALL_LIGHT_DEPTH_DISTANCE = 2;
+const WALL_LIGHT_DEPTH_FILL_INTENSITY = 0.22;
+const WALL_LIGHT_DEPTH_LATERAL_OFFSET_RATIO = 0.25;
+const WALL_LIGHT_DEPTH_SHADOW_INTENSITY = 0.3;
+const WALL_LIGHT_DEPTH_SHADOW_RADIUS = 4.5;
+const WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO = 0.45;
+const WALL_LIGHT_SHADOW_NORMAL_BIAS = 0.006;
 const SIDE_WALL_LIGHT_TARGET_INSET = -WALL_SURFACE_Z;
 const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
 const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
@@ -204,6 +211,23 @@ function getWallLightWalls(
   }
 
   return lightWalls.length > 0 ? lightWalls : ["wall-a"];
+}
+
+function getAngledLightWallNormalOffset(
+  lateralOffset: number,
+  roomHeight: number,
+) {
+  const heightOffset =
+    roomHeight * (0.9 - WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO);
+  const minimumNormalOffset = scaled(0.4);
+  const remainingDistanceSquared =
+    WALL_LIGHT_DEPTH_DISTANCE ** 2 -
+    heightOffset ** 2 -
+    lateralOffset ** 2;
+
+  return Math.sqrt(
+    Math.max(minimumNormalOffset ** 2, remainingDistanceSquared),
+  );
 }
 
 function getNormalCameraTarget(
@@ -978,9 +1002,20 @@ function CameraControls({
     } else {
       orbitControls.minDistance = normalView.minDistance;
       orbitControls.maxDistance = normalView.maxDistance;
-      orbitControls.target.copy(normalView.target);
       updateControlBoundaryAngles(orbitControls);
-      startViewTransition(normalView.position, normalView.target);
+
+      if (isCameraOutsideBounds(camera.position, cameraBounds)) {
+        startViewTransition(
+          getConstrainedCameraPosition(
+            camera.position,
+            orbitControls.target,
+            cameraBounds,
+            CAMERA_MIN_POLAR_ANGLE,
+            Math.PI,
+          ),
+          orbitControls.target,
+        );
+      }
     }
 
     currentTarget.current.copy(orbitControls.target);
@@ -1086,7 +1121,6 @@ function CameraControls({
 
     controls.current.maxDistance = cameraMaxDistance;
     controls.current.minDistance = cameraMinDistance;
-    controls.current.target.set(...cameraTarget);
     currentTarget.current.copy(controls.current.target);
     updateControlBoundaryAngles(controls.current);
     controls.current.update();
@@ -1478,38 +1512,93 @@ function RoomSurfaces({
 }
 
 type WallALightRigProps = {
+  hasCenteredLights: boolean;
   roomCenterZ: number;
+  roomHalfWidth: number;
   roomHeight: number;
 };
 
-function WallALightRig({ roomCenterZ, roomHeight }: WallALightRigProps) {
+function WallALightRig({
+  hasCenteredLights,
+  roomCenterZ,
+  roomHalfWidth,
+  roomHeight,
+}: WallALightRigProps) {
+  const depthLightTarget = useMemo(() => new THREE.Object3D(), []);
+  const depthLightLateralOffset =
+    roomHalfWidth * WALL_LIGHT_DEPTH_LATERAL_OFFSET_RATIO;
+  const depthLightWallNormalOffset = getAngledLightWallNormalOffset(
+    depthLightLateralOffset,
+    roomHeight,
+  );
+  const depthLightY = SCENE_CONTENT_Y_OFFSET + roomHeight * 0.9;
+  const depthLightTargetPosition = [
+    0,
+    SCENE_CONTENT_Y_OFFSET +
+      roomHeight * WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO,
+    WALL_SURFACE_Z,
+  ] as const;
+
   return (
     <>
+      <primitive
+        object={depthLightTarget}
+        position={depthLightTargetPosition}
+      />
+      {hasCenteredLights ? (
+        <>
+          <directionalLight
+            castShadow
+            color={WALL_LIGHT_DIRECTIONAL_COLOR}
+            intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
+            position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+            shadow-mapSize={[768, 768]}
+            shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+            shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
+          />
+          <spotLight
+            castShadow
+            color={WALL_LIGHT_SPOT_COLOR}
+            intensity={WALL_LIGHT_SPOT_INTENSITY}
+            angle={WALL_LIGHT_SPOT_ANGLE}
+            penumbra={WALL_LIGHT_SPOT_PENUMBRA}
+            position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+            target-position={[0, 0.95, 0.75]}
+            shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+            shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
+          />
+        </>
+      ) : null}
       <directionalLight
         castShadow
         color={WALL_LIGHT_DIRECTIONAL_COLOR}
-        intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
-        position={[0, roomHeight + scaled(1.2), roomCenterZ]}
-        shadow-mapSize={[2048, 2048]}
+        intensity={WALL_LIGHT_DEPTH_SHADOW_INTENSITY}
+        position={[
+          -depthLightLateralOffset,
+          depthLightY,
+          WALL_SURFACE_Z + depthLightWallNormalOffset,
+        ]}
+        shadow-mapSize={[768, 768]}
         shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
-        shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
+        shadow-radius={WALL_LIGHT_DEPTH_SHADOW_RADIUS}
+        target={depthLightTarget}
       />
-      <spotLight
-        castShadow
-        color={WALL_LIGHT_SPOT_COLOR}
-        intensity={WALL_LIGHT_SPOT_INTENSITY}
-        angle={WALL_LIGHT_SPOT_ANGLE}
-        penumbra={WALL_LIGHT_SPOT_PENUMBRA}
-        position={[0, roomHeight - scaled(0.08), roomCenterZ]}
-        target-position={[0, 0.95, 0.75]}
-        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
-        shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
+      <directionalLight
+        color={WALL_LIGHT_DIRECTIONAL_COLOR}
+        intensity={WALL_LIGHT_DEPTH_FILL_INTENSITY}
+        position={[
+          depthLightLateralOffset,
+          depthLightY,
+          WALL_SURFACE_Z + depthLightWallNormalOffset,
+        ]}
+        target={depthLightTarget}
       />
     </>
   );
 }
 
 type SideWallLightRigProps = {
+  hasCenteredLights: boolean;
   roomCenterZ: number;
   roomHalfWidth: number;
   roomHeight: number;
@@ -1517,41 +1606,95 @@ type SideWallLightRigProps = {
 };
 
 function SideWallLightRig({
+  hasCenteredLights,
   roomCenterZ,
   roomHalfWidth,
   roomHeight,
   wall,
 }: SideWallLightRigProps) {
   const target = useMemo(() => new THREE.Object3D(), []);
+  const depthLightTarget = useMemo(() => new THREE.Object3D(), []);
   const targetX =
     wall === "wall-b"
       ? roomHalfWidth - SIDE_WALL_LIGHT_TARGET_INSET
       : -roomHalfWidth + SIDE_WALL_LIGHT_TARGET_INSET;
   const targetPosition = [targetX, 0, roomCenterZ] as const;
+  const roomHalfDepth = roomCenterZ - WALL_SURFACE_Z;
+  const depthLightLateralOffset =
+    roomHalfDepth * WALL_LIGHT_DEPTH_LATERAL_OFFSET_RATIO;
+  const depthLightWallNormalOffset = getAngledLightWallNormalOffset(
+    depthLightLateralOffset,
+    roomHeight,
+  );
+  const depthLightX =
+    wall === "wall-b"
+      ? targetX - depthLightWallNormalOffset
+      : targetX + depthLightWallNormalOffset;
+  const depthLightY = SCENE_CONTENT_Y_OFFSET + roomHeight * 0.9;
+  const depthLightTargetPosition = [
+    targetX,
+    SCENE_CONTENT_Y_OFFSET +
+      roomHeight * WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO,
+    roomCenterZ,
+  ] as const;
 
   return (
     <>
-      <primitive object={target} position={targetPosition} />
+      {hasCenteredLights ? (
+        <primitive object={target} position={targetPosition} />
+      ) : null}
+      <primitive
+        object={depthLightTarget}
+        position={depthLightTargetPosition}
+      />
+      {hasCenteredLights ? (
+        <>
+          <directionalLight
+            castShadow
+            color={WALL_LIGHT_DIRECTIONAL_COLOR}
+            intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
+            position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+            shadow-mapSize={[768, 768]}
+            shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+            shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
+            target={target}
+          />
+          <spotLight
+            castShadow
+            color={WALL_LIGHT_SPOT_COLOR}
+            intensity={WALL_LIGHT_SPOT_INTENSITY}
+            angle={WALL_LIGHT_SPOT_ANGLE}
+            penumbra={WALL_LIGHT_SPOT_PENUMBRA}
+            position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+            shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
+            shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
+            target={target}
+          />
+        </>
+      ) : null}
       <directionalLight
         castShadow
         color={WALL_LIGHT_DIRECTIONAL_COLOR}
-        intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
-        position={[0, roomHeight + scaled(1.2), roomCenterZ]}
-        shadow-mapSize={[2048, 2048]}
+        intensity={WALL_LIGHT_DEPTH_SHADOW_INTENSITY}
+        position={[
+          depthLightX,
+          depthLightY,
+          roomCenterZ - depthLightLateralOffset,
+        ]}
+        shadow-mapSize={[768, 768]}
         shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
-        shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
-        target={target}
+        shadow-radius={WALL_LIGHT_DEPTH_SHADOW_RADIUS}
+        target={depthLightTarget}
       />
-      <spotLight
-        castShadow
-        color={WALL_LIGHT_SPOT_COLOR}
-        intensity={WALL_LIGHT_SPOT_INTENSITY}
-        angle={WALL_LIGHT_SPOT_ANGLE}
-        penumbra={WALL_LIGHT_SPOT_PENUMBRA}
-        position={[0, roomHeight - scaled(0.08), roomCenterZ]}
-        shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
-        shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
-        target={target}
+      <directionalLight
+        color={WALL_LIGHT_DIRECTIONAL_COLOR}
+        intensity={WALL_LIGHT_DEPTH_FILL_INTENSITY}
+        position={[
+          depthLightX,
+          depthLightY,
+          roomCenterZ + depthLightLateralOffset,
+        ]}
+        target={depthLightTarget}
       />
     </>
   );
@@ -1559,6 +1702,7 @@ function SideWallLightRig({
 
 type WallLightRigProps = {
   lightWalls: WallBedSceneWall[];
+  primaryLightWall?: WallBedSceneWall;
   roomCenterZ: number;
   roomHalfWidth: number;
   roomHeight: number;
@@ -1566,6 +1710,7 @@ type WallLightRigProps = {
 
 function WallLightRig({
   lightWalls,
+  primaryLightWall,
   roomCenterZ,
   roomHalfWidth,
   roomHeight,
@@ -1576,12 +1721,15 @@ function WallLightRig({
         wall === "wall-a" ? (
           <WallALightRig
             key={wall}
+            hasCenteredLights={wall === primaryLightWall}
             roomCenterZ={roomCenterZ}
+            roomHalfWidth={roomHalfWidth}
             roomHeight={roomHeight}
           />
         ) : (
           <SideWallLightRig
             key={wall}
+            hasCenteredLights={wall === primaryLightWall}
             roomCenterZ={roomCenterZ}
             roomHalfWidth={roomHalfWidth}
             roomHeight={roomHeight}
@@ -1625,6 +1773,7 @@ export function WallBedScene({
   fitBounds,
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
+  primaryLightWall,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   topCornerFocusWall = "wall-a",
 }: WallBedSceneProps) {
@@ -1711,6 +1860,7 @@ export function WallBedScene({
         <ambientLight color="#fff8ef" intensity={1.52} />
         <WallLightRig
           lightWalls={lightWalls}
+          primaryLightWall={primaryLightWall}
           roomCenterZ={roomLayout.roomCenterZ}
           roomHalfWidth={roomLayout.roomHalfWidth}
           roomHeight={roomLayout.roomHeight}

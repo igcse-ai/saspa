@@ -9,6 +9,7 @@ const WALL_PROJECTION = scaled(2.16);
 const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
+export const WALL_BED_CABINET_EDGE_RADIUS = scaled(0.002);
 
 const LEG_THICKNESS = scaled(0.01);
 const LEG_FACE_WIDTH = scaled(0.05);

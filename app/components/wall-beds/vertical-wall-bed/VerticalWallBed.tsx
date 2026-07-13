@@ -14,6 +14,7 @@ import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
   VERTICAL_WALL_BED_DIMENSIONS,
+  WALL_BED_CABINET_EDGE_RADIUS,
 } from "./constants";
 import { BeveledBoxGeometry } from "../geometry";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
@@ -359,7 +360,10 @@ function Cabinet({
           -cabinet.depth / 2 + cabinet.backPlankDepth / 2,
         ]}
       >
-        <BeveledBoxGeometry args={backPlankArgs} />
+        <BeveledBoxGeometry
+          args={backPlankArgs}
+          radius={WALL_BED_CABINET_EDGE_RADIUS}
+        />
         <WhiteWoodMaterial roughness={0.82} textureUrl={woodTextureUrl} />
       </mesh>
 
@@ -376,6 +380,7 @@ function Cabinet({
         >
           <BeveledBoxGeometry
             args={[cabinet.rail, cabinet.height, cabinet.depth]}
+            radius={WALL_BED_CABINET_EDGE_RADIUS}
           />
           <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
         </mesh>
@@ -386,13 +391,17 @@ function Cabinet({
         receiveShadow
         position={[0, cabinet.height - cabinet.rail / 2, 0]}
       >
-        <BeveledBoxGeometry args={[cabinet.width, cabinet.rail, cabinet.depth]} />
+        <BeveledBoxGeometry
+          args={[cabinet.width, cabinet.rail, cabinet.depth]}
+          radius={WALL_BED_CABINET_EDGE_RADIUS}
+        />
         <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
       </mesh>
 
       <mesh castShadow receiveShadow position={[0, cabinet.baseHeight / 2, 0]}>
         <BeveledBoxGeometry
           args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
+          radius={WALL_BED_CABINET_EDGE_RADIUS}
         />
         <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
       </mesh>

@@ -7445,6 +7445,7 @@ export function VerticalWallBedShowcase() {
           fitBounds={wallBedFitBounds}
           isTopCornerViewActive={isTopCornerViewActive}
           occupiedWalls={occupiedWalls}
+          primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
           topCornerFocusWall={beds[0]?.wallId ?? "wall-a"}
           controls={
