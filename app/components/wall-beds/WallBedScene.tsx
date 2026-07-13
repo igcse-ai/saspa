@@ -23,6 +23,7 @@ type WallBedSceneProps = {
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
   roomDimensions?: WallBedRoomDimensions;
+  topCornerFocusWall?: WallBedSceneWall;
 };
 
 export type WallBedSceneFitBounds = {
@@ -84,6 +85,7 @@ const CAMERA_VIEW_ASPECT = 4 / 3;
 const CAMERA_MIN_DISTANCE = 3.2;
 const CAMERA_MAX_DISTANCE = 4.75;
 const CAMERA_RESET_DURATION_SECONDS = 0.76;
+const CAMERA_DEFAULT_SNAP_DISTANCE_RATIO = 0.25;
 const CAMERA_FLOOR_CLEARANCE = 0.14;
 const CAMERA_WALL_CLEARANCE = 0;
 const TOP_CORNER_CAMERA_CLEARANCE = 0.18;
@@ -269,6 +271,7 @@ function createRoomLayout(
   roomDimensions: WallBedRoomDimensions,
   fitBounds?: WallBedSceneFitBounds,
   focusWall: WallBedSceneFocusWall = "wall-a",
+  topCornerFocusWall: WallBedSceneWall = "wall-a",
 ) {
   const roomWidth = Math.max(0.1, roomDimensions.width);
   const roomHeight = Math.max(0.1, roomDimensions.height);
@@ -347,6 +350,9 @@ function createRoomLayout(
     FLOOR_WORLD_Y + roomHeight / 2,
     roomCenterZ,
   ] as const;
+  const topCornerCameraTargetVector = new THREE.Vector3(
+    ...topCornerCameraTarget,
+  );
   const previousTopCornerCameraAnchor = new THREE.Vector3(
     -roomWidth / 2 + TOP_CORNER_CAMERA_CLEARANCE,
     topEdgeCameraY,
@@ -365,7 +371,7 @@ function createRoomLayout(
     .add(previousTopCornerCameraAnchor).y;
   const topCornerCameraDirection = topCornerCameraAnchor
     .clone()
-    .sub(new THREE.Vector3(...topCornerCameraTarget))
+    .sub(topCornerCameraTargetVector)
     .normalize();
   const topCornerCameraBackOffset =
     topCornerCameraDirection.y > CAMERA_BOUNDARY_EPSILON
@@ -380,6 +386,20 @@ function createRoomLayout(
     .multiplyScalar(topCornerCameraBackOffset)
     .add(topCornerCameraAnchor);
   topCornerCameraPosition.z += TOP_EDGE_CENTER_CAMERA_BACK_SHIFT;
+  const topCornerHorizontalRotation =
+    topCornerFocusWall === "wall-b"
+      ? -Math.PI / 2
+      : topCornerFocusWall === "wall-c"
+        ? Math.PI / 2
+        : 0;
+
+  topCornerCameraPosition
+    .sub(topCornerCameraTargetVector)
+    .applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      topCornerHorizontalRotation,
+    )
+    .add(topCornerCameraTargetVector);
   const topCornerCameraPositionTuple = [
     topCornerCameraPosition.x,
     topCornerCameraPosition.y,
@@ -449,15 +469,18 @@ function createCameraBounds(
   roomHalfWidth: number,
   occupiedWalls: WallBedSceneOccupiedWalls,
 ): CameraBounds {
+  const hasOpposingSideWallBeds =
+    occupiedWalls.wallB && occupiedWalls.wallC;
+
   return {
-    maxWorldX: occupiedWalls.wallB
+    maxWorldX: occupiedWalls.wallB && !hasOpposingSideWallBeds
       ? roomHalfWidth - CAMERA_WALL_CLEARANCE
       : Number.POSITIVE_INFINITY,
-    minWorldX: occupiedWalls.wallC
+    minWorldX: occupiedWalls.wallC && !hasOpposingSideWallBeds
       ? -roomHalfWidth + CAMERA_WALL_CLEARANCE
       : Number.NEGATIVE_INFINITY,
     minWorldY: CAMERA_MIN_WORLD_Y,
-    minWorldZ: occupiedWalls.wallA
+    minWorldZ: occupiedWalls.wallA && !hasOpposingSideWallBeds
       ? CAMERA_MIN_WORLD_Z
       : Number.NEGATIVE_INFINITY,
   };
@@ -748,7 +771,7 @@ function CameraControls({
   const transitionStartTarget = useRef(new THREE.Vector3(...cameraTarget));
   const transitionEndTarget = useRef(new THREE.Vector3(...cameraTarget));
   const currentTarget = useRef(new THREE.Vector3(...cameraTarget));
-  const shouldResetOnControlsEnd = useRef(false);
+  const shouldCheckDefaultSnapOnControlsEnd = useRef(false);
   const cameraBoundsRef = useRef(cameraBounds);
   const topCornerCameraMaxDistance = Math.max(
     0.45,
@@ -835,33 +858,49 @@ function CameraControls({
         orbitControls.update();
       }
 
-      shouldResetOnControlsEnd.current = !isTopCornerViewActiveRef.current;
+      shouldCheckDefaultSnapOnControlsEnd.current =
+        !isTopCornerViewActiveRef.current;
     };
-    const startCameraReset = () => {
+    const snapCameraToDefaultIfNearby = () => {
       if (
-        !shouldResetOnControlsEnd.current ||
+        !shouldCheckDefaultSnapOnControlsEnd.current ||
         isTopCornerViewActiveRef.current
       ) {
         return;
       }
 
-      shouldResetOnControlsEnd.current = false;
+      shouldCheckDefaultSnapOnControlsEnd.current = false;
+
+      const normalView = normalViewRef.current;
+      const defaultCameraDistance = normalView.position.distanceTo(
+        normalView.target,
+      );
+      const snapDistance =
+        defaultCameraDistance * CAMERA_DEFAULT_SNAP_DISTANCE_RATIO;
+
+      if (
+        camera.position.distanceToSquared(normalView.position) >
+        snapDistance * snapDistance
+      ) {
+        return;
+      }
 
       const wasDampingEnabled = orbitControls.enableDamping;
 
       orbitControls.enableDamping = false;
       orbitControls.update();
       orbitControls.enableDamping = wasDampingEnabled;
+
       startViewTransition(
-        normalViewRef.current.position,
-        normalViewRef.current.target,
+        normalView.position,
+        normalView.target,
       );
     };
 
     gl.domElement.addEventListener("pointerdown", handlePointerDown, {
       capture: true,
     });
-    orbitControls.addEventListener("end", startCameraReset);
+    orbitControls.addEventListener("end", snapCameraToDefaultIfNearby);
 
     controls.current = orbitControls;
 
@@ -869,7 +908,7 @@ function CameraControls({
       gl.domElement.removeEventListener("pointerdown", handlePointerDown, {
         capture: true,
       });
-      orbitControls.removeEventListener("end", startCameraReset);
+      orbitControls.removeEventListener("end", snapCameraToDefaultIfNearby);
       orbitControls.dispose();
       controls.current = null;
     };
@@ -883,6 +922,13 @@ function CameraControls({
     const normalView = normalViewRef.current;
     const topCornerView = topCornerViewRef.current;
     const orbitControls = controls.current;
+    const hasTopCornerViewChanged =
+      topCornerView.position.x !== topCornerCameraPosition[0] ||
+      topCornerView.position.y !== topCornerCameraPosition[1] ||
+      topCornerView.position.z !== topCornerCameraPosition[2] ||
+      topCornerView.target.x !== topCornerCameraTarget[0] ||
+      topCornerView.target.y !== topCornerCameraTarget[1] ||
+      topCornerView.target.z !== topCornerCameraTarget[2];
 
     normalView.position.set(...cameraInitialPosition);
     normalView.target.set(...cameraTarget);
@@ -893,7 +939,19 @@ function CameraControls({
     topCornerView.minDistance = topCornerCameraMinDistance;
     topCornerView.maxDistance = topCornerCameraMaxDistance;
 
-    if (!orbitControls || transitionProgress.current < 1) {
+    if (!orbitControls) {
+      return;
+    }
+
+    if (transitionProgress.current < 1) {
+      if (
+        isTopCornerViewActiveRef.current &&
+        hasTopCornerViewChanged
+      ) {
+        transitionEndPosition.current.copy(topCornerView.position);
+        transitionEndTarget.current.copy(topCornerView.target);
+      }
+
       return;
     }
 
@@ -903,7 +961,9 @@ function CameraControls({
       orbitControls.target.copy(topCornerView.target);
       updateTopCornerControlBoundaryAngles(orbitControls);
 
-      if (isCameraOutsideBounds(camera.position, cameraBounds)) {
+      if (hasTopCornerViewChanged) {
+        startViewTransition(topCornerView.position, topCornerView.target);
+      } else if (isCameraOutsideBounds(camera.position, cameraBounds)) {
         startViewTransition(
           getConstrainedCameraPosition(
             camera.position,
@@ -944,7 +1004,7 @@ function CameraControls({
     const wasTopCornerViewActive = isTopCornerViewActiveRef.current;
 
     isTopCornerViewActiveRef.current = isTopCornerViewActive;
-    shouldResetOnControlsEnd.current = false;
+    shouldCheckDefaultSnapOnControlsEnd.current = false;
 
     if (!orbitControls || wasTopCornerViewActive === isTopCornerViewActive) {
       return;
@@ -1001,7 +1061,7 @@ function CameraControls({
         currentTarget.current.copy(controls.current.target);
         controls.current.object.lookAt(controls.current.target);
         controls.current.enabled = true;
-        shouldResetOnControlsEnd.current = false;
+        shouldCheckDefaultSnapOnControlsEnd.current = false;
         controls.current.update();
       }
 
@@ -1566,6 +1626,7 @@ export function WallBedScene({
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
+  topCornerFocusWall = "wall-a",
 }: WallBedSceneProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   const [sceneContentReady, setSceneContentReady] = useState(false);
@@ -1586,8 +1647,16 @@ export function WallBedScene({
         },
         fitBounds,
         normalViewFocusWall,
+        topCornerFocusWall,
       ),
-    [fitBounds, normalViewFocusWall, roomDepth, roomHeight, roomWidth],
+    [
+      fitBounds,
+      normalViewFocusWall,
+      roomDepth,
+      roomHeight,
+      roomWidth,
+      topCornerFocusWall,
+    ],
   );
   const cameraBounds = useMemo(
     () => createCameraBounds(roomLayout.roomHalfWidth, occupiedWalls),

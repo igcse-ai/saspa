@@ -1140,13 +1140,7 @@ function getWallBedTransform(
 }
 
 function getOccupiedBedWidth(bed: WallBedConfig) {
-  const doorClearance = bed.cabinets.some(
-    (cabinet) => isSideCabinet(cabinet) && cabinet.doorStyle === "full",
-  )
-    ? SIDE_CABINET_DOOR_CLEARANCE * 2
-    : 0;
-
-  return getBedAssemblyMetrics(bed).width + doorClearance;
+  return getBedAssemblyMetrics(bed).width;
 }
 
 function getVisualBedWidth(dimensions: WallBedDimensions) {
@@ -7433,6 +7427,7 @@ export function VerticalWallBedShowcase() {
           isTopCornerViewActive={isTopCornerViewActive}
           occupiedWalls={occupiedWalls}
           roomDimensions={safeRoomDimensions}
+          topCornerFocusWall={beds[0]?.wallId ?? "wall-a"}
           controls={
             <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
