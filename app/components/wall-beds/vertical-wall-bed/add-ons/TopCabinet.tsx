@@ -22,6 +22,8 @@ export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
 export const CABINET_TOP_LEVEL = 2.14;
 const TOP_CABINET_LABEL_HEIGHT = 0.18;
 
+type TopCabinetOuterSeparatorMode = "horizontal" | "none";
+
 type TopCabinetProps = {
   baseY: number;
   dimensions: VerticalWallBedDimensions;
@@ -29,6 +31,7 @@ type TopCabinetProps = {
   height: number;
   isOpen: boolean;
   label?: string;
+  outerSeparatorMode?: TopCabinetOuterSeparatorMode;
   positionX: number;
   preferredDoorHinge?: CabinetDoorHinge;
   separatorCount?: number;
@@ -60,6 +63,7 @@ export function TopCabinet({
   height,
   isOpen,
   label,
+  outerSeparatorMode,
   positionX,
   preferredDoorHinge,
   separatorCount,
@@ -90,6 +94,12 @@ export function TopCabinet({
   const interiorWidth = Math.max(0.04, width - panelThickness * 2);
   const interiorHeight = Math.max(0.04, height - panelThickness * 2);
   const resolvedSeparatorCount = separatorCount ?? (width >= 1 ? 1 : 0);
+  const horizontalSeparatorWidth = Math.max(
+    0.04,
+    (interiorWidth - panelThickness) / 2,
+  );
+  const horizontalSeparatorOffsetX =
+    (horizontalSeparatorWidth + panelThickness) / 2;
   const doorCount = resolvedSeparatorCount + 1;
   const doorGap = 0.004;
   const doorThickness = Math.min(0.012, panelThickness * 0.55);
@@ -138,22 +148,52 @@ export function TopCabinet({
         />
       ))}
 
-      {Array.from({ length: resolvedSeparatorCount }, (_, index) => (
-        <TopCabinetPanel
-          key={`top-cabinet-separator-${index}`}
-          args={[
-            panelThickness,
-            interiorHeight,
-            cabinet.depth - backThickness,
-          ]}
-          position={[
-            -width / 2 + (width * (index + 1)) / doorCount,
-            height / 2,
-            backThickness / 2,
-          ]}
-          texture={cabinetTexture}
-        />
-      ))}
+      {Array.from({ length: resolvedSeparatorCount }, (_, index) => {
+        const isOuterQuarterSeparator =
+          resolvedSeparatorCount === 3 && (index === 0 || index === 2);
+
+        if (isOuterQuarterSeparator && outerSeparatorMode === "none") {
+          return null;
+        }
+
+        if (isOuterQuarterSeparator && outerSeparatorMode === "horizontal") {
+          return (
+            <TopCabinetPanel
+              key={`top-cabinet-horizontal-separator-${index}`}
+              args={[
+                horizontalSeparatorWidth,
+                panelThickness,
+                cabinet.depth - backThickness,
+              ]}
+              position={[
+                index === 0
+                  ? -horizontalSeparatorOffsetX
+                  : horizontalSeparatorOffsetX,
+                height / 2,
+                backThickness / 2,
+              ]}
+              texture={cabinetTexture}
+            />
+          );
+        }
+
+        return (
+          <TopCabinetPanel
+            key={`top-cabinet-separator-${index}`}
+            args={[
+              panelThickness,
+              interiorHeight,
+              cabinet.depth - backThickness,
+            ]}
+            position={[
+              -width / 2 + (width * (index + 1)) / doorCount,
+              height / 2,
+              backThickness / 2,
+            ]}
+            texture={cabinetTexture}
+          />
+        );
+      })}
 
       {hasDoor
         ? Array.from({ length: doorCount }, (_, index) => {

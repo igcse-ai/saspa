@@ -1024,6 +1024,14 @@ function createCabinetAddOns(
         bed.orientation === "horizontal"
           ? CABINET_TOP_LEVEL - dimensions.cabinet.height
           : VERTICAL_TOP_CABINET_HEIGHT;
+      const outerSeparatorMode =
+        bed.orientation !== "horizontal"
+          ? undefined
+          : bed.size === "queen"
+            ? "none"
+            : bed.size === "single" || bed.size === "twin"
+              ? "horizontal"
+              : undefined;
       const topCabinetSpans = [
         {
           baseY: dimensions.cabinet.height,
@@ -1054,11 +1062,22 @@ function createCabinetAddOns(
               height={topCabinetHeight}
               isOpen={isOpen}
               label={index === 0 ? topCabinet.name : undefined}
+              outerSeparatorMode={outerSeparatorMode}
               positionX={span.positionX}
               preferredDoorHinge={span.preferredDoorHinge}
-              separatorCount={bed.orientation === "horizontal" ? 3 : undefined}
-              showHeightMeasurement={bed.orientation === "horizontal"}
-              showMeasurements={showMeasurements}
+              separatorCount={
+                bed.orientation === "horizontal"
+                  ? 3
+                  : index === 0
+                    ? bed.size === "queen"
+                      ? 3
+                      : bed.size === "twin"
+                        ? 2
+                        : 1
+                    : undefined
+              }
+              showHeightMeasurement
+              showMeasurements={showMeasurements && index === 0}
               width={span.width}
               woodTextureUrl={woodTextureUrl}
             />
@@ -4573,7 +4592,7 @@ function CabinetSwapControl({
     <div
       ref={rootRef}
       className={`absolute right-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2 ${
-        isOpen ? "z-[1200]" : "z-20"
+        isOpen ? "z-[1200]" : "z-10"
       }`}
     >
       <button
