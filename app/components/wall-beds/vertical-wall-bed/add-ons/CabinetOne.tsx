@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BeveledBoxGeometry } from "../../geometry";
 import {
+  CabinetMeasurementGuide,
   MeasurementLabel,
   type LabelTextureStyle,
 } from "../VerticalWallBed";
@@ -12,27 +13,46 @@ import {
   VERTICAL_WALL_BED_ASSETS,
   type VerticalWallBedDimensions,
 } from "../constants";
+import {
+  CabinetDoorHandle,
+  type CabinetDoorHinge,
+  CabinetDoorPivot,
+} from "./CabinetDoorHandle";
 
 const CABINET_LABEL_TEXTURE_STYLE = {
-  canvasHeight: 96,
+  canvasHeight: 120,
   canvasWidth: 360,
-  fontSize: 40,
-  lineWidth: 4,
-  radius: 24,
-  rectInsetX: 20,
-  rectInsetY: 17,
+  fontSize: 48,
+  lineWidth: 5,
+  radius: 28,
+  rectInsetX: 19,
+  rectInsetY: 21,
 } as const satisfies LabelTextureStyle;
-const CABINET_LABEL_SCALE = [0.6, 0.165, 1] as const;
+const CABINET_LABEL_SCALE = [0.54, 0.18, 1] as const;
 
 export const CABINET_ONE_HEIGHT = 2.14;
 
 const INTERNAL_SHELF_COUNT = 4;
 const HANGER_DROP_FROM_INTERIOR_ROOF = 0.15;
 const HANGER_RADIUS = 0.009;
-const CLOTHES_HANGER_DROP_BELOW_ROD = 0.027;
+const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
+const CLOTHES_HANGER_HEIGHT_SCALE = 0.19 / 0.17;
+const CLOTHES_HANGER_TUBE_RADIUS = 0.003;
+const CLOTHES_HANGER_DROP_BELOW_ROD =
+  0.027 * CLOTHES_HANGER_HEIGHT_SCALE;
 const WIDE_HANGER_X_OFFSET_RATIO = 0.22;
 const createClothesHangerPoint = (x: number, y: number) =>
-  new THREE.Vector3(x, y, 0);
+  new THREE.Vector3(
+    x * CLOTHES_HANGER_WIDTH_SCALE,
+    y * CLOTHES_HANGER_HEIGHT_SCALE,
+    0,
+  );
+const createClothesHangerHookPoint = (x: number, y: number) =>
+  new THREE.Vector3(
+    x * CLOTHES_HANGER_HEIGHT_SCALE,
+    y * CLOTHES_HANGER_HEIGHT_SCALE,
+    0,
+  );
 const CLOTHES_HANGER_FRAME_CURVE = (() => {
   const curve = new THREE.CurvePath<THREE.Vector3>();
   const neck = createClothesHangerPoint(0, -0.035);
@@ -65,19 +85,19 @@ const CLOTHES_HANGER_FRAME_CURVE = (() => {
 })();
 const CLOTHES_HANGER_HOOK_CURVE = new THREE.CatmullRomCurve3(
   [
-    createClothesHangerPoint(0, -0.035),
-    createClothesHangerPoint(0, -0.02),
-    createClothesHangerPoint(0.01, -0.01),
-    createClothesHangerPoint(0.02, -0.002),
-    createClothesHangerPoint(0.023, 0.012),
-    createClothesHangerPoint(0.022, 0.025),
-    createClothesHangerPoint(0.016, 0.034),
-    createClothesHangerPoint(0.005, 0.039),
-    createClothesHangerPoint(-0.008, 0.04),
-    createClothesHangerPoint(-0.021, 0.035),
-    createClothesHangerPoint(-0.03, 0.027),
-    createClothesHangerPoint(-0.035, 0.016),
-    createClothesHangerPoint(-0.035, 0.005),
+    createClothesHangerHookPoint(0, -0.035),
+    createClothesHangerHookPoint(0, -0.02),
+    createClothesHangerHookPoint(0.01, -0.01),
+    createClothesHangerHookPoint(0.02, -0.002),
+    createClothesHangerHookPoint(0.023, 0.012),
+    createClothesHangerHookPoint(0.022, 0.025),
+    createClothesHangerHookPoint(0.016, 0.034),
+    createClothesHangerHookPoint(0.005, 0.039),
+    createClothesHangerHookPoint(-0.008, 0.04),
+    createClothesHangerHookPoint(-0.021, 0.035),
+    createClothesHangerHookPoint(-0.03, 0.027),
+    createClothesHangerHookPoint(-0.035, 0.016),
+    createClothesHangerHookPoint(-0.035, 0.005),
   ],
   false,
   "catmullrom",
@@ -88,8 +108,12 @@ export type CabinetVariant = "cabinet-1" | "cabinet-2" | "cabinet-3";
 
 type CabinetProps = {
   dimensions: VerticalWallBedDimensions;
+  doorHinge: CabinetDoorHinge;
+  hasDoor: boolean;
+  isOpen: boolean;
   label: string;
   positionX: number;
+  showMeasurements: boolean;
   variant: CabinetVariant;
   width: number;
   woodTextureUrl: string;
@@ -125,7 +149,13 @@ function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
     <group position={position}>
       <mesh castShadow receiveShadow>
         <tubeGeometry
-          args={[CLOTHES_HANGER_FRAME_CURVE, 112, 0.004, 12, true]}
+          args={[
+            CLOTHES_HANGER_FRAME_CURVE,
+            112,
+            CLOTHES_HANGER_TUBE_RADIUS,
+            12,
+            true,
+          ]}
         />
         <meshStandardMaterial
           color="#55595b"
@@ -135,7 +165,13 @@ function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
       </mesh>
       <mesh castShadow receiveShadow>
         <tubeGeometry
-          args={[CLOTHES_HANGER_HOOK_CURVE, 80, 0.004, 12, false]}
+          args={[
+            CLOTHES_HANGER_HOOK_CURVE,
+            80,
+            CLOTHES_HANGER_TUBE_RADIUS,
+            12,
+            false,
+          ]}
         />
         <meshStandardMaterial
           color="#55595b"
@@ -149,8 +185,12 @@ function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
 
 export function Cabinet({
   dimensions,
+  doorHinge,
+  hasDoor,
+  isOpen,
   label,
   positionX,
+  showMeasurements,
   variant,
   width,
   woodTextureUrl,
@@ -195,7 +235,7 @@ export function Cabinet({
   const shelfYs =
     variant === "cabinet-1"
       ? allShelfYs
-      : variant === "cabinet-2"
+      : variant === "cabinet-3"
         ? allShelfYs.slice(0, 2)
         : [];
   const hangerXs =
@@ -211,6 +251,17 @@ export function Cabinet({
   const footerPanelInset = 0.04;
   const footerPanelZ =
     cabinet.depth / 2 - footerPanelInset - panelThickness / 2;
+  const doorGap = 0.004;
+  const doorThickness = Math.min(0.012, panelThickness * 0.55);
+  const doorWidth = Math.max(0.04, width - doorGap * 2);
+  const doorHeight = cabinetHeight - doorGap * 2;
+  const doorZ = cabinet.depth / 2 + doorThickness / 2;
+  const doorHingeX =
+    doorHinge === "left" ? -width / 2 + doorGap : width / 2 - doorGap;
+  const doorCenterFromHinge =
+    doorHinge === "left" ? doorWidth / 2 : -doorWidth / 2;
+  const doorHandleX =
+    doorHinge === "left" ? doorWidth - 0.05 : -doorWidth + 0.05;
 
   useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);
 
@@ -297,8 +348,42 @@ export function Cabinet({
         <meshStandardMaterial map={cabinetTexture} roughness={0.82} />
       </mesh>
 
+      {hasDoor ? (
+        <CabinetDoorPivot
+          hinge={doorHinge}
+          isOpen={isOpen}
+          positionX={doorHingeX}
+          positionZ={doorZ}
+        >
+          <CabinetPanel
+            args={[doorWidth, doorHeight, doorThickness]}
+            position={[doorCenterFromHinge, cabinetHeight / 2, 0]}
+            texture={cabinetTexture}
+          />
+          <CabinetDoorHandle
+            positionX={doorHandleX}
+            positionY={cabinetHeight / 2}
+            surfaceZ={doorThickness / 2}
+          />
+        </CabinetDoorPivot>
+      ) : null}
+
+      {showMeasurements ? (
+        <CabinetMeasurementGuide
+          axis="x"
+          length={width}
+          linePosition={[0, cabinetHeight, cabinet.depth / 2]}
+          labelPosition={[
+            0,
+            cabinetHeight - 0.11,
+            cabinet.depth / 2 + 0.026,
+          ]}
+        />
+      ) : null}
+
       <MeasurementLabel
         color="#8ca084"
+        fitText
         position={[
           0,
           cabinetHeight + CABINET_LABEL_SCALE[1] / 2,

@@ -10,8 +10,9 @@ const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const LEG_THICKNESS = scaled(0.015);
-const LEG_FACE_WIDTH = scaled(0.06);
+const LEG_THICKNESS = scaled(0.01);
+const LEG_FACE_WIDTH = scaled(0.05);
+export const WALL_BED_LEG_FRAME_EDGE_INSET = scaled(0.09);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const ORIGINAL_HINGE_Z = scaled(0.13);
@@ -64,10 +65,15 @@ export type WallBedCabinetPlacement =
   (typeof WALL_BED_CABINET_PLACEMENT_OPTIONS)[number]["id"];
 
 export const WALL_BED_CABINET_OPTIONS = [
-  { id: "cabinet-1", label: "Cabinet 1" },
-  { id: "cabinet-2", label: "Cabinet 2" },
-  { id: "cabinet-3", label: "Cabinet 3" },
+  { id: "cabinet-1", label: "Shelf" },
+  { id: "cabinet-2", label: "Wardrobe" },
+  { id: "cabinet-3", label: "Armoire" },
 ] as const;
+
+export const TOP_WALL_BED_CABINET_OPTION = {
+  id: "top-cabinet",
+  label: "Top cabinet",
+} as const;
 
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);
@@ -107,7 +113,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       width: LEG_THICKNESS,
       depth: LEG_FACE_WIDTH,
       length: HINGE_Y - BED_PANEL_CENTER_Z,
-      yFromBedEnd: scaled(0.15),
+      frameEdgeInset: WALL_BED_LEG_FRAME_EDGE_INSET,
       mountOffsetZ: BED_PANEL_CENTER_Z,
     },
     handle: {

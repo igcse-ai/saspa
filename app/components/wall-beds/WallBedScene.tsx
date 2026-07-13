@@ -1121,31 +1121,36 @@ function drawWallLabelRoundRect(
 }
 
 function useWallLabelTexture(text: string) {
-  const texture = useMemo(() => {
+  const labelTexture = useMemo(() => {
     if (typeof document === "undefined") {
       return null;
     }
 
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
-    const width = 360;
-    const height = 112;
+    const height = 120;
 
     if (!context) {
       return null;
     }
 
+    const font = "700 48px Arial, sans-serif";
+
+    context.font = font;
+
+    const width = Math.ceil(context.measureText(text).width + (19 + 13) * 2);
+
     canvas.width = width;
     canvas.height = height;
     context.clearRect(0, 0, width, height);
-    drawWallLabelRoundRect(context, 18, 20, width - 36, height - 40, 26);
+    drawWallLabelRoundRect(context, 19, 21, width - 38, height - 42, 28);
     context.fillStyle = "rgba(253, 252, 248, 0.94)";
     context.fill();
     context.lineWidth = 5;
     context.strokeStyle = "#8ca084";
     context.stroke();
     context.fillStyle = "#22352b";
-    context.font = "700 44px Arial, sans-serif";
+    context.font = font;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(text, width / 2, height / 2 + 1);
@@ -1156,12 +1161,12 @@ function useWallLabelTexture(text: string) {
     nextTexture.anisotropy = 4;
     nextTexture.needsUpdate = true;
 
-    return nextTexture;
+    return { texture: nextTexture, width };
   }, [text]);
 
-  useEffect(() => () => texture?.dispose(), [texture]);
+  useEffect(() => () => labelTexture?.texture.dispose(), [labelTexture]);
 
-  return texture;
+  return labelTexture;
 }
 
 type WallLabelProps = {
@@ -1170,16 +1175,20 @@ type WallLabelProps = {
 };
 
 function WallLabel({ position, text }: WallLabelProps) {
-  const texture = useWallLabelTexture(text);
+  const labelTexture = useWallLabelTexture(text);
 
-  if (!texture) {
+  if (!labelTexture) {
     return null;
   }
 
   return (
-    <sprite position={position} scale={[0.54, 0.168, 1]} renderOrder={45}>
+    <sprite
+      position={position}
+      scale={[(0.18 * labelTexture.width) / 120, 0.18, 1]}
+      renderOrder={45}
+    >
       <spriteMaterial
-        map={texture}
+        map={labelTexture.texture}
         transparent
         depthTest={false}
         depthWrite={false}
@@ -1212,7 +1221,8 @@ function RoomSurfaces({
   const ceilingRailDepthCenter = CEILING_RAIL_DEPTH / 2;
   const ceilingRailHeightCenter = CEILING_RAIL_HEIGHT / 2;
   const labelInset = CEILING_RAIL_DEPTH + scaled(0.035);
-  const labelY = Math.max(roomHeight - scaled(0.42), roomHeight * 0.72);
+  const labelY =
+    Math.max(roomHeight - scaled(0.42), roomHeight * 0.72) + scaled(0.14);
   const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
   return (

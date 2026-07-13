@@ -20,8 +20,6 @@ import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
-  positionFromWallStart?: number;
-  positionGuideLevel?: number;
   dimensions?: VerticalWallBedDimensions;
   addOns?: VerticalWallBedAddOn[];
   label?: string;
@@ -44,9 +42,9 @@ const MEASUREMENT_COLORS = {
   height: "#16a34a",
   depth: "#2563eb",
   projection: "#7c3aed",
-  position: "#111111",
 } as const;
 const MEASUREMENT_LINE_THICKNESS = 0.012;
+const FITTED_LABEL_INNER_PADDING_X = 13;
 export type LabelTextureStyle = {
   canvasHeight: number;
   canvasWidth: number;
@@ -57,41 +55,29 @@ export type LabelTextureStyle = {
   rectInsetY: number;
 };
 const MEASUREMENT_LABEL_TEXTURE_STYLE = {
-  canvasHeight: 132,
-  canvasWidth: 420,
-  fontSize: 46,
-  lineWidth: 5,
-  radius: 32,
-  rectInsetX: 16,
-  rectInsetY: 22,
-} as const satisfies LabelTextureStyle;
-const PROJECTION_LABEL_TEXTURE_STYLE = {
-  ...MEASUREMENT_LABEL_TEXTURE_STYLE,
-  fontSize: 38,
-} as const satisfies LabelTextureStyle;
-const POSITION_LABEL_TEXTURE_STYLE = {
-  ...MEASUREMENT_LABEL_TEXTURE_STYLE,
-  fontSize: 41,
-} as const satisfies LabelTextureStyle;
-const BED_LABEL_TEXTURE_STYLE = {
-  canvasHeight: 104,
-  canvasWidth: 300,
-  fontSize: 46,
+  canvasHeight: 120,
+  canvasWidth: 360,
+  fontSize: 48,
   lineWidth: 5,
   radius: 28,
-  rectInsetX: 26,
-  rectInsetY: 18,
+  rectInsetX: 19,
+  rectInsetY: 21,
+} as const satisfies LabelTextureStyle;
+const BED_LABEL_TEXTURE_STYLE = {
+  canvasHeight: 120,
+  canvasWidth: 360,
+  fontSize: 48,
+  lineWidth: 5,
+  radius: 28,
+  rectInsetX: 19,
+  rectInsetY: 21,
 } as const satisfies LabelTextureStyle;
 
 type MeasurementAxis = "x" | "y" | "z";
-type MeasurementMode = "full" | "height-position" | "width-position";
+type MeasurementMode = "full" | "height" | "width";
 
 function formatMeasurementCentimeters(value: number) {
   return `${Number((value * 100).toFixed(1))} cm`;
-}
-
-function formatPositionMeasurementCentimeters(value: number) {
-  return `${Math.round(value * 100)} cm`;
 }
 
 function getLineGeometryArgs(
@@ -166,20 +152,31 @@ function useMeasurementLabelTexture(
   text: string,
   color: string,
   style: LabelTextureStyle,
+  fitText: boolean,
 ) {
-  const texture = useMemo(() => {
+  const labelTexture = useMemo(() => {
     if (typeof document === "undefined") {
       return null;
     }
 
     const canvas = document.createElement("canvas");
-    const width = style.canvasWidth;
-    const height = style.canvasHeight;
     const context = canvas.getContext("2d");
 
     if (!context) {
       return null;
     }
+
+    const font = `700 ${style.fontSize}px Arial, sans-serif`;
+
+    context.font = font;
+
+    const width = fitText
+      ? Math.ceil(
+          context.measureText(text).width +
+            (style.rectInsetX + FITTED_LABEL_INNER_PADDING_X) * 2,
+        )
+      : style.canvasWidth;
+    const height = style.canvasHeight;
 
     canvas.width = width;
     canvas.height = height;
@@ -198,7 +195,7 @@ function useMeasurementLabelTexture(
     context.strokeStyle = color;
     context.stroke();
     context.fillStyle = "#22352b";
-    context.font = `700 ${style.fontSize}px Arial, sans-serif`;
+    context.font = font;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(text, width / 2, height / 2 + 1);
@@ -209,9 +206,10 @@ function useMeasurementLabelTexture(
     nextTexture.anisotropy = 4;
     nextTexture.needsUpdate = true;
 
-    return nextTexture;
+    return { texture: nextTexture, width };
   }, [
     color,
+    fitText,
     style.canvasHeight,
     style.canvasWidth,
     style.fontSize,
@@ -224,16 +222,17 @@ function useMeasurementLabelTexture(
 
   useEffect(
     () => () => {
-      texture?.dispose();
+      labelTexture?.texture.dispose();
     },
-    [texture],
+    [labelTexture],
   );
 
-  return texture;
+  return labelTexture;
 }
 
 type MeasurementLabelProps = {
   color: string;
+  fitText?: boolean;
   position: readonly [number, number, number];
   renderOrder?: number;
   scale?: readonly [number, number, number];
@@ -243,22 +242,31 @@ type MeasurementLabelProps = {
 
 export function MeasurementLabel({
   color,
+  fitText = true,
   position,
   renderOrder = 30,
-  scale = [0.64, 0.2, 1],
+  scale = [0.54, 0.18, 1],
   style = MEASUREMENT_LABEL_TEXTURE_STYLE,
   text,
 }: MeasurementLabelProps) {
-  const texture = useMeasurementLabelTexture(text, color, style);
+  const labelTexture = useMeasurementLabelTexture(text, color, style, fitText);
 
-  if (!texture) {
+  if (!labelTexture) {
     return null;
   }
 
+  const resolvedScale = fitText
+    ? ([
+        (scale[1] * labelTexture.width) / style.canvasHeight,
+        scale[1],
+        scale[2],
+      ] as const)
+    : scale;
+
   return (
-    <sprite position={position} scale={scale} renderOrder={renderOrder}>
+    <sprite position={position} scale={resolvedScale} renderOrder={renderOrder}>
       <spriteMaterial
-        map={texture}
+        map={labelTexture.texture}
         transparent
         depthTest={false}
         depthWrite={false}
@@ -280,9 +288,10 @@ function BedNameLabel({ dimensions, label }: BedNameLabelProps) {
   return (
     <MeasurementLabel
       color="#8ca084"
+      fitText
       position={[0, labelY, labelZ]}
       renderOrder={35}
-      scale={[0.56, 0.165, 1]}
+      scale={[0.54, 0.18, 1]}
       style={BED_LABEL_TEXTURE_STYLE}
       text={label}
     />
@@ -429,6 +438,41 @@ function BedFrame({
         </mesh>
       ) : null}
     </group>
+  );
+}
+
+type CabinetMeasurementGuideProps = {
+  axis: Extract<MeasurementAxis, "x" | "y">;
+  length: number;
+  linePosition: readonly [number, number, number];
+  labelPosition: readonly [number, number, number];
+};
+
+export function CabinetMeasurementGuide({
+  axis,
+  length,
+  linePosition,
+  labelPosition,
+}: CabinetMeasurementGuideProps) {
+  const isWidth = axis === "x";
+  const color = isWidth
+    ? MEASUREMENT_COLORS.width
+    : MEASUREMENT_COLORS.height;
+
+  return (
+    <>
+      <MeasurementLine
+        axis={axis}
+        color={color}
+        length={length}
+        position={linePosition}
+      />
+      <MeasurementLabel
+        color={color}
+        position={labelPosition}
+        text={formatMeasurementCentimeters(length)}
+      />
+    </>
   );
 }
 
@@ -725,97 +769,53 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
 
 type MeasurementGuidesProps = VerticalWallBedDimensionsProps & {
   measurementMode: MeasurementMode;
-  positionFromWallStart?: number;
-  positionGuideLevel?: number;
 };
 
 function MeasurementGuides({
   dimensions,
   measurementMode,
-  positionFromWallStart,
-  positionGuideLevel = 0,
 }: MeasurementGuidesProps) {
   const { bed, cabinet, hinge } = dimensions;
-  const frontZ = cabinet.depth / 2 + 0.026;
+  const frontZ = cabinet.depth / 2;
   const cabinetBackZ = -cabinet.depth / 2;
-  const rightSideX = cabinet.width / 2 + 0.042;
-  const leftSideX = -cabinet.width / 2 - 0.042;
-  const widthLineY = cabinet.height + 0.055;
+  const rightSideX = cabinet.width / 2;
+  const leftSideX = -cabinet.width / 2;
+  const widthLineY = cabinet.height;
   const depthLineY = cabinet.height / 2;
   const projectionEndZ = hinge.z + bed.length - bed.pivotOffsetY;
   const projectionLength = projectionEndZ - cabinetBackZ;
-  const projectionLineX = rightSideX + 0.055;
-  const projectionLineY = 0.04;
+  const projectionLineX = rightSideX;
+  const projectionLineY = 0;
   const projectionLineZ = cabinetBackZ + projectionLength / 2;
-  const positionLineY = cabinet.height + 0.22 + positionGuideLevel * 0.2;
-  const positionLineZ = cabinetBackZ - 0.035;
-  const positionGuideLength = positionFromWallStart ?? 0;
-  const hasPositionGuide = positionGuideLength > 0.005;
   const showDepthMeasurement = measurementMode === "full";
   const showHeightMeasurement =
-    measurementMode === "full" || measurementMode === "height-position";
+    measurementMode === "full" || measurementMode === "height";
   const showProjectionMeasurement = measurementMode === "full";
   const showWidthMeasurement =
-    measurementMode === "full" || measurementMode === "width-position";
+    measurementMode === "full" || measurementMode === "width";
 
   return (
     <group>
-      {hasPositionGuide ? (
-        <>
-          <MeasurementLine
-            axis="x"
-            color={MEASUREMENT_COLORS.position}
-            length={positionGuideLength}
-            position={[
-              -cabinet.width / 2 - positionGuideLength / 2,
-              positionLineY,
-              positionLineZ,
-            ]}
-          />
-          <MeasurementLabel
-            color={MEASUREMENT_COLORS.position}
-            position={[
-              -cabinet.width / 2 - positionGuideLength / 2,
-              positionLineY + 0.13,
-              positionLineZ + 0.026,
-            ]}
-            scale={[0.78, 0.22, 1]}
-            style={POSITION_LABEL_TEXTURE_STYLE}
-            text={`Position ${formatPositionMeasurementCentimeters(positionGuideLength)}`}
-          />
-        </>
-      ) : null}
-
       {showWidthMeasurement ? (
-        <>
-          <MeasurementLine
-            axis="x"
-            color={MEASUREMENT_COLORS.width}
-            length={cabinet.width}
-            position={[0, widthLineY, frontZ]}
-          />
-          <MeasurementLabel
-            color={MEASUREMENT_COLORS.width}
-            position={[0, widthLineY - 0.11, frontZ + 0.026]}
-            text={`Width ${formatMeasurementCentimeters(cabinet.width)}`}
-          />
-        </>
+        <CabinetMeasurementGuide
+          axis="x"
+          length={cabinet.width}
+          linePosition={[0, widthLineY, frontZ]}
+          labelPosition={[0, widthLineY - 0.11, frontZ + 0.026]}
+        />
       ) : null}
 
       {showHeightMeasurement ? (
-        <>
-          <MeasurementLine
-            axis="y"
-            color={MEASUREMENT_COLORS.height}
-            length={cabinet.height}
-            position={[leftSideX, cabinet.height / 2, frontZ]}
-          />
-          <MeasurementLabel
-            color={MEASUREMENT_COLORS.height}
-            position={[leftSideX - 0.15, cabinet.height / 2, frontZ + 0.026]}
-            text={`Height ${formatMeasurementCentimeters(cabinet.height)}`}
-          />
-        </>
+        <CabinetMeasurementGuide
+          axis="y"
+          length={cabinet.height}
+          linePosition={[leftSideX, cabinet.height / 2, frontZ]}
+          labelPosition={[
+            leftSideX + 0.15,
+            cabinet.height / 2,
+            frontZ + 0.026,
+          ]}
+        />
       ) : null}
 
       {showDepthMeasurement ? (
@@ -828,8 +828,8 @@ function MeasurementGuides({
           />
           <MeasurementLabel
             color={MEASUREMENT_COLORS.depth}
-            position={[rightSideX + 0.18, depthLineY + 0.1, 0]}
-            text={`Depth ${formatMeasurementCentimeters(cabinet.depth)}`}
+            position={[rightSideX - 0.18, depthLineY + 0.1, 0]}
+            text={formatMeasurementCentimeters(cabinet.depth)}
           />
         </>
       ) : null}
@@ -845,13 +845,11 @@ function MeasurementGuides({
           <MeasurementLabel
             color={MEASUREMENT_COLORS.projection}
             position={[
-              projectionLineX + 0.24,
+              projectionLineX - 0.24,
               projectionLineY + 0.12,
               projectionLineZ,
             ]}
-            scale={[0.86, 0.22, 1]}
-            style={PROJECTION_LABEL_TEXTURE_STYLE}
-            text={`Projection ${formatMeasurementCentimeters(projectionLength)}`}
+            text={formatMeasurementCentimeters(projectionLength)}
           />
         </>
       ) : null}
@@ -861,8 +859,6 @@ function MeasurementGuides({
 
 export function VerticalWallBed({
   isOpen,
-  positionFromWallStart,
-  positionGuideLevel = 0,
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
   addOns = [],
   label,
@@ -890,7 +886,9 @@ export function VerticalWallBed({
   };
   const resolvedMeasurementMode =
     measurementMode ??
-    (showExtendedMeasurements === false ? "width-position" : "full");
+    (showExtendedMeasurements === false ? "width" : "full");
+  const bedFrameEndY = bed.length - bed.pivotOffsetY;
+  const legMountY = bedFrameEndY - leg.frameEdgeInset;
 
   return (
     <group>
@@ -899,8 +897,6 @@ export function VerticalWallBed({
         <MeasurementGuides
           dimensions={dimensions}
           measurementMode={resolvedMeasurementMode}
-          positionFromWallStart={positionFromWallStart}
-          positionGuideLevel={positionGuideLevel}
         />
       ) : null}
 
@@ -913,14 +909,13 @@ export function VerticalWallBed({
         <Mattress dimensions={dimensions} />
         {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
         <Handle dimensions={dimensions} />
-
         {[-1, 1].map((side) => (
           <group
             key={`leg-${side}`}
             ref={side === -1 ? leftLeg : rightLeg}
             position={[
               side * (bed.width / 2 + leg.width / 2),
-              bed.length - bed.pivotOffsetY - leg.yFromBedEnd,
+              legMountY,
               leg.mountOffsetZ,
             ]}
           >

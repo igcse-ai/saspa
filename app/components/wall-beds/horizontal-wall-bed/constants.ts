@@ -3,6 +3,7 @@ import type {
   VerticalWallBedDimensions,
   VerticalWallBedSize,
 } from "../vertical-wall-bed/constants";
+import { WALL_BED_LEG_FRAME_EDGE_INSET } from "../vertical-wall-bed/constants";
 
 const MODEL_SCALE = 1;
 const PREVIOUS_MODEL_SCALE = 0.6;
@@ -15,8 +16,8 @@ const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const LEG_THICKNESS = scaled(0.015);
-const LEG_FACE_WIDTH = scaled(0.06);
+const LEG_THICKNESS = scaled(0.01);
+const LEG_FACE_WIDTH = scaled(0.05);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.23);
 const ORIGINAL_HINGE_Z = scaled(0.13);
@@ -81,7 +82,7 @@ function createHorizontalWallBedDimensions(
       width: LEG_THICKNESS,
       depth: LEG_FACE_WIDTH,
       length: HINGE_Y - BED_PANEL_CENTER_Z,
-      yFromBedEnd: scaled(0.1),
+      frameEdgeInset: WALL_BED_LEG_FRAME_EDGE_INSET,
       mountOffsetZ: BED_PANEL_CENTER_Z,
     },
     handle: {

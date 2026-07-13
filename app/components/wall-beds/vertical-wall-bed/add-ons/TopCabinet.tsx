@@ -1,0 +1,233 @@
+"use client";
+
+import { useLoader } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { BeveledBoxGeometry } from "../../geometry";
+import {
+  CabinetMeasurementGuide,
+  MeasurementLabel,
+} from "../VerticalWallBed";
+import {
+  VERTICAL_WALL_BED_ASSETS,
+  type VerticalWallBedDimensions,
+} from "../constants";
+import {
+  CabinetDoorHandle,
+  type CabinetDoorHinge,
+  CabinetDoorPivot,
+} from "./CabinetDoorHandle";
+
+export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
+export const CABINET_TOP_LEVEL = 2.14;
+const TOP_CABINET_LABEL_HEIGHT = 0.18;
+
+type TopCabinetProps = {
+  baseY: number;
+  dimensions: VerticalWallBedDimensions;
+  hasDoor: boolean;
+  height: number;
+  isOpen: boolean;
+  label?: string;
+  positionX: number;
+  preferredDoorHinge?: CabinetDoorHinge;
+  separatorCount?: number;
+  showHeightMeasurement: boolean;
+  showMeasurements: boolean;
+  width: number;
+  woodTextureUrl: string;
+};
+
+type TopCabinetPanelProps = {
+  args: readonly [number, number, number];
+  position: readonly [number, number, number];
+  texture: THREE.Texture;
+};
+
+function TopCabinetPanel({ args, position, texture }: TopCabinetPanelProps) {
+  return (
+    <mesh castShadow receiveShadow position={position}>
+      <BeveledBoxGeometry args={args} />
+      <meshStandardMaterial map={texture} roughness={0.78} />
+    </mesh>
+  );
+}
+
+export function TopCabinet({
+  baseY,
+  dimensions,
+  hasDoor,
+  height,
+  isOpen,
+  label,
+  positionX,
+  preferredDoorHinge,
+  separatorCount,
+  showHeightMeasurement,
+  showMeasurements,
+  width,
+  woodTextureUrl,
+}: TopCabinetProps) {
+  const { cabinet } = dimensions;
+  const loadedTexture = useLoader(THREE.TextureLoader, woodTextureUrl);
+  const cabinetTexture = useMemo(() => {
+    const texture = loadedTexture.clone();
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+  }, [loadedTexture]);
+  const panelThickness = Math.min(cabinet.rail, width * 0.12, height * 0.12);
+  const backThickness = Math.min(
+    cabinet.backPlankDepth,
+    cabinet.depth * 0.16,
+  );
+  const interiorWidth = Math.max(0.04, width - panelThickness * 2);
+  const interiorHeight = Math.max(0.04, height - panelThickness * 2);
+  const resolvedSeparatorCount = separatorCount ?? (width >= 1 ? 1 : 0);
+  const doorCount = resolvedSeparatorCount + 1;
+  const doorGap = 0.004;
+  const doorThickness = Math.min(0.012, panelThickness * 0.55);
+  const doorSectionWidth = width / doorCount;
+  const doorWidth = Math.max(0.04, doorSectionWidth - doorGap * 2);
+  const doorHeight = height - doorGap * 2;
+  const doorZ = cabinet.depth / 2 + doorThickness / 2;
+
+  useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);
+
+  return (
+    <group position={[positionX, baseY, 0]}>
+      <TopCabinetPanel
+        args={[interiorWidth, interiorHeight, backThickness]}
+        position={[
+          0,
+          height / 2,
+          -cabinet.depth / 2 + backThickness / 2,
+        ]}
+        texture={cabinetTexture}
+      />
+
+      {[-1, 1].map((side) => (
+        <TopCabinetPanel
+          key={`top-cabinet-side-${side}`}
+          args={[panelThickness, height, cabinet.depth]}
+          position={[
+            side * (width / 2 - panelThickness / 2),
+            height / 2,
+            0,
+          ]}
+          texture={cabinetTexture}
+        />
+      ))}
+
+      {[-1, 1].map((edge) => (
+        <TopCabinetPanel
+          key={`top-cabinet-horizontal-${edge}`}
+          args={[width, panelThickness, cabinet.depth]}
+          position={[
+            0,
+            edge < 0 ? panelThickness / 2 : height - panelThickness / 2,
+            0,
+          ]}
+          texture={cabinetTexture}
+        />
+      ))}
+
+      {Array.from({ length: resolvedSeparatorCount }, (_, index) => (
+        <TopCabinetPanel
+          key={`top-cabinet-separator-${index}`}
+          args={[
+            panelThickness,
+            interiorHeight,
+            cabinet.depth - backThickness,
+          ]}
+          position={[
+            -width / 2 + (width * (index + 1)) / doorCount,
+            height / 2,
+            backThickness / 2,
+          ]}
+          texture={cabinetTexture}
+        />
+      ))}
+
+      {hasDoor
+        ? Array.from({ length: doorCount }, (_, index) => {
+            const hinge: CabinetDoorHinge =
+              preferredDoorHinge ??
+              (index % 2 === 0 ? "left" : "right");
+            const sectionLeft = -width / 2 + doorSectionWidth * index;
+            const sectionRight = sectionLeft + doorSectionWidth;
+            const hingeX =
+              hinge === "left"
+                ? sectionLeft + doorGap
+                : sectionRight - doorGap;
+            const doorCenterFromHinge =
+              hinge === "left" ? doorWidth / 2 : -doorWidth / 2;
+            const handleX =
+              hinge === "left" ? doorWidth - 0.05 : -doorWidth + 0.05;
+
+            return (
+              <CabinetDoorPivot
+                key={`top-cabinet-door-${index}`}
+                hinge={hinge}
+                isOpen={isOpen}
+                positionX={hingeX}
+                positionZ={doorZ}
+              >
+                <TopCabinetPanel
+                  args={[doorWidth, doorHeight, doorThickness]}
+                  position={[doorCenterFromHinge, height / 2, 0]}
+                  texture={cabinetTexture}
+                />
+                <CabinetDoorHandle
+                  positionX={handleX}
+                  positionY={height / 2}
+                  surfaceZ={doorThickness / 2}
+                />
+              </CabinetDoorPivot>
+            );
+          })
+        : null}
+
+      {label ? (
+        <MeasurementLabel
+          color="#8ca084"
+          position={[
+            0,
+            CABINET_TOP_LEVEL - baseY + TOP_CABINET_LABEL_HEIGHT / 2,
+            cabinet.depth / 2 + 0.045,
+          ]}
+          renderOrder={34}
+          text={label}
+        />
+      ) : null}
+
+      {showMeasurements ? (
+        showHeightMeasurement ? (
+          <CabinetMeasurementGuide
+            axis="y"
+            length={height}
+            linePosition={[-width / 2, height / 2, cabinet.depth / 2]}
+            labelPosition={[
+              -width / 2 + 0.15,
+              height / 2,
+              cabinet.depth / 2 + 0.026,
+            ]}
+          />
+        ) : (
+          <CabinetMeasurementGuide
+            axis="x"
+            length={width}
+            linePosition={[0, height, cabinet.depth / 2]}
+            labelPosition={[0, height - 0.11, cabinet.depth / 2 + 0.026]}
+          />
+        )
+      ) : null}
+    </group>
+  );
+}
