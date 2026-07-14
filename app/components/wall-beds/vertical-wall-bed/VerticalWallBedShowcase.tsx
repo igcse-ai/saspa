@@ -114,6 +114,7 @@ const ROOM_LAYOUT_CENTER_FRACTIONS = [
 ] as const;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
 const OPEN_DROPDOWN_SCROLL_PADDING_PX = 12;
+const TEXTURE_PALETTE_PREFERRED_MAX_HEIGHT_PX = 352;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 const MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT = 40;
@@ -378,7 +379,9 @@ function MeasurementVisibilityToggle({
 
 type MeasurementControlsProps = {
   isMeasurementsChecked: boolean;
+  isTopCornerViewActive: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
+  onToggleTopCornerView: () => void;
 };
 type MobileCanvasResizeState = {
   pointerId: number;
@@ -389,14 +392,23 @@ type MobileCanvasResizeState = {
 
 function MeasurementControls({
   isMeasurementsChecked,
+  isTopCornerViewActive,
   onMeasurementChange,
+  onToggleTopCornerView,
 }: MeasurementControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] items-center px-1 desktop-landscape:max-w-[36rem]">
+    <div className="flex w-full max-w-[32rem] items-center justify-between gap-2 px-1 desktop-landscape:max-w-[36rem]">
       <MeasurementVisibilityToggle
         isChecked={isMeasurementsChecked}
         onChange={onMeasurementChange}
       />
+      <div className="shrink-0 desktop-landscape:hidden">
+        <TopCornerCameraButton
+          compact
+          isActive={isTopCornerViewActive}
+          onToggle={onToggleTopCornerView}
+        />
+      </div>
     </div>
   );
 }
@@ -820,6 +832,44 @@ function scrollOpenDropdownIntoView(dropdown: HTMLElement | null) {
 
       return;
     }
+
+    if (topOverflow > 0) {
+      smoothlyScrollContainerBy(scrollContainer, -Math.ceil(topOverflow));
+    }
+  });
+}
+
+function scrollOpenFloatingDropdownAboveIntoView(
+  trigger: HTMLElement | null,
+  dropdown: HTMLElement | null,
+  maximumDropdownHeight: number,
+) {
+  if (!trigger || !dropdown || typeof window === "undefined") {
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    if (!trigger.isConnected || !dropdown.isConnected) {
+      return;
+    }
+
+    const scrollContainer = getNearestVerticalScrollContainer(trigger);
+
+    if (!scrollContainer) {
+      return;
+    }
+
+    const triggerBounds = trigger.getBoundingClientRect();
+    const containerBounds = scrollContainer.getBoundingClientRect();
+    const dropdownHeight = Math.min(
+      dropdown.scrollHeight,
+      maximumDropdownHeight,
+    );
+    const intendedDropdownTop = triggerBounds.top - dropdownHeight - 8;
+    const topOverflow =
+      containerBounds.top +
+      OPEN_DROPDOWN_SCROLL_PADDING_PX -
+      intendedDropdownTop;
 
     if (topOverflow > 0) {
       smoothlyScrollContainerBy(scrollContainer, -Math.ceil(topOverflow));
@@ -3674,6 +3724,7 @@ function WallSelectorDropdown({
 }: WallSelectorDropdownProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const selectedLabel = getWallLabel(value);
   const closeDropdown = useCallback(() => {
@@ -3685,6 +3736,8 @@ function WallSelectorDropdown({
     if (!isOpen) {
       return;
     }
+
+    scrollOpenDropdownIntoView(dropdownRef.current);
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -3747,6 +3800,7 @@ function WallSelectorDropdown({
 
       {isOpen ? (
         <div
+          ref={dropdownRef}
           className="absolute bottom-[calc(100%+0.45rem)] left-0 z-[1200] w-32 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
           role="listbox"
           aria-label={`${bedName} wall options`}
@@ -4109,7 +4163,7 @@ function TexturePicker({
 
     const viewportPadding = FLOATING_DROPDOWN_VIEWPORT_PADDING_PX;
     const paletteWidth = 224;
-    const preferredMaxHeight = 352;
+    const preferredMaxHeight = TEXTURE_PALETTE_PREFERRED_MAX_HEIGHT_PX;
     const buttonBounds = button.getBoundingClientRect();
     const spaceAbove = buttonBounds.top - viewportPadding;
     const paletteContentHeight =
@@ -4142,6 +4196,11 @@ function TexturePicker({
   useLayoutEffect(() => {
     if (isOpen) {
       updatePalettePosition();
+      scrollOpenFloatingDropdownAboveIntoView(
+        buttonRef.current,
+        paletteRef.current,
+        TEXTURE_PALETTE_PREFERRED_MAX_HEIGHT_PX,
+      );
     }
   }, [isOpen, updatePalettePosition]);
 
@@ -8083,7 +8142,7 @@ export function VerticalWallBedShowcase() {
           primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
           controls={
-            <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
+            <div className="pointer-events-auto hidden w-[clamp(9.75rem,27cqw,13.75rem)] desktop-landscape:block">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
             </div>
           }
@@ -8166,14 +8225,8 @@ export function VerticalWallBedShowcase() {
                     text="Room dimensions"
                   />
                 </h2>
-                <div className="shrink-0 desktop-landscape:hidden">
-                  <TopCornerCameraButton
-                    compact
-                    isActive={isTopCornerViewActive}
-                    onToggle={() =>
-                      setIsTopCornerViewActive((isActive) => !isActive)
-                    }
-                  />
+                <div className="w-[clamp(9.75rem,27cqw,13.75rem)] shrink-0 desktop-landscape:hidden">
+                  <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
                 </div>
               </div>
               <RoomDimensionControls
@@ -8189,7 +8242,11 @@ export function VerticalWallBedShowcase() {
               />
               <MeasurementControls
                 isMeasurementsChecked={showMeasurements}
+                isTopCornerViewActive={isTopCornerViewActive}
                 onMeasurementChange={setShowMeasurements}
+                onToggleTopCornerView={() =>
+                  setIsTopCornerViewActive((isActive) => !isActive)
+                }
               />
             </section>
 
