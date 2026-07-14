@@ -62,17 +62,24 @@ const ROOM_DIMENSION_INPUT_CLASS =
 const ROOM_DIMENSION_LABEL_CLASS =
   "mb-1 block px-0.5 font-sans text-[0.66rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-[0.8rem]";
 const BED_CONTROL_FIELD_CLASS =
-  "flex h-11 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc]";
+  "flex h-11 min-w-0 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc] sm:px-3";
 const BED_PARAMETER_LABEL_CLASS =
-  "block text-center font-sans text-[0.66rem] font-bold leading-tight text-[#596d60] sm:text-xs";
+  "block min-w-0 whitespace-nowrap text-center font-sans text-[clamp(0.58rem,3vw,0.72rem)] font-bold leading-tight text-[#596d60] sm:text-xs";
 const BED_CARD_TITLE_CLASS =
   "font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]";
 const CABINET_CARD_TITLE_CLASS =
   "font-sans text-[0.9rem] font-bold leading-tight text-[#22352b]";
+const BED_CARD_TITLE_MAX_FONT_SIZE_PX = 15.2;
+const CABINET_CARD_TITLE_MAX_FONT_SIZE_PX = 14.4;
+const ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX = 16;
+const MOBILE_PRICE_LABEL_MAX_FONT_SIZE_PX = 12;
+const MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX = 20;
 const BED_OPTION_PALETTE_CLASS =
   "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
+const BED_TYPE_PILL_LABEL_MAX_FONT_SIZE_PX = 12;
+const MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 10.88;
 const OFFSET_INPUT_MAX_FONT_SIZE_PX = 16;
 const OFFSET_INPUT_MIN_FONT_SIZE_PX = 9;
 const BED_ROOM_CLEARANCE = 0.12;
@@ -104,8 +111,6 @@ const ROOM_LAYOUT_CENTER_FRACTIONS = [
   0.875,
   1,
 ] as const;
-const PARAMETER_PANEL_STACKED_LAYOUT_RATIO = 3 / 5;
-const PARAMETER_PANEL_STACKED_WIDTH_PX = 520;
 const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
 const OPEN_DROPDOWN_SCROLL_PADDING_PX = 12;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
@@ -303,28 +308,42 @@ function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
         aria-hidden="true"
       />
       <button
-        className={`${OPEN_CLOSE_BUTTON_CLASS} ${
+        className={`${OPEN_CLOSE_BUTTON_CLASS} flex min-w-0 items-center justify-center ${
           isOpen
             ? "text-[#fdfcf8] hover:text-[#fdfcf8]"
             : "text-[#30483b] hover:text-[#22352b]"
         }`}
         type="button"
+        aria-label="Open bed"
         aria-pressed={isOpen}
         onClick={open}
       >
-        Open bed
+        <span className="flex min-w-0 flex-1 lg:hidden">
+          <AdaptivePillLabel
+            maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
+            text="Open bed"
+          />
+        </span>
+        <span className="hidden lg:inline">Open bed</span>
       </button>
       <button
-        className={`${OPEN_CLOSE_BUTTON_CLASS} ${
+        className={`${OPEN_CLOSE_BUTTON_CLASS} flex min-w-0 items-center justify-center ${
           isOpen
             ? "text-[#30483b] hover:text-[#22352b]"
             : "text-[#fdfcf8] hover:text-[#fdfcf8]"
         }`}
         type="button"
+        aria-label="Close bed"
         aria-pressed={!isOpen}
         onClick={close}
       >
-        Close bed
+        <span className="flex min-w-0 flex-1 lg:hidden">
+          <AdaptivePillLabel
+            maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
+            text="Close bed"
+          />
+        </span>
+        <span className="hidden lg:inline">Close bed</span>
       </button>
     </div>
   );
@@ -353,20 +372,31 @@ function MeasurementVisibilityToggle({
 }
 
 type MeasurementControlsProps = {
+  isTopCornerViewActive: boolean;
   isMeasurementsChecked: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
+  onToggleTopCornerView: () => void;
 };
 
 function MeasurementControls({
+  isTopCornerViewActive,
   isMeasurementsChecked,
   onMeasurementChange,
+  onToggleTopCornerView,
 }: MeasurementControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] px-1 lg:max-w-[36rem]">
+    <div className="relative flex w-full max-w-[32rem] items-center px-1 lg:max-w-[36rem]">
       <MeasurementVisibilityToggle
         isChecked={isMeasurementsChecked}
         onChange={onMeasurementChange}
       />
+      <div className="absolute right-1 top-1/2 -translate-y-1/2 lg:hidden">
+        <TopCornerCameraButton
+          compact
+          isActive={isTopCornerViewActive}
+          onToggle={onToggleTopCornerView}
+        />
+      </div>
     </div>
   );
 }
@@ -3529,10 +3559,13 @@ function WallSelectorDropdown({
   }, [closeDropdown, isOpen]);
 
   return (
-    <div ref={rootRef} className="relative w-[7.25rem] min-w-0 max-w-full">
+    <div
+      ref={rootRef}
+      className="relative w-[5.25rem] min-w-0 max-w-full sm:w-[7.25rem]"
+    >
       <button
         ref={buttonRef}
-        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-1.5 px-2 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-1 px-1 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5 sm:px-2"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -3621,16 +3654,18 @@ function CloseIcon() {
 
 type AdaptivePillLabelProps = {
   align?: "center" | "left";
+  maxFontSize?: number;
   text: string;
 };
 
 function AdaptivePillLabel({
   align = "center",
+  maxFontSize = PILL_LABEL_MAX_FONT_SIZE_PX,
   text,
 }: AdaptivePillLabelProps) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
-  const [fontSize, setFontSize] = useState(PILL_LABEL_MAX_FONT_SIZE_PX);
+  const [fontSize, setFontSize] = useState(maxFontSize);
 
   const updateFontSize = useCallback(() => {
     const container = containerRef.current;
@@ -3652,19 +3687,19 @@ function AdaptivePillLabel({
     let textWidthAtMaxFontSize = textElement.scrollWidth;
 
     if (context) {
-      context.font = `${computedStyle.fontStyle} ${computedStyle.fontWeight} ${PILL_LABEL_MAX_FONT_SIZE_PX}px ${computedStyle.fontFamily}`;
+      context.font = `${computedStyle.fontStyle} ${computedStyle.fontWeight} ${maxFontSize}px ${computedStyle.fontFamily}`;
       textWidthAtMaxFontSize = context.measureText(text).width + 1;
     }
 
     const nextFontSize =
       textWidthAtMaxFontSize <= availableWidth
-        ? PILL_LABEL_MAX_FONT_SIZE_PX
+        ? maxFontSize
         : Math.max(
             PILL_LABEL_MIN_FONT_SIZE_PX,
             Math.min(
-              PILL_LABEL_MAX_FONT_SIZE_PX,
+              maxFontSize,
               (availableWidth / textWidthAtMaxFontSize) *
-                PILL_LABEL_MAX_FONT_SIZE_PX,
+                maxFontSize,
             ),
           );
 
@@ -3673,7 +3708,7 @@ function AdaptivePillLabel({
         ? currentFontSize
         : nextFontSize,
     );
-  }, [text]);
+  }, [maxFontSize, text]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -3878,7 +3913,7 @@ type TexturePalettePosition = {
 };
 
 function TexturePicker({
-  className = "w-[7.25rem] max-w-full",
+  className = "w-[5.25rem] max-w-full sm:w-[7.25rem]",
   label,
   onChange,
   onOpenChange,
@@ -4007,7 +4042,7 @@ function TexturePicker({
     <div className={`relative min-w-0 ${className}`}>
       <button
         ref={buttonRef}
-        className="flex h-9 w-full min-w-0 cursor-pointer items-center justify-end gap-1.5 px-2 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center justify-end gap-1 px-1 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5 sm:px-2"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -4281,7 +4316,10 @@ function WallBedTypeDropdown({
           openDropdown();
         }}
       >
-        <AdaptivePillLabel text={selectedLabel} />
+        <AdaptivePillLabel
+          maxFontSize={BED_TYPE_PILL_LABEL_MAX_FONT_SIZE_PX}
+          text={selectedLabel}
+        />
         <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon isOpen={isOpen} />
         </span>
@@ -4955,12 +4993,13 @@ function CabinetControlSection({
         onSwap={onSwap}
         thumbnails={thumbnails}
       />
-      <div className="relative flex min-h-7 items-center justify-center px-24">
-        <div>
-          <h3 className={`whitespace-nowrap ${CABINET_CARD_TITLE_CLASS}`}>
-            {cabinet.name}
-          </h3>
-        </div>
+      <div
+        className={`relative flex min-h-7 min-w-0 items-center justify-center px-20 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`}
+      >
+        <AdaptivePillLabel
+          maxFontSize={CABINET_CARD_TITLE_MAX_FONT_SIZE_PX}
+          text={cabinet.name}
+        />
       </div>
 
       <button
@@ -4973,10 +5012,10 @@ function CabinetControlSection({
       </button>
 
       <div
-        className={`relative mt-4 grid w-full self-center gap-2.5 ${
+        className={`relative mt-4 grid w-full self-center gap-1.5 sm:gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
-            : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
+            : "grid-cols-2"
         }`}
       >
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -5001,7 +5040,7 @@ function CabinetControlSection({
           </div>
           {cabinet.type === "cabinet-1" ? (
             <div
-              className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
+              className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 transition-colors sm:gap-1.5 sm:px-1.5 ${
                 hasWidthError
                   ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
                   : "border-[#ccd9c8] focus-within:border-[#8ca084]"
@@ -5011,7 +5050,7 @@ function CabinetControlSection({
               aria-invalid={hasWidthError}
             >
               <button
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49] sm:h-8 sm:w-8"
                 type="button"
                 aria-label={`Decrease ${cabinet.name} width`}
                 disabled={cabinet.widthCm === minimumWidthCm}
@@ -5026,11 +5065,11 @@ function CabinetControlSection({
               >
                 {cabinet.widthCm}
               </output>
-              <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
                 cm
               </span>
               <button
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#405a49] sm:h-8 sm:w-8"
                 type="button"
                 aria-label={`Increase ${cabinet.name} width`}
                 disabled={cabinet.widthCm === maximumWidthCm}
@@ -5133,10 +5172,13 @@ function TopCabinetControlSection({
 }: TopCabinetControlSectionProps) {
   return (
     <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
-      <div className="relative flex min-h-7 items-center justify-center px-24">
-        <h3 className={CABINET_CARD_TITLE_CLASS}>
-          {cabinet.name}
-        </h3>
+      <div
+        className={`relative flex min-h-7 min-w-0 items-center justify-center px-12 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`}
+      >
+        <AdaptivePillLabel
+          maxFontSize={CABINET_CARD_TITLE_MAX_FONT_SIZE_PX}
+          text={cabinet.name}
+        />
       </div>
 
       <button
@@ -5150,10 +5192,10 @@ function TopCabinetControlSection({
 
       {isHorizontalSingle ? (
         <div
-          className={`relative mt-4 grid w-full self-center gap-2.5 ${
+          className={`relative mt-4 grid w-full self-center gap-1.5 sm:gap-2.5 ${
             useStackedLayout
               ? "grid-cols-1"
-              : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
+              : "grid-cols-2"
           }`}
         >
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -5304,7 +5346,7 @@ function BedControlCard({
 
   return (
     <article
-      className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-3 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
+      className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-2 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
         isTypeDropdownOpen ||
         isCabinetDropdownOpen ||
         isCabinetDoorDropdownOpen ||
@@ -5316,7 +5358,7 @@ function BedControlCard({
       }`}
     >
       <button
-        className="absolute right-0 top-0 z-40 flex h-7 w-7 translate-x-[65%] -translate-y-[65%] items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="absolute right-0 top-0 z-40 flex h-6 w-6 translate-x-1/2 -translate-y-1/2 items-center justify-center text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:h-7 lg:w-7 lg:translate-x-[65%] lg:-translate-y-[65%] lg:rounded-full lg:border lg:border-[#d6ddd1] lg:bg-[#fdfcf8] lg:hover:border-[#c8b6ad] lg:hover:bg-[#f3e9e3]"
         type="button"
         aria-label={`Remove ${bed.name}`}
         onClick={() => onRemove(bed.id)}
@@ -5343,15 +5385,20 @@ function BedControlCard({
         />
       </div>
 
-      <div className="flex min-h-9 items-center justify-center px-[7.75rem]">
-        <span className={BED_CARD_TITLE_CLASS}>{bed.name}</span>
+      <div
+        className={`flex min-h-9 min-w-0 items-center justify-center px-[5.75rem] sm:px-[7.75rem] ${BED_CARD_TITLE_CLASS}`}
+      >
+        <AdaptivePillLabel
+          maxFontSize={BED_CARD_TITLE_MAX_FONT_SIZE_PX}
+          text={bed.name}
+        />
       </div>
 
       <div
-        className={`relative mt-2 grid w-full self-center gap-2.5 ${
+        className={`relative mt-2 grid w-full self-center gap-1.5 sm:gap-2.5 ${
           useStackedLayout
             ? "grid-cols-1"
-            : "grid-cols-[minmax(8.75rem,1fr)_minmax(8.75rem,1fr)]"
+            : "grid-cols-2"
         }`}
       >
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -5377,14 +5424,14 @@ function BedControlCard({
             Position From left wall
           </label>
           <span
-            className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
+            className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 transition-colors sm:gap-1.5 sm:px-1.5 ${
               offsetError
                 ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
                 : "border-[#ccd9c8] focus-within:border-[#8ca084]"
             }`}
           >
             <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
               type="button"
               aria-label={`Decrease ${bed.name} position`}
               onClick={() => onOffsetStep(bed.id, -OFFSET_STEP_CM)}
@@ -5402,11 +5449,11 @@ function BedControlCard({
               onBlur={() => onOffsetInputBlur(bed.id)}
               onChange={(value) => onOffsetInputChange(bed.id, value)}
             />
-            <span className="shrink-0 rounded-full bg-[#eaf0e6] px-2 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
               cm
             </span>
             <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
               type="button"
               aria-label={`Increase ${bed.name} position`}
               onClick={() => onOffsetStep(bed.id, OFFSET_STEP_CM)}
@@ -6690,36 +6737,51 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
   return (
     <>
       <section
-        className="w-full shrink-0 px-5 pt-3 sm:px-8"
+        className="w-full shrink-0 px-2 pt-3 sm:px-3 lg:px-8"
         aria-label="Price and payment"
       >
-        <div className="mx-auto flex w-full max-w-[32rem] flex-wrap items-start justify-between gap-x-4 gap-y-3 border-t border-[#d8e2d4] pt-4 lg:max-w-[36rem]">
-          <div className="min-w-0">
-            <span className="mb-1 block font-sans text-xs font-semibold leading-tight text-[#6b7a6b]">
+        <div className="mx-auto flex w-full max-w-[32rem] flex-nowrap items-center justify-between gap-2 border-t border-[#d8e2d4] pt-4 sm:items-start sm:gap-4 lg:max-w-[36rem]">
+          <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
+            <span className="mb-1 flex min-w-0 font-sans font-semibold leading-tight text-[#6b7a6b] sm:hidden">
+              <AdaptivePillLabel
+                align="left"
+                maxFontSize={MOBILE_PRICE_LABEL_MAX_FONT_SIZE_PX}
+                text="Total price"
+              />
+            </span>
+            <span className="mb-1 hidden font-sans text-xs font-semibold leading-tight text-[#6b7a6b] sm:block">
               Total price
             </span>
-            <span className="block truncate font-sans text-xl font-bold leading-none text-[#22352b] sm:text-2xl">
+            <span className="flex min-w-0 font-sans font-bold leading-none text-[#22352b] sm:hidden">
+              <AdaptivePillLabel
+                align="left"
+                maxFontSize={MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX}
+                text={formatKwdPrice(orderReview.totalKwd)}
+              />
+            </span>
+            <span className="hidden truncate font-sans text-2xl font-bold leading-none text-[#22352b] sm:block">
               {formatKwdPrice(orderReview.totalKwd)}
             </span>
           </div>
           <div
             ref={reviewRootRef}
-            className="relative ml-auto mt-1.5 flex shrink-0 items-center justify-end gap-3"
+            className="relative ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1 sm:mt-1.5 sm:gap-3"
           >
             <button
-              className="flex h-10 cursor-pointer items-center whitespace-nowrap px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+              className="flex h-10 cursor-pointer items-center whitespace-nowrap font-sans text-xs font-bold text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8] sm:px-1 sm:text-sm"
               type="button"
               onClick={() => {
                 setIsReviewOpen(false);
                 setIsReceiptOpen(true);
               }}
             >
-              <span>Show blueprint</span>
+              <span className="sm:hidden">Blueprint</span>
+              <span className="hidden sm:inline">Show blueprint</span>
             </button>
 
             <button
               ref={reviewButtonRef}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#30483b] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#30483b] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8] sm:h-10 sm:w-10"
               type="button"
               aria-label="Review order"
               aria-controls={isReviewOpen ? "wall-bed-order-review" : undefined}
@@ -6790,7 +6852,7 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
             ) : null}
 
             <button
-              className="h-12 shrink-0 cursor-pointer rounded-full bg-[#30483b] px-8 font-sans text-base font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
+              className="h-10 shrink-0 cursor-pointer rounded-full bg-[#30483b] px-4 font-sans text-sm font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8] sm:h-12 sm:px-8 sm:text-base"
               type="button"
               onClick={() => setIsReviewOpen(false)}
             >
@@ -6834,8 +6896,6 @@ export function VerticalWallBedShowcase() {
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
   const [isParameterDragScrolling, setIsParameterDragScrolling] =
     useState(false);
-  const [useStackedParameterControls, setUseStackedParameterControls] =
-    useState(false);
   const [roomDimensionInputs, setRoomDimensionInputs] =
     useState<RoomDimensionInputValues>({
       width: formatRoomDimensionInputValue(
@@ -6858,77 +6918,6 @@ export function VerticalWallBedShowcase() {
     ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
     width: DEFAULT_ROOM_WIDTH_METERS,
   });
-
-  useLayoutEffect(() => {
-    const parameterPanel = parameterPanelRef.current;
-
-    if (!parameterPanel) {
-      return;
-    }
-
-    let animationFrameId: number | null = null;
-    const updateParameterControlLayout = () => {
-      const { height, width } = parameterPanel.getBoundingClientRect();
-
-      if (height <= 0 || width <= 0) {
-        return;
-      }
-
-      const shouldStack =
-        width < PARAMETER_PANEL_STACKED_WIDTH_PX ||
-        width / height < PARAMETER_PANEL_STACKED_LAYOUT_RATIO;
-
-      setUseStackedParameterControls((currentShouldStack) =>
-        currentShouldStack === shouldStack ? currentShouldStack : shouldStack,
-      );
-    };
-    const scheduleParameterControlLayoutUpdate = () => {
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
-
-      animationFrameId = requestAnimationFrame(() => {
-        animationFrameId = null;
-        updateParameterControlLayout();
-      });
-    };
-    const resizeObserver =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(scheduleParameterControlLayoutUpdate);
-
-    updateParameterControlLayout();
-    resizeObserver?.observe(parameterPanel);
-    window.addEventListener("resize", scheduleParameterControlLayoutUpdate);
-    window.addEventListener(
-      "orientationchange",
-      scheduleParameterControlLayoutUpdate,
-    );
-    window.visualViewport?.addEventListener(
-      "resize",
-      scheduleParameterControlLayoutUpdate,
-    );
-
-    return () => {
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
-
-      resizeObserver?.disconnect();
-      window.removeEventListener(
-        "resize",
-        scheduleParameterControlLayoutUpdate,
-      );
-      window.removeEventListener(
-        "orientationchange",
-        scheduleParameterControlLayoutUpdate,
-      );
-      window.visualViewport?.removeEventListener(
-        "resize",
-        scheduleParameterControlLayoutUpdate,
-      );
-    };
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -7919,7 +7908,7 @@ export function VerticalWallBedShowcase() {
   return (
     <div className="flex h-svh max-h-svh w-full flex-col gap-6 overflow-hidden p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto aspect-[4/3] w-full shrink-0 max-w-[min(100%,calc(88svh-9rem))] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 sm:max-w-[min(100%,calc(88svh-11rem))] lg:mx-0 lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        className="relative mx-auto h-[40svh] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
@@ -7931,7 +7920,7 @@ export function VerticalWallBedShowcase() {
           primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
           controls={
-            <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
+            <div className="pointer-events-auto hidden w-[clamp(9.75rem,27cqw,13.75rem)] lg:block">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
             </div>
           }
@@ -7989,7 +7978,7 @@ export function VerticalWallBedShowcase() {
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-7 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-anchor:none] [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-4 overflow-y-auto overscroll-contain px-2 pb-5 [overflow-anchor:none] [scrollbar-color:transparent_transparent] [scrollbar-gutter:auto] [scrollbar-width:none] [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-3 lg:gap-7 lg:px-8 lg:[scrollbar-color:#b0b0b0_transparent] lg:[scrollbar-gutter:stable] lg:[scrollbar-width:thin] lg:[&::-webkit-scrollbar]:w-2 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
@@ -8001,18 +7990,16 @@ export function VerticalWallBedShowcase() {
             onPointerUp={endParameterDragScroll}
           >
             <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="font-sans text-base font-bold text-[#22352b]">
-                  Room dimensions
-                </h2>
-                <div className="lg:hidden">
-                  <TopCornerCameraButton
-                    compact
-                    isActive={isTopCornerViewActive}
-                    onToggle={() =>
-                      setIsTopCornerViewActive((isActive) => !isActive)
-                    }
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="flex min-w-0 flex-1 font-sans font-bold text-[#22352b]">
+                  <AdaptivePillLabel
+                    align="left"
+                    maxFontSize={ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX}
+                    text="Room dimensions"
                   />
+                </h2>
+                <div className="ml-auto w-[44%] max-w-[10rem] shrink-0 lg:hidden">
+                  <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
                 </div>
               </div>
               <RoomDimensionControls
@@ -8023,12 +8010,16 @@ export function VerticalWallBedShowcase() {
                 onToggleTopCornerView={() =>
                   setIsTopCornerViewActive((isActive) => !isActive)
                 }
-                useStackedLayout={useStackedParameterControls}
+                useStackedLayout={false}
                 validation={roomDimensionValidation}
               />
               <MeasurementControls
+                isTopCornerViewActive={isTopCornerViewActive}
                 isMeasurementsChecked={showMeasurements}
                 onMeasurementChange={setShowMeasurements}
+                onToggleTopCornerView={() =>
+                  setIsTopCornerViewActive((isActive) => !isActive)
+                }
               />
             </section>
 
@@ -8057,7 +8048,7 @@ export function VerticalWallBedShowcase() {
               roomDimensions={safeRoomDimensions}
               selectedTextureUrl={selectedBedTextureUrl}
               thumbnails={wallBedThumbnails}
-              useStackedLayout={useStackedParameterControls}
+              useStackedLayout={false}
             />
           </div>
 

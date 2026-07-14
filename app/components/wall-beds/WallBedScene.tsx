@@ -120,6 +120,8 @@ const CAMERA_WALL_FIT_PADDING =
     Math.tan(CAMERA_HORIZONTAL_FOV / 2)) /
   ROOM_WIDTH;
 const CAMERA_MIN_DISTANCE_RATIO = CAMERA_MIN_DISTANCE / CAMERA_MAX_DISTANCE;
+const MOBILE_CAMERA_MEDIA_QUERY = "(max-width: 63.999rem)";
+const MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO = 0.88;
 const ROOM_COLORS = {
   wall: "#ddd8d0",
   floor: "#d0cac1",
@@ -288,6 +290,45 @@ function getNormalCameraPosition(
     cameraTarget[1],
     cameraTarget[2] + cameraMaxDistance,
   ] as const;
+}
+
+function getCameraPositionAtDistanceRatio(
+  cameraPosition: readonly [number, number, number],
+  cameraTarget: readonly [number, number, number],
+  distanceRatio: number,
+) {
+  return [
+    cameraTarget[0] +
+      (cameraPosition[0] - cameraTarget[0]) * distanceRatio,
+    cameraTarget[1] +
+      (cameraPosition[1] - cameraTarget[1]) * distanceRatio,
+    cameraTarget[2] +
+      (cameraPosition[2] - cameraTarget[2]) * distanceRatio,
+  ] as const;
+}
+
+function useIsMobileCameraViewport() {
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia(MOBILE_CAMERA_MEDIA_QUERY).matches,
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(MOBILE_CAMERA_MEDIA_QUERY);
+    const updateMobileViewport = () => {
+      setIsMobileViewport(mediaQuery.matches);
+    };
+
+    updateMobileViewport();
+    mediaQuery.addEventListener("change", updateMobileViewport);
+
+    return () => {
+      mediaQuery.removeEventListener("change", updateMobileViewport);
+    };
+  }, []);
+
+  return isMobileViewport;
 }
 
 function getFacingWallFromCamera(
@@ -779,6 +820,7 @@ function useCeilingRailsVisible(ceilingWorldY: number) {
 
 type CameraControlsProps = {
   cameraBounds: CameraBounds;
+  cameraDefaultDistanceRatio: number;
   cameraInitialPosition: readonly [number, number, number];
   cameraMaxDistance: number;
   cameraMinDistance: number;
@@ -791,6 +833,7 @@ type CameraControlsProps = {
 
 function CameraControls({
   cameraBounds,
+  cameraDefaultDistanceRatio,
   cameraInitialPosition,
   cameraMaxDistance,
   cameraMinDistance,
@@ -802,6 +845,7 @@ function CameraControls({
 }: CameraControlsProps) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
+  const cameraDefaultDistanceRatioRef = useRef(cameraDefaultDistanceRatio);
   const isTopCornerViewActiveRef = useRef(isTopCornerViewActive);
   const normalViewFocusWallRef = useRef(normalViewFocusWall);
   const transitionProgress = useRef(1);
@@ -988,11 +1032,14 @@ function CameraControls({
     );
     const hasNormalViewFocusChanged =
       normalViewFocusWallRef.current !== normalViewFocusWall;
+    const hasCameraDefaultDistanceRatioChanged =
+      cameraDefaultDistanceRatioRef.current !== cameraDefaultDistanceRatio;
     const hasTopCornerViewChanged =
       !topCornerView.position.equals(nextTopCornerCameraPosition) ||
       !topCornerView.target.equals(nextTopCornerCameraTarget);
 
     normalViewFocusWallRef.current = normalViewFocusWall;
+    cameraDefaultDistanceRatioRef.current = cameraDefaultDistanceRatio;
     normalView.position.set(...cameraInitialPosition);
     normalView.target.set(...cameraTarget);
     normalView.minDistance = cameraMinDistance;
@@ -1044,7 +1091,10 @@ function CameraControls({
       orbitControls.target.copy(normalView.target);
       updateControlBoundaryAngles(orbitControls);
 
-      if (hasNormalViewFocusChanged) {
+      if (
+        hasNormalViewFocusChanged ||
+        hasCameraDefaultDistanceRatioChanged
+      ) {
         startViewTransition(normalView.position, normalView.target);
       }
     }
@@ -1054,6 +1104,7 @@ function CameraControls({
   }, [
     camera,
     cameraBounds,
+    cameraDefaultDistanceRatio,
     cameraInitialPosition,
     cameraMaxDistance,
     cameraMinDistance,
@@ -1830,6 +1881,7 @@ export function WallBedScene({
   primaryLightWall,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
 }: WallBedSceneProps) {
+  const isMobileCameraViewport = useIsMobileCameraViewport();
   const [canvasReady, setCanvasReady] = useState(false);
   const [sceneContentReady, setSceneContentReady] = useState(false);
   const isSceneReady = canvasReady && sceneContentReady;
@@ -1865,6 +1917,18 @@ export function WallBedScene({
       roomLayout.roomHalfWidth,
     ],
   );
+  const cameraDefaultDistanceRatio = isMobileCameraViewport
+    ? MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO
+    : 1;
+  const cameraInitialPosition = useMemo(
+    () =>
+      getCameraPositionAtDistanceRatio(
+        roomLayout.cameraInitialPosition,
+        roomLayout.cameraTarget,
+        cameraDefaultDistanceRatio,
+      ),
+    [cameraDefaultDistanceRatio, roomLayout],
+  );
   const lightWalls = useMemo(
     () => getWallLightWalls(occupiedWalls),
     [occupiedWalls],
@@ -1881,7 +1945,7 @@ export function WallBedScene({
 
       <Canvas
         camera={{
-          position: roomLayout.cameraInitialPosition,
+          position: cameraInitialPosition,
           fov: CAMERA_FOV_DEGREES,
           near: 0.1,
           far: 80,
@@ -1900,7 +1964,8 @@ export function WallBedScene({
       >
         <CameraControls
           cameraBounds={cameraBounds}
-          cameraInitialPosition={roomLayout.cameraInitialPosition}
+          cameraDefaultDistanceRatio={cameraDefaultDistanceRatio}
+          cameraInitialPosition={cameraInitialPosition}
           cameraMaxDistance={roomLayout.cameraMaxDistance}
           cameraMinDistance={roomLayout.cameraMinDistance}
           cameraTarget={roomLayout.cameraTarget}
