@@ -275,8 +275,8 @@ const WALL_OPTIONS = [
 const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
 const WALL_BED_THUMBNAILS_ENDPOINT = "/api/wall-bed-thumbnails";
 const DEFAULT_BED_TEXTURE_OPTION = {
-  id: "white wood.png",
-  name: "white wood.png",
+  id: "White wood.png",
+  name: "White wood.png",
   url: VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 } as const satisfies BedTextureOption;
 const BED_SIZE_SCORE_BY_SIZE = Object.fromEntries(

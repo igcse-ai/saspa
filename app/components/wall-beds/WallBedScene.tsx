@@ -3,6 +3,7 @@
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import type { ReactNode } from "react";
 import {
+  Component,
   Suspense,
   useCallback,
   useEffect,
@@ -1871,6 +1872,49 @@ function SceneLoadingOverlay() {
   );
 }
 
+type SceneErrorBoundaryState = {
+  hasError: boolean;
+};
+
+class SceneErrorBoundary extends Component<
+  { children: ReactNode },
+  SceneErrorBoundaryState
+> {
+  state: SceneErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): SceneErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  private retry = () => {
+    this.setState({ hasError: false });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#fbfaf7] px-6 text-center"
+          role="alert"
+        >
+          <p className="font-sans text-sm font-semibold text-[#30483b]">
+            The 3D viewer couldn&apos;t load.
+          </p>
+          <button
+            className="rounded-full bg-[#30483b] px-5 py-2 font-sans text-sm font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfaf7]"
+            type="button"
+            onClick={this.retry}
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 export function WallBedScene({
   children,
   className = "h-screen min-h-[560px] bg-white",
@@ -1942,72 +1986,74 @@ export function WallBedScene({
     <section
       className={`relative w-full overflow-hidden [container-type:inline-size] ${className}`}
     >
-      {!isSceneReady && <SceneLoadingOverlay />}
+      <SceneErrorBoundary>
+        {!isSceneReady && <SceneLoadingOverlay />}
 
-      <Canvas
-        camera={{
-          position: cameraInitialPosition,
-          fov: CAMERA_FOV_DEGREES,
-          near: 0.1,
-          far: 80,
-        }}
-        className={`h-full w-full transition-opacity duration-300 ${
-          isSceneReady ? "opacity-100" : "opacity-0"
-        }`}
-        fallback={null}
-        gl={{ antialias: true, alpha: true }}
-        shadows
-        onCreated={({ gl }) => {
-          gl.setClearAlpha(0);
-          gl.shadowMap.type = THREE.PCFSoftShadowMap;
-          setCanvasReady(true);
-        }}
-      >
-        <CameraControls
-          cameraBounds={cameraBounds}
-          cameraDefaultDistanceRatio={cameraDefaultDistanceRatio}
-          cameraInitialPosition={cameraInitialPosition}
-          cameraMaxDistance={roomLayout.cameraMaxDistance}
-          cameraMinDistance={roomLayout.cameraMinDistance}
-          cameraTarget={roomLayout.cameraTarget}
-          isTopCornerViewActive={isTopCornerViewActive}
-          normalViewFocusWall={normalViewFocusWall}
-          topCornerCameraPosition={roomLayout.topCornerCameraPosition}
-          topCornerCameraTarget={roomLayout.topCornerCameraTarget}
-        />
-        <ambientLight color="#fff8ef" intensity={1.52} />
-        <WallLightRig
-          lightWalls={lightWalls}
-          primaryLightWall={primaryLightWall}
-          roomCenterZ={roomLayout.roomCenterZ}
-          roomHalfWidth={roomLayout.roomHalfWidth}
-          roomHeight={roomLayout.roomHeight}
-        />
-        <group
-          position={[0, SCENE_CONTENT_Y_OFFSET, 0]}
-          scale={SCENE_CONTENT_SCALE}
+        <Canvas
+          camera={{
+            position: cameraInitialPosition,
+            fov: CAMERA_FOV_DEGREES,
+            near: 0.1,
+            far: 80,
+          }}
+          className={`h-full w-full transition-opacity duration-300 ${
+            isSceneReady ? "opacity-100" : "opacity-0"
+          }`}
+          fallback={null}
+          gl={{ antialias: true, alpha: true }}
+          shadows
+          onCreated={({ gl }) => {
+            gl.setClearAlpha(0);
+            gl.shadowMap.type = THREE.PCFSoftShadowMap;
+            setCanvasReady(true);
+          }}
         >
-          <Suspense fallback={null}>
-            <RoomSurfaces
-              ceilingWorldY={roomLayout.ceilingWorldY}
-              roomCenterZ={roomLayout.roomCenterZ}
-              roomDepth={roomLayout.roomDepth}
-              roomFrontZ={roomLayout.roomFrontZ}
-              roomHalfWidth={roomLayout.roomHalfWidth}
-              roomHeight={roomLayout.roomHeight}
-              roomWidth={roomLayout.roomWidth}
-            />
-            {children}
-            <SceneReadyMarker onReady={markSceneContentReady} />
-          </Suspense>
-        </group>
-      </Canvas>
+          <CameraControls
+            cameraBounds={cameraBounds}
+            cameraDefaultDistanceRatio={cameraDefaultDistanceRatio}
+            cameraInitialPosition={cameraInitialPosition}
+            cameraMaxDistance={roomLayout.cameraMaxDistance}
+            cameraMinDistance={roomLayout.cameraMinDistance}
+            cameraTarget={roomLayout.cameraTarget}
+            isTopCornerViewActive={isTopCornerViewActive}
+            normalViewFocusWall={normalViewFocusWall}
+            topCornerCameraPosition={roomLayout.topCornerCameraPosition}
+            topCornerCameraTarget={roomLayout.topCornerCameraTarget}
+          />
+          <ambientLight color="#fff8ef" intensity={1.52} />
+          <WallLightRig
+            lightWalls={lightWalls}
+            primaryLightWall={primaryLightWall}
+            roomCenterZ={roomLayout.roomCenterZ}
+            roomHalfWidth={roomLayout.roomHalfWidth}
+            roomHeight={roomLayout.roomHeight}
+          />
+          <group
+            position={[0, SCENE_CONTENT_Y_OFFSET, 0]}
+            scale={SCENE_CONTENT_SCALE}
+          >
+            <Suspense fallback={null}>
+              <RoomSurfaces
+                ceilingWorldY={roomLayout.ceilingWorldY}
+                roomCenterZ={roomLayout.roomCenterZ}
+                roomDepth={roomLayout.roomDepth}
+                roomFrontZ={roomLayout.roomFrontZ}
+                roomHalfWidth={roomLayout.roomHalfWidth}
+                roomHeight={roomLayout.roomHeight}
+                roomWidth={roomLayout.roomWidth}
+              />
+              {children}
+              <SceneReadyMarker onReady={markSceneContentReady} />
+            </Suspense>
+          </group>
+        </Canvas>
 
-      {controls && isSceneReady ? (
-        <div className={`pointer-events-none absolute ${controlsClassName}`}>
-          {controls}
-        </div>
-      ) : null}
+        {controls && isSceneReady ? (
+          <div className={`pointer-events-none absolute ${controlsClassName}`}>
+            {controls}
+          </div>
+        ) : null}
+      </SceneErrorBoundary>
     </section>
   );
 }
