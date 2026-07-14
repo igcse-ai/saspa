@@ -3251,17 +3251,21 @@ function findNextBedPlacement(
 }
 
 type TopCornerCameraButtonProps = {
+  compact?: boolean;
   isActive: boolean;
   onToggle: () => void;
 };
 
 function TopCornerCameraButton({
+  compact = false,
   isActive,
   onToggle,
 }: TopCornerCameraButtonProps) {
   return (
     <button
-      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-14 sm:w-14 ${
+      className={`flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+        compact ? "h-9 w-9" : "h-12 w-12 sm:h-14 sm:w-14"
+      } ${
         isActive
           ? "border-[#8ca084] bg-[#dfe8dc] text-[#22352b]"
           : "border-[#d3ddd0] bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
@@ -3276,7 +3280,7 @@ function TopCornerCameraButton({
       onClick={onToggle}
     >
       <svg
-        className="h-6 w-6 sm:h-7 sm:w-7"
+        className={compact ? "h-5 w-5" : "h-6 w-6 sm:h-7 sm:w-7"}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -3320,7 +3324,7 @@ function RoomDimensionControls({
 }: RoomDimensionControlsProps) {
   return (
     <div
-      className={`flex w-full max-w-[32rem] lg:max-w-[36rem] ${
+      className={`mt-1 flex w-full max-w-[32rem] lg:max-w-[36rem] ${
         useStackedLayout
           ? "flex-col items-stretch gap-2.5"
           : "items-start gap-1 sm:gap-2"
@@ -3388,7 +3392,9 @@ function RoomDimensionControls({
 
       <div
         className={
-          useStackedLayout ? "flex justify-end" : "pt-4 sm:pt-6"
+          useStackedLayout
+            ? "hidden lg:flex lg:justify-end"
+            : "hidden lg:block lg:pt-6"
         }
       >
         <TopCornerCameraButton
@@ -7913,7 +7919,7 @@ export function VerticalWallBedShowcase() {
   return (
     <div className="flex h-svh max-h-svh w-full flex-col gap-6 overflow-hidden p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto aspect-[4/3] w-full shrink-0 max-w-[min(100%,calc(88svh-9rem))] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] shadow-[0_24px_70px_rgba(31,28,24,0.14),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(99,87,69,0.08)] ring-1 ring-black/5 sm:max-w-[min(100%,calc(88svh-11rem))] lg:mx-0 lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        className="relative mx-auto aspect-[4/3] w-full shrink-0 max-w-[min(100%,calc(88svh-9rem))] overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 sm:max-w-[min(100%,calc(88svh-11rem))] lg:mx-0 lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
@@ -7983,7 +7989,7 @@ export function VerticalWallBedShowcase() {
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-5 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-anchor:none] [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-7 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-anchor:none] [scrollbar-color:#b0b0b0_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-8 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
@@ -7995,9 +8001,20 @@ export function VerticalWallBedShowcase() {
             onPointerUp={endParameterDragScroll}
           >
             <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
-              <h2 className="px-1 font-sans text-base font-bold text-[#22352b]">
-                Room dimensions
-              </h2>
+              <div className="flex items-center justify-between px-1">
+                <h2 className="font-sans text-base font-bold text-[#22352b]">
+                  Room dimensions
+                </h2>
+                <div className="lg:hidden">
+                  <TopCornerCameraButton
+                    compact
+                    isActive={isTopCornerViewActive}
+                    onToggle={() =>
+                      setIsTopCornerViewActive((isActive) => !isActive)
+                    }
+                  />
+                </div>
+              </div>
               <RoomDimensionControls
                 inputValues={roomDimensionInputs}
                 isTopCornerViewActive={isTopCornerViewActive}
