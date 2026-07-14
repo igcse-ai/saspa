@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -115,6 +116,10 @@ const FLOATING_DROPDOWN_VIEWPORT_PADDING_PX = 12;
 const OPEN_DROPDOWN_SCROLL_PADDING_PX = 12;
 const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
+const MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT = 40;
+const MOBILE_CANVAS_MIN_HEIGHT_PERCENT = 25;
+const MOBILE_CANVAS_MAX_HEIGHT_PERCENT = 65;
+const MOBILE_CANVAS_KEYBOARD_STEP_PERCENT = 2;
 const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
   single: 225,
   twin: 275,
@@ -372,31 +377,181 @@ function MeasurementVisibilityToggle({
 }
 
 type MeasurementControlsProps = {
-  isTopCornerViewActive: boolean;
   isMeasurementsChecked: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
-  onToggleTopCornerView: () => void;
+};
+type MobileCanvasResizeState = {
+  pointerId: number;
+  startHeightPercent: number;
+  startY: number;
+  viewportHeight: number;
 };
 
 function MeasurementControls({
-  isTopCornerViewActive,
   isMeasurementsChecked,
   onMeasurementChange,
-  onToggleTopCornerView,
 }: MeasurementControlsProps) {
   return (
-    <div className="relative flex w-full max-w-[32rem] items-center px-1 lg:max-w-[36rem]">
+    <div className="flex w-full max-w-[32rem] items-center px-1 lg:max-w-[36rem]">
       <MeasurementVisibilityToggle
         isChecked={isMeasurementsChecked}
         onChange={onMeasurementChange}
       />
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 lg:hidden">
-        <TopCornerCameraButton
-          compact
-          isActive={isTopCornerViewActive}
-          onToggle={onToggleTopCornerView}
-        />
-      </div>
+    </div>
+  );
+}
+
+type MobileCanvasResizeHandleProps = {
+  canvasHeightPercent: number;
+  onCanvasHeightChange: (heightPercent: number) => void;
+};
+
+function clampMobileCanvasHeightPercent(heightPercent: number) {
+  return Math.min(
+    MOBILE_CANVAS_MAX_HEIGHT_PERCENT,
+    Math.max(MOBILE_CANVAS_MIN_HEIGHT_PERCENT, heightPercent),
+  );
+}
+
+function MobileCanvasResizeHandle({
+  canvasHeightPercent,
+  onCanvasHeightChange,
+}: MobileCanvasResizeHandleProps) {
+  const resizeStateRef = useRef<MobileCanvasResizeState | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
+
+  const startResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+
+      resizeStateRef.current = {
+        pointerId: event.pointerId,
+        startHeightPercent: canvasHeightPercent,
+        startY: event.clientY,
+        viewportHeight: Math.max(
+          1,
+          window.visualViewport?.height ?? window.innerHeight,
+        ),
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setIsResizing(true);
+      event.preventDefault();
+    },
+    [canvasHeightPercent],
+  );
+  const moveResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const resizeState = resizeStateRef.current;
+
+      if (!resizeState || resizeState.pointerId !== event.pointerId) {
+        return;
+      }
+
+      const deltaPercent =
+        ((event.clientY - resizeState.startY) / resizeState.viewportHeight) *
+        100;
+
+      onCanvasHeightChange(
+        clampMobileCanvasHeightPercent(
+          resizeState.startHeightPercent + deltaPercent,
+        ),
+      );
+      event.preventDefault();
+    },
+    [onCanvasHeightChange],
+  );
+  const endResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const resizeState = resizeStateRef.current;
+
+      if (!resizeState || resizeState.pointerId !== event.pointerId) {
+        return;
+      }
+
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+
+      resizeStateRef.current = null;
+      setIsResizing(false);
+    },
+    [],
+  );
+  const resizeWithKeyboard = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      let nextHeightPercent: number | null = null;
+
+      if (event.key === "ArrowUp") {
+        nextHeightPercent =
+          canvasHeightPercent - MOBILE_CANVAS_KEYBOARD_STEP_PERCENT;
+      } else if (event.key === "ArrowDown") {
+        nextHeightPercent =
+          canvasHeightPercent + MOBILE_CANVAS_KEYBOARD_STEP_PERCENT;
+      } else if (event.key === "Home") {
+        nextHeightPercent = MOBILE_CANVAS_MIN_HEIGHT_PERCENT;
+      } else if (event.key === "End") {
+        nextHeightPercent = MOBILE_CANVAS_MAX_HEIGHT_PERCENT;
+      }
+
+      if (nextHeightPercent === null) {
+        return;
+      }
+
+      event.preventDefault();
+      onCanvasHeightChange(
+        clampMobileCanvasHeightPercent(nextHeightPercent),
+      );
+    },
+    [canvasHeightPercent, onCanvasHeightChange],
+  );
+
+  return (
+    <div
+      className="relative flex h-6 shrink-0 touch-none select-none items-center justify-center outline-none lg:hidden sm:h-8"
+      role="separator"
+      aria-label="Resize 3D viewer and control panel"
+      aria-orientation="horizontal"
+      aria-valuemax={MOBILE_CANVAS_MAX_HEIGHT_PERCENT}
+      aria-valuemin={MOBILE_CANVAS_MIN_HEIGHT_PERCENT}
+      aria-valuenow={Math.round(canvasHeightPercent)}
+      tabIndex={0}
+      title="Drag to resize the 3D viewer"
+      onKeyDown={resizeWithKeyboard}
+      onLostPointerCapture={endResize}
+      onPointerCancel={endResize}
+      onPointerDown={startResize}
+      onPointerMove={moveResize}
+      onPointerUp={endResize}
+    >
+      <span
+        className={`absolute inset-x-0 top-1/2 h-px -translate-y-1/2 transition-colors ${
+          isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
+        }`}
+        aria-hidden="true"
+      />
+      <span
+        className={`relative z-10 flex h-6 w-10 cursor-row-resize items-center justify-center rounded-full border bg-[#fdfcf8] text-[#405a49] transition-colors focus-within:border-[#8ca084] ${
+          isResizing
+            ? "border-[#8ca084] bg-[#eef3eb]"
+            : "border-[#ccd9c8]"
+        }`}
+        aria-hidden="true"
+      >
+        <svg
+          className="h-3.5 w-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m8 9 4-4 4 4" />
+          <path d="m8 15 4 4 4-4" />
+        </svg>
+      </span>
     </div>
   );
 }
@@ -6896,6 +7051,9 @@ export function VerticalWallBedShowcase() {
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
   const [isParameterDragScrolling, setIsParameterDragScrolling] =
     useState(false);
+  const [mobileCanvasHeightPercent, setMobileCanvasHeightPercent] = useState(
+    MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT,
+  );
   const [roomDimensionInputs, setRoomDimensionInputs] =
     useState<RoomDimensionInputValues>({
       width: formatRoomDimensionInputValue(
@@ -7906,9 +8064,14 @@ export function VerticalWallBedShowcase() {
   );
 
   return (
-    <div className="flex h-svh max-h-svh w-full flex-col gap-6 overflow-hidden p-4 sm:gap-8 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
+    <div className="flex h-svh max-h-svh w-full flex-col gap-0 overflow-hidden p-4 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto h-[40svh] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        className="relative mx-auto h-[var(--mobile-canvas-height)] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        style={
+          {
+            "--mobile-canvas-height": `${mobileCanvasHeightPercent}svh`,
+          } as CSSProperties
+        }
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
@@ -7920,7 +8083,7 @@ export function VerticalWallBedShowcase() {
           primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
           controls={
-            <div className="pointer-events-auto hidden w-[clamp(9.75rem,27cqw,13.75rem)] lg:block">
+            <div className="pointer-events-auto w-[clamp(9.75rem,27cqw,13.75rem)]">
               <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
             </div>
           }
@@ -7974,6 +8137,11 @@ export function VerticalWallBedShowcase() {
         </WallBedScene>
       </section>
 
+      <MobileCanvasResizeHandle
+        canvasHeightPercent={mobileCanvasHeightPercent}
+        onCanvasHeightChange={setMobileCanvasHeightPercent}
+      />
+
       <aside className="flex min-h-0 w-full min-w-0 flex-1 lg:mt-0 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
           <div
@@ -7998,8 +8166,14 @@ export function VerticalWallBedShowcase() {
                     text="Room dimensions"
                   />
                 </h2>
-                <div className="ml-auto w-[44%] max-w-[10rem] shrink-0 lg:hidden">
-                  <OpenCloseToggle isOpen={isOpen} open={open} close={close} />
+                <div className="shrink-0 lg:hidden">
+                  <TopCornerCameraButton
+                    compact
+                    isActive={isTopCornerViewActive}
+                    onToggle={() =>
+                      setIsTopCornerViewActive((isActive) => !isActive)
+                    }
+                  />
                 </div>
               </div>
               <RoomDimensionControls
@@ -8014,12 +8188,8 @@ export function VerticalWallBedShowcase() {
                 validation={roomDimensionValidation}
               />
               <MeasurementControls
-                isTopCornerViewActive={isTopCornerViewActive}
                 isMeasurementsChecked={showMeasurements}
                 onMeasurementChange={setShowMeasurements}
-                onToggleTopCornerView={() =>
-                  setIsTopCornerViewActive((isActive) => !isActive)
-                }
               />
             </section>
 
