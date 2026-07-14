@@ -352,35 +352,21 @@ function MeasurementVisibilityToggle({
   );
 }
 
-type MeasurementAndTextureControlsProps = {
-  bedTextures: BedTextureOption[];
+type MeasurementControlsProps = {
   isMeasurementsChecked: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
-  onTextureChange: (textureUrl: string) => void;
-  selectedTextureUrl: string;
 };
 
-function MeasurementAndTextureControls({
-  bedTextures,
+function MeasurementControls({
   isMeasurementsChecked,
   onMeasurementChange,
-  onTextureChange,
-  selectedTextureUrl,
-}: MeasurementAndTextureControlsProps) {
+}: MeasurementControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between lg:max-w-[36rem]">
+    <div className="flex w-full max-w-[32rem] px-1 lg:max-w-[36rem]">
       <MeasurementVisibilityToggle
         isChecked={isMeasurementsChecked}
         onChange={onMeasurementChange}
       />
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-        <TexturePicker
-          label="Bed texture"
-          textures={bedTextures}
-          value={selectedTextureUrl}
-          onChange={onTextureChange}
-        />
-      </div>
     </div>
   );
 }
@@ -1515,6 +1501,66 @@ function getBedPositionCentimeters(bed: WallBedConfig, roomWidth: number) {
   const bedLeft = getPhysicalBedCenter(bed) - getBedAssemblyMetrics(bed).bedWidth / 2;
 
   return roundOffsetCentimeters((bedLeft - roomLeft) * 100);
+}
+
+function getBedPositionBoundsCentimeters(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const allowedRanges = getAllowedBedCenterRanges(
+    beds,
+    targetBed,
+    roomDimensions,
+  );
+
+  if (allowedRanges.length === 0) {
+    return null;
+  }
+
+  const minimumCenter = getClosestAllowedCenter(
+    beds,
+    targetBed,
+    allowedRanges,
+    Math.min(...allowedRanges.map((range) => range.min)),
+    roomDimensions,
+  );
+  const maximumCenter = getClosestAllowedCenter(
+    beds,
+    targetBed,
+    allowedRanges,
+    Math.max(...allowedRanges.map((range) => range.max)),
+    roomDimensions,
+  );
+
+  if (minimumCenter === undefined || maximumCenter === undefined) {
+    return null;
+  }
+
+  const wallLength = getWallLength(targetBed.wallId, roomDimensions);
+  const minimumPosition = getBedPositionCentimeters(
+    getBedWithCenter(targetBed, minimumCenter),
+    wallLength,
+  );
+  const maximumPosition = getBedPositionCentimeters(
+    getBedWithCenter(targetBed, maximumCenter),
+    wallLength,
+  );
+
+  const bounds = {
+    max: Math.floor(maximumPosition + BED_INTERVAL_EPSILON * 100),
+    min: Math.ceil(minimumPosition - BED_INTERVAL_EPSILON * 100),
+  };
+
+  return bounds.min <= bounds.max ? bounds : null;
+}
+
+function createOffsetMinimumMessage(value: number) {
+  return `At least ${formatOffsetCentimeters(value)}cm`;
+}
+
+function createOffsetMaximumMessage(value: number) {
+  return `Max ${formatOffsetCentimeters(value)}cm`;
 }
 
 function getWallUsableBounds(wallLength: number) {
@@ -3477,10 +3523,10 @@ function WallSelectorDropdown({
   }, [closeDropdown, isOpen]);
 
   return (
-    <div ref={rootRef} className="absolute left-2 top-2 z-30">
+    <div ref={rootRef} className="relative w-[7.25rem] min-w-0 max-w-full">
       <button
         ref={buttonRef}
-        className="flex h-7 max-w-[5.75rem] cursor-pointer items-center gap-1 px-1 font-sans text-[0.7rem] font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-1.5 px-2 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -3496,10 +3542,10 @@ function WallSelectorDropdown({
           onOpenChange?.(true);
         }}
       >
-        <span className="min-w-0 truncate">{selectedLabel}</span>
+        <span className="min-w-0 truncate text-left">{selectedLabel}</span>
         <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon
-            className="h-3 w-3"
+            className="h-3.5 w-3.5"
             direction={isOpen ? "down" : "up"}
           />
         </span>
@@ -3507,7 +3553,7 @@ function WallSelectorDropdown({
 
       {isOpen ? (
         <div
-          className="absolute bottom-[calc(100%+0.45rem)] left-0 z-[1200] w-28 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          className="absolute bottom-[calc(100%+0.45rem)] left-0 z-[1200] w-32 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
           role="listbox"
           aria-label={`${bedName} wall options`}
         >
@@ -3518,7 +3564,7 @@ function WallSelectorDropdown({
             return (
               <button
                 key={option.id}
-                className={`flex h-8 w-full items-center justify-between rounded-[0.7rem] px-2.5 font-sans text-[0.72rem] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                className={`flex h-9 w-full items-center justify-between rounded-[0.7rem] px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
                   !isAvailable
                     ? "cursor-not-allowed text-[#9aa394] opacity-60"
                     : isSelected
@@ -3681,6 +3727,7 @@ function AdaptivePillLabel({
 }
 
 type AdaptiveOffsetInputProps = {
+  ariaDescribedBy?: string;
   ariaLabel: string;
   id: string;
   isInvalid: boolean;
@@ -3690,6 +3737,7 @@ type AdaptiveOffsetInputProps = {
 };
 
 function AdaptiveOffsetInput({
+  ariaDescribedBy,
   ariaLabel,
   id,
   isInvalid,
@@ -3793,6 +3841,7 @@ function AdaptiveOffsetInput({
       inputMode="text"
       type="text"
       value={value}
+      aria-describedby={ariaDescribedBy}
       aria-invalid={isInvalid}
       aria-label={ariaLabel}
       style={{ fontSize: `${fontSize}px` }}
@@ -3812,6 +3861,7 @@ type TexturePickerProps = {
   className?: string;
   label: string;
   onChange: (textureUrl: string) => void;
+  onOpenChange?: (isOpen: boolean) => void;
   textures: BedTextureOption[];
   value: string;
 };
@@ -3822,9 +3872,10 @@ type TexturePalettePosition = {
 };
 
 function TexturePicker({
-  className = "max-w-full",
+  className = "w-[7.25rem] max-w-full",
   label,
   onChange,
+  onOpenChange,
   textures,
   value,
 }: TexturePickerProps) {
@@ -3841,6 +3892,13 @@ function TexturePicker({
     textures.find((texture) => texture.url === value) ??
     DEFAULT_BED_TEXTURE_OPTION;
   const selectedTextureName = formatTextureDisplayName(selectedTexture.name);
+  const updateOpenState = useCallback(
+    (nextIsOpen: boolean) => {
+      setIsOpen(nextIsOpen);
+      onOpenChange?.(nextIsOpen);
+    },
+    [onOpenChange],
+  );
   const texturePreviewStyle = (textureUrl: string) => ({
     backgroundImage: `url("${textureUrl}")`,
     backgroundPosition: "center",
@@ -3857,24 +3915,26 @@ function TexturePicker({
     const paletteWidth = 224;
     const preferredMaxHeight = 352;
     const buttonBounds = button.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - buttonBounds.bottom - viewportPadding;
     const spaceAbove = buttonBounds.top - viewportPadding;
-    const opensUp = spaceBelow < 210 && spaceAbove > spaceBelow;
+    const paletteContentHeight =
+      paletteRef.current?.scrollHeight ?? preferredMaxHeight;
     const availableHeight = Math.max(
-      144,
-      Math.min(preferredMaxHeight, opensUp ? spaceAbove : spaceBelow),
+      96,
+      Math.min(preferredMaxHeight, spaceAbove - 8),
     );
-    const top = opensUp
-      ? Math.max(
-          viewportPadding,
-          buttonBounds.top - availableHeight - viewportPadding,
-        )
-      : buttonBounds.bottom + 8;
+    const paletteHeight = Math.min(paletteContentHeight, availableHeight);
+    const top = Math.max(
+      viewportPadding,
+      buttonBounds.top - paletteHeight - 8,
+    );
     const maxLeft = Math.max(
       viewportPadding,
       window.innerWidth - paletteWidth - viewportPadding,
     );
-    const left = Math.min(Math.max(viewportPadding, buttonBounds.left), maxLeft);
+    const left = Math.min(
+      Math.max(viewportPadding, buttonBounds.right - paletteWidth),
+      maxLeft,
+    );
 
     setPalettePosition({
       left,
@@ -3883,12 +3943,16 @@ function TexturePicker({
     });
   }, []);
 
+  useLayoutEffect(() => {
+    if (isOpen) {
+      updatePalettePosition();
+    }
+  }, [isOpen, updatePalettePosition]);
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
-
-    updatePalettePosition();
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -3904,11 +3968,11 @@ function TexturePicker({
         return;
       }
 
-      setIsOpen(false);
+      updateOpenState(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsOpen(false);
+        updateOpenState(false);
         buttonRef.current?.focus();
       }
     };
@@ -3926,7 +3990,7 @@ function TexturePicker({
       document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isOpen, updatePalettePosition]);
+  }, [isOpen, updateOpenState, updatePalettePosition]);
   const paletteStyle = {
     left: `${palettePosition.left}px`,
     maxHeight: `${palettePosition.maxHeight}px`,
@@ -3937,18 +4001,19 @@ function TexturePicker({
     <div className={`relative min-w-0 ${className}`}>
       <button
         ref={buttonRef}
-        className="flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full px-1 font-sans text-sm font-bold text-[#30483b] transition-colors hover:text-[#4d6658] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center justify-end gap-1.5 px-2 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-label={`${label}: ${selectedTextureName}`}
-        onClick={() => setIsOpen((currentIsOpen) => !currentIsOpen)}
+        onClick={() => updateOpenState(!isOpen)}
       >
-        <span className="min-w-0 max-w-[9.5rem] truncate text-left">
-          {selectedTextureName}
-        </span>
+        <span className="min-w-0 truncate text-left">Color</span>
         <span className="shrink-0 text-[#6d7d6f]">
-          <ChevronIcon className="h-3.5 w-3.5" isOpen={isOpen} />
+          <ChevronIcon
+            className="h-3.5 w-3.5"
+            direction={isOpen ? "down" : "up"}
+          />
         </span>
       </button>
 
@@ -3956,7 +4021,7 @@ function TexturePicker({
         ? createPortal(
             <div
               ref={paletteRef}
-              className="fixed z-[1000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]"
+              className="fixed z-[3000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-2 shadow-[0_18px_42px_rgba(48,72,59,0.18)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]"
               style={paletteStyle}
               role="listbox"
               aria-label={`${label} options`}
@@ -3976,7 +4041,7 @@ function TexturePicker({
                       aria-selected={isSelected}
                       onClick={() => {
                         onChange(texture.url);
-                        setIsOpen(false);
+                        updateOpenState(false);
                       }}
                     >
                       <span
@@ -4876,7 +4941,7 @@ function CabinetControlSection({
   };
 
   return (
-    <section className="relative border-t border-[#d4decf] pt-3">
+    <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
       <CabinetSwapControl
         availability={cabinetSwapAvailability}
         cabinet={cabinet}
@@ -5061,7 +5126,7 @@ function TopCabinetControlSection({
   useStackedLayout,
 }: TopCabinetControlSectionProps) {
   return (
-    <section className="relative border-t border-[#d4decf] pt-3">
+    <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
       <div className="relative flex min-h-7 items-center justify-center px-24">
         <h3 className={CABINET_CARD_TITLE_CLASS}>
           {cabinet.name}
@@ -5143,6 +5208,7 @@ function TopCabinetControlSection({
 
 type BedControlCardProps = {
   bed: WallBedConfig;
+  bedTextures: BedTextureOption[];
   cabinetPlacementAvailabilityByType: CabinetPlacementAvailabilityByType;
   cabinetSwapAvailabilityByCabinetId: ReadonlyMap<
     number,
@@ -5185,7 +5251,9 @@ type BedControlCardProps = {
     orientation: BedOrientation,
     size: VerticalWallBedSize,
   ) => boolean;
+  onTextureChange: (textureUrl: string) => void;
   onWallChange: (bedId: number, wallId: WallId) => void;
+  selectedTextureUrl: string;
   sizeAvailabilityByOrientation: BedSizeAvailabilityByOrientation;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
@@ -5194,6 +5262,7 @@ type BedControlCardProps = {
 
 function BedControlCard({
   bed,
+  bedTextures,
   cabinetPlacementAvailabilityByType,
   cabinetSwapAvailabilityByCabinetId,
   offsetError,
@@ -5208,19 +5277,23 @@ function BedControlCard({
   onOffsetInputChange,
   onOffsetStep,
   onRemove,
+  onTextureChange,
   onTypeChange,
   onWallChange,
   sizeAvailabilityByOrientation,
+  selectedTextureUrl,
   thumbnails,
   useStackedLayout,
   wallAvailability,
 }: BedControlCardProps) {
   const offsetInputId = `bed-${bed.id}-offset-input`;
+  const offsetErrorId = `bed-${bed.id}-offset-error`;
   const [isCabinetDoorDropdownOpen, setIsCabinetDoorDropdownOpen] =
     useState(false);
   const [isCabinetDropdownOpen, setIsCabinetDropdownOpen] = useState(false);
   const [isCabinetSwapOpen, setIsCabinetSwapOpen] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
+  const [isTextureDropdownOpen, setIsTextureDropdownOpen] = useState(false);
   const [isWallDropdownOpen, setIsWallDropdownOpen] = useState(false);
 
   return (
@@ -5230,13 +5303,14 @@ function BedControlCard({
         isCabinetDropdownOpen ||
         isCabinetDoorDropdownOpen ||
         isCabinetSwapOpen ||
+        isTextureDropdownOpen ||
         isWallDropdownOpen
           ? "z-[2000]"
           : "z-0"
       }`}
     >
       <button
-        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="absolute right-0 top-0 z-40 flex h-7 w-7 translate-x-[65%] -translate-y-[65%] items-center justify-center rounded-full border border-[#d6ddd1] bg-[#fdfcf8] text-[#6d5f58] transition-colors hover:border-[#c8b6ad] hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         type="button"
         aria-label={`Remove ${bed.name}`}
         onClick={() => onRemove(bed.id)}
@@ -5244,15 +5318,26 @@ function BedControlCard({
         <CloseIcon />
       </button>
 
-      <WallSelectorDropdown
-        availability={wallAvailability}
-        bedName={bed.name}
-        value={bed.wallId}
-        onChange={(wallId) => onWallChange(bed.id, wallId)}
-        onOpenChange={setIsWallDropdownOpen}
-      />
+      <div className="absolute left-2 top-2 z-30">
+        <WallSelectorDropdown
+          availability={wallAvailability}
+          bedName={bed.name}
+          value={bed.wallId}
+          onChange={(wallId) => onWallChange(bed.id, wallId)}
+          onOpenChange={setIsWallDropdownOpen}
+        />
+      </div>
+      <div className="absolute right-3 top-2 z-30">
+        <TexturePicker
+          label={`${bed.name} color`}
+          textures={bedTextures}
+          value={selectedTextureUrl}
+          onChange={onTextureChange}
+          onOpenChange={setIsTextureDropdownOpen}
+        />
+      </div>
 
-      <div className="flex min-h-7 items-center justify-center px-24">
+      <div className="flex min-h-9 items-center justify-center px-[7.75rem]">
         <span className={BED_CARD_TITLE_CLASS}>{bed.name}</span>
       </div>
 
@@ -5279,24 +5364,12 @@ function BedControlCard({
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="flex min-h-4 items-center justify-center gap-1.5 px-1">
-            <label
-              className={BED_PARAMETER_LABEL_CLASS}
-              htmlFor={offsetInputId}
-            >
-              Position From left wall
-            </label>
-            <span
-              className={
-                offsetError
-                  ? "whitespace-nowrap font-sans text-[0.62rem] font-bold leading-tight text-[#9a463a]"
-                  : "sr-only"
-              }
-              aria-live="polite"
-            >
-              {offsetError}
-            </span>
-          </div>
+          <label
+            className={BED_PARAMETER_LABEL_CLASS}
+            htmlFor={offsetInputId}
+          >
+            Position From left wall
+          </label>
           <span
             className={`flex h-11 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:gap-1.5 ${
               offsetError
@@ -5315,6 +5388,7 @@ function BedControlCard({
             <AdaptiveOffsetInput
               id={offsetInputId}
               value={offsetInputValue}
+              ariaDescribedBy={offsetError ? offsetErrorId : undefined}
               ariaLabel={`${bed.name} position in centimeters on ${getWallLabel(
                 bed.wallId,
               )}`}
@@ -5334,6 +5408,15 @@ function BedControlCard({
               <ArrowIcon direction="right" />
             </button>
           </span>
+          {offsetError ? (
+            <span
+              id={offsetErrorId}
+              className="block px-2 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
+              role="status"
+            >
+              {offsetError}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -5392,7 +5475,10 @@ function BedControlCard({
       )}
 
       {bed.cabinets.length > 0 ? (
-        <div className="border-t border-[#d4decf]" aria-hidden="true" />
+        <div
+          className="my-2 border-t-2 border-[#d4decf]"
+          aria-hidden="true"
+        />
       ) : null}
 
       <AddCabinetDropdown
@@ -5410,6 +5496,7 @@ function BedControlCard({
 
 type BedControlsProps = {
   beds: WallBedConfig[];
+  bedTextures: BedTextureOption[];
   canAddBed: boolean;
   getOffsetError: (bedId: number) => string;
   getOffsetInputValue: (bed: WallBedConfig) => string;
@@ -5449,14 +5536,17 @@ type BedControlsProps = {
     orientation: BedOrientation,
     size: VerticalWallBedSize,
   ) => boolean;
+  onTextureChange: (textureUrl: string) => void;
   onWallChange: (bedId: number, wallId: WallId) => void;
   roomDimensions: WallBedRoomDimensions;
+  selectedTextureUrl: string;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
 };
 
 function BedControls({
   beds,
+  bedTextures,
   canAddBed,
   getOffsetError,
   getOffsetInputValue,
@@ -5471,9 +5561,11 @@ function BedControls({
   onOffsetInputChange,
   onOffsetStep,
   onRemove,
+  onTextureChange,
   onTypeChange,
   onWallChange,
   roomDimensions,
+  selectedTextureUrl,
   thumbnails,
   useStackedLayout,
 }: BedControlsProps) {
@@ -5523,6 +5615,7 @@ function BedControls({
             <BedControlCard
               key={bed.id}
               bed={bed}
+              bedTextures={bedTextures}
               cabinetPlacementAvailabilityByType={
                 cabinetPlacementAvailabilityByBedId.get(bed.id) ?? {
                   "cabinet-1": { left: false, right: false, top: false },
@@ -5547,6 +5640,7 @@ function BedControls({
               onOffsetInputChange={onOffsetInputChange}
               onOffsetStep={onOffsetStep}
               onRemove={onRemove}
+              onTextureChange={onTextureChange}
               onTypeChange={onTypeChange}
               onWallChange={onWallChange}
               sizeAvailabilityByOrientation={getBedSizeAvailabilityByOrientation(
@@ -5554,6 +5648,7 @@ function BedControls({
                 bed,
                 roomDimensions,
               )}
+              selectedTextureUrl={selectedTextureUrl}
               thumbnails={thumbnails}
               useStackedLayout={useStackedLayout}
               wallAvailability={getBedWallAvailability(
@@ -7276,10 +7371,51 @@ export function VerticalWallBedShowcase() {
           : value,
     }));
 
-    if (!targetBed || value.trim() === "" || parsedPosition === null) {
+    if (!targetBed) {
+      return;
+    }
+
+    const positionBounds = getBedPositionBoundsCentimeters(
+      beds,
+      targetBed,
+      safeRoomDimensions,
+    );
+
+    if (!positionBounds) {
+      return;
+    }
+
+    if (value.trim() === "") {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: createOffsetMinimumMessage(positionBounds.min),
+      }));
+
+      return;
+    }
+
+    if (parsedPosition === null) {
       setOffsetInputErrors((currentErrors) => ({
         ...currentErrors,
         [bedId]: "Enter a number.",
+      }));
+
+      return;
+    }
+
+    if (parsedPosition < positionBounds.min) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: createOffsetMinimumMessage(positionBounds.min),
+      }));
+
+      return;
+    }
+
+    if (parsedPosition > positionBounds.max) {
+      setOffsetInputErrors((currentErrors) => ({
+        ...currentErrors,
+        [bedId]: createOffsetMaximumMessage(positionBounds.max),
       }));
 
       return;
@@ -7330,7 +7466,48 @@ export function VerticalWallBedShowcase() {
     const targetBed = beds.find((bed) => bed.id === bedId);
     const parsedPosition = parseOffsetInput(inputValue);
 
-    if (!targetBed || inputValue.trim() === "" || parsedPosition === null) {
+    if (!targetBed) {
+      return;
+    }
+
+    const positionBounds = getBedPositionBoundsCentimeters(
+      beds,
+      targetBed,
+      safeRoomDimensions,
+    );
+
+    if (!positionBounds) {
+      return;
+    }
+
+    let committedPosition = parsedPosition;
+
+    if (
+      inputValue.trim() === "" ||
+      (parsedPosition !== null && parsedPosition < positionBounds.min)
+    ) {
+      committedPosition = positionBounds.min;
+    } else if (
+      parsedPosition !== null &&
+      parsedPosition > positionBounds.max
+    ) {
+      committedPosition = positionBounds.max;
+    }
+
+    if (committedPosition === null) {
+      return;
+    }
+
+    if (
+      committedPosition === positionBounds.min ||
+      committedPosition === positionBounds.max
+    ) {
+      updateBedPosition(bedId, committedPosition);
+      setOffsetInputErrors((currentErrors) =>
+        removeRecordEntry(currentErrors, bedId),
+      );
+      clearOffsetInputValue(bedId);
+
       return;
     }
 
@@ -7338,7 +7515,7 @@ export function VerticalWallBedShowcase() {
     const center =
       getBedOffsetFromPositionCentimeters(
         targetBed,
-        parsedPosition,
+        committedPosition,
         wallLength,
       ) / 100;
     const allowedRanges = getAllowedBedCenterRanges(
@@ -7832,17 +8009,15 @@ export function VerticalWallBedShowcase() {
                 useStackedLayout={useStackedParameterControls}
                 validation={roomDimensionValidation}
               />
-              <MeasurementAndTextureControls
-                bedTextures={bedTextures}
+              <MeasurementControls
                 isMeasurementsChecked={showMeasurements}
                 onMeasurementChange={setShowMeasurements}
-                onTextureChange={updateBedTexture}
-                selectedTextureUrl={selectedBedTextureUrl}
               />
             </section>
 
             <BedControls
               beds={beds}
+              bedTextures={bedTextures}
               canAddBed={nextBedPlacement !== null}
               getOffsetError={getOffsetError}
               getOffsetInputValue={getOffsetInputValue}
@@ -7859,9 +8034,11 @@ export function VerticalWallBedShowcase() {
               onOffsetInputChange={updateOffsetInput}
               onOffsetStep={stepOffsetInput}
               onRemove={removeBed}
+              onTextureChange={updateBedTexture}
               onTypeChange={updateBedType}
               onWallChange={updateBedWall}
               roomDimensions={safeRoomDimensions}
+              selectedTextureUrl={selectedBedTextureUrl}
               thumbnails={wallBedThumbnails}
               useStackedLayout={useStackedParameterControls}
             />
