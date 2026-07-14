@@ -8066,7 +8066,7 @@ export function VerticalWallBedShowcase() {
   return (
     <div className="flex h-svh max-h-svh w-full flex-col gap-0 overflow-hidden p-4 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
       <section
-        className="relative mx-auto h-[var(--mobile-canvas-height)] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        className="wall-bed-scene-shell relative mx-auto h-[var(--mobile-canvas-height)] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
         style={
           {
             "--mobile-canvas-height": `${mobileCanvasHeightPercent}svh`,
