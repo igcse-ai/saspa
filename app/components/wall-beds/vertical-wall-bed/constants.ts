@@ -73,8 +73,17 @@ export const WALL_BED_CABINET_OPTIONS = [
 
 export const TOP_WALL_BED_CABINET_OPTION = {
   id: "top-cabinet",
-  label: "Top cabinet",
+  label: "Overbed cabinet",
 } as const;
+
+export const HORIZONTAL_OVERBED_CABINET_OPTIONS = [
+  TOP_WALL_BED_CABINET_OPTION,
+  { id: "split-overbed", label: "Split overbed" },
+  { id: "bridge-overbed", label: "Bridge overbed" },
+] as const;
+
+export type HorizontalOverbedCabinetType =
+  (typeof HORIZONTAL_OVERBED_CABINET_OPTIONS)[number]["id"];
 
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);

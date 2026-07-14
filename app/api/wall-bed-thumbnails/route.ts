@@ -2,9 +2,9 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
+  HORIZONTAL_OVERBED_CABINET_OPTIONS,
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
-  TOP_WALL_BED_CABINET_OPTION,
   WALL_BED_CABINET_OPTIONS,
   WALL_BED_CABINET_PLACEMENT_OPTIONS,
   WALL_BED_ORIENTATION_OPTIONS,
@@ -105,7 +105,7 @@ export async function GET() {
   const typeRootDirectory = path.join(publicDirectory, "thumbnails", "types");
   const cabinetTitles = [
     ...WALL_BED_CABINET_OPTIONS.map((option) => option.label),
-    TOP_WALL_BED_CABINET_OPTION.label,
+    ...HORIZONTAL_OVERBED_CABINET_OPTIONS.map((option) => option.label),
   ];
   const typeTitles = VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => option.label);
   const cabinetFolders = WALL_BED_CABINET_PLACEMENT_OPTIONS.map((option) => ({

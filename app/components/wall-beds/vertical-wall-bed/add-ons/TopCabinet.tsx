@@ -22,8 +22,12 @@ import {
 export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
 export const CABINET_TOP_LEVEL = 2.14;
 const TOP_CABINET_LABEL_HEIGHT = 0.18;
+const BRIDGE_SHELF_ROW_HEIGHT = 0.2;
+const SPLIT_OVERBED_HANGER_DROP = 0.15;
+const SPLIT_OVERBED_HANGER_RADIUS = 0.01;
 
 type TopCabinetOuterSeparatorMode = "horizontal" | "none";
+type TopCabinetLayout = "bridge" | "split" | "standard";
 
 type TopCabinetProps = {
   baseY: number;
@@ -34,12 +38,14 @@ type TopCabinetProps = {
   horizontalSeparatorCount?: number;
   isOpen: boolean;
   label?: string;
+  layout?: TopCabinetLayout;
   outerSeparatorMode?: TopCabinetOuterSeparatorMode;
   positionX: number;
   preferredDoorHinge?: CabinetDoorHinge;
   separatorCount?: number;
   showHeightMeasurement: boolean;
   showMeasurements: boolean;
+  splitCompartmentCount?: 2 | 3;
   width: number;
   woodTextureUrl: string;
 };
@@ -71,12 +77,14 @@ export function TopCabinet({
   horizontalSeparatorCount = 0,
   isOpen,
   label,
+  layout = "standard",
   outerSeparatorMode,
   positionX,
   preferredDoorHinge,
   separatorCount,
   showHeightMeasurement,
   showMeasurements,
+  splitCompartmentCount = 3,
   width,
   woodTextureUrl,
 }: TopCabinetProps) {
@@ -110,6 +118,23 @@ export function TopCabinet({
   const horizontalSeparatorOffsetX =
     (horizontalSeparatorWidth + panelThickness) / 2;
   const resolvedDoorCount = doorCount ?? compartmentColumnCount;
+  const splitSectionInteriorWidth = Math.max(
+    0.04,
+    width / 2 - panelThickness * 1.5,
+  );
+  const splitLeftSectionCenterX = -width / 4 + panelThickness / 4;
+  const splitRightSectionLeft = panelThickness / 2;
+  const splitHangerY =
+    height - panelThickness - SPLIT_OVERBED_HANGER_DROP;
+  const bridgeUpperHeight = height - BRIDGE_SHELF_ROW_HEIGHT;
+  const bridgeUpperInteriorHeight = Math.max(
+    0.04,
+    bridgeUpperHeight - panelThickness * 1.5,
+  );
+  const bridgeLowerInteriorHeight = Math.max(
+    0.04,
+    BRIDGE_SHELF_ROW_HEIGHT - panelThickness * 1.5,
+  );
   const doorGap = 0.004;
   const doorThickness = Math.min(0.012, panelThickness * 0.55);
   const doorSectionWidth = width / resolvedDoorCount;
@@ -157,7 +182,8 @@ export function TopCabinet({
         />
       ))}
 
-      {Array.from({ length: resolvedSeparatorCount }, (_, index) => {
+      {layout === "standard"
+        ? Array.from({ length: resolvedSeparatorCount }, (_, index) => {
         const isOuterQuarterSeparator =
           resolvedSeparatorCount === 3 && (index === 0 || index === 2);
 
@@ -203,9 +229,11 @@ export function TopCabinet({
             texture={cabinetTexture}
           />
         );
-      })}
+          })
+        : null}
 
-      {Array.from({ length: horizontalSeparatorCount }, (_, index) => (
+      {layout === "standard"
+        ? Array.from({ length: horizontalSeparatorCount }, (_, index) => (
         <TopCabinetPanel
           key={`top-cabinet-full-horizontal-separator-${index}`}
           args={[
@@ -222,10 +250,190 @@ export function TopCabinet({
           ]}
           texture={cabinetTexture}
         />
-      ))}
+          ))
+        : null}
+
+      {layout === "split" ? (
+        <>
+          <TopCabinetPanel
+            args={[
+              panelThickness,
+              interiorHeight,
+              cabinet.depth - backThickness,
+            ]}
+            position={[0, height / 2, backThickness / 2]}
+            texture={cabinetTexture}
+          />
+          {Array.from(
+            { length: splitCompartmentCount - 1 },
+            (_, index) => (
+              <TopCabinetPanel
+                key={`split-overbed-shelf-${index}`}
+                args={[
+                  splitSectionInteriorWidth,
+                  panelThickness,
+                  cabinet.depth - backThickness,
+                ]}
+                position={[
+                  splitLeftSectionCenterX,
+                  panelThickness +
+                    (interiorHeight * (index + 1)) /
+                      splitCompartmentCount,
+                  backThickness / 2,
+                ]}
+                texture={cabinetTexture}
+              />
+            ),
+          )}
+          {[1, 2].map((hangerIndex) => (
+            <mesh
+              key={`split-overbed-hanger-${hangerIndex}`}
+              castShadow
+              receiveShadow
+              position={[
+                splitRightSectionLeft +
+                  (splitSectionInteriorWidth * hangerIndex) / 3,
+                splitHangerY,
+                backThickness / 2,
+              ]}
+              rotation={[Math.PI / 2, 0, 0]}
+            >
+              <cylinderGeometry
+                args={[
+                  SPLIT_OVERBED_HANGER_RADIUS,
+                  SPLIT_OVERBED_HANGER_RADIUS,
+                  cabinet.depth - backThickness,
+                  24,
+                ]}
+              />
+              <meshStandardMaterial
+                color="#9da3a2"
+                metalness={0.82}
+                roughness={0.24}
+              />
+            </mesh>
+          ))}
+        </>
+      ) : null}
+
+      {layout === "bridge" ? (
+        <>
+          <TopCabinetPanel
+            args={[
+              interiorWidth,
+              panelThickness,
+              cabinet.depth - backThickness,
+            ]}
+            position={[0, BRIDGE_SHELF_ROW_HEIGHT, backThickness / 2]}
+            texture={cabinetTexture}
+          />
+          {[-1, 1].map((side) => (
+            <TopCabinetPanel
+              key={`bridge-lower-separator-${side}`}
+              args={[
+                panelThickness,
+                bridgeLowerInteriorHeight,
+                cabinet.depth - backThickness,
+              ]}
+              position={[
+                side * (interiorWidth / 6),
+                panelThickness + bridgeLowerInteriorHeight / 2,
+                backThickness / 2,
+              ]}
+              texture={cabinetTexture}
+            />
+          ))}
+          <TopCabinetPanel
+            args={[
+              panelThickness,
+              bridgeUpperInteriorHeight,
+              cabinet.depth - backThickness,
+            ]}
+            position={[
+              0,
+              BRIDGE_SHELF_ROW_HEIGHT +
+                panelThickness / 2 +
+                bridgeUpperInteriorHeight / 2,
+              backThickness / 2,
+            ]}
+            texture={cabinetTexture}
+          />
+          <TopCabinetPanel
+            args={[
+              interiorWidth,
+              panelThickness,
+              cabinet.depth - backThickness,
+            ]}
+            position={[
+              0,
+              BRIDGE_SHELF_ROW_HEIGHT +
+                panelThickness / 2 +
+                bridgeUpperInteriorHeight / 2,
+              backThickness / 2,
+            ]}
+            texture={cabinetTexture}
+          />
+        </>
+      ) : null}
 
       {hasDoor
-        ? Array.from({ length: resolvedDoorCount }, (_, index) => {
+        ? layout === "bridge"
+          ? Array.from({ length: 4 }, (_, index) => {
+              const hinge: CabinetDoorHinge =
+                index % 2 === 0 ? "left" : "right";
+              const doorSectionWidth = width / 4;
+              const bridgeDoorWidth = Math.max(
+                0.04,
+                doorSectionWidth - doorGap * 2,
+              );
+              const bridgeDoorHeight = Math.max(
+                0.04,
+                bridgeUpperHeight - doorGap * 2,
+              );
+              const sectionLeft = -width / 2 + doorSectionWidth * index;
+              const sectionRight = sectionLeft + doorSectionWidth;
+              const hingeX =
+                hinge === "left"
+                  ? sectionLeft + doorGap
+                  : sectionRight - doorGap;
+              const doorCenterFromHinge =
+                hinge === "left"
+                  ? bridgeDoorWidth / 2
+                  : -bridgeDoorWidth / 2;
+              const handleX =
+                hinge === "left"
+                  ? bridgeDoorWidth - 0.05
+                  : -bridgeDoorWidth + 0.05;
+              const doorCenterY =
+                BRIDGE_SHELF_ROW_HEIGHT +
+                bridgeUpperHeight / 2;
+
+              return (
+                <CabinetDoorPivot
+                  key={`bridge-overbed-door-${index}`}
+                  hinge={hinge}
+                  isOpen={isOpen}
+                  positionX={hingeX}
+                  positionZ={doorZ}
+                >
+                  <TopCabinetPanel
+                    args={[
+                      bridgeDoorWidth,
+                      bridgeDoorHeight,
+                      doorThickness,
+                    ]}
+                    position={[doorCenterFromHinge, doorCenterY, 0]}
+                    texture={cabinetTexture}
+                  />
+                  <CabinetDoorHandle
+                    positionX={handleX}
+                    positionY={doorCenterY}
+                    surfaceZ={doorThickness / 2}
+                  />
+                </CabinetDoorPivot>
+              );
+            })
+          : Array.from({ length: resolvedDoorCount }, (_, index) => {
             const hinge: CabinetDoorHinge =
               preferredDoorHinge ??
               (index % 2 === 0 ? "left" : "right");
