@@ -24,6 +24,7 @@ type WallBedSceneProps = {
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
   primaryLightWall?: WallBedSceneWall;
+  cameraZoomResetKey?: number;
   roomDimensions?: WallBedRoomDimensions;
 };
 
@@ -827,6 +828,7 @@ type CameraControlsProps = {
   cameraMaxDistance: number;
   cameraMinDistance: number;
   cameraTarget: readonly [number, number, number];
+  cameraZoomResetKey: number;
   isTopCornerViewActive: boolean;
   normalViewFocusWall: WallBedSceneFocusWall;
   topCornerCameraPosition: readonly [number, number, number];
@@ -840,6 +842,7 @@ function CameraControls({
   cameraMaxDistance,
   cameraMinDistance,
   cameraTarget,
+  cameraZoomResetKey,
   isTopCornerViewActive,
   normalViewFocusWall,
   topCornerCameraPosition,
@@ -848,6 +851,7 @@ function CameraControls({
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
   const cameraDefaultDistanceRatioRef = useRef(cameraDefaultDistanceRatio);
+  const cameraZoomResetKeyRef = useRef(cameraZoomResetKey);
   const isTopCornerViewActiveRef = useRef(isTopCornerViewActive);
   const normalViewFocusWallRef = useRef(normalViewFocusWall);
   const transitionProgress = useRef(1);
@@ -1032,6 +1036,8 @@ function CameraControls({
       nextTopCornerCameraTarget,
       topCornerFocusWallRef.current,
     );
+    const shouldPreserveDistanceForZoomReset =
+      cameraZoomResetKeyRef.current !== cameraZoomResetKey;
     const hasNormalViewFocusChanged =
       normalViewFocusWallRef.current !== normalViewFocusWall;
     const hasCameraDefaultDistanceRatioChanged =
@@ -1068,8 +1074,14 @@ function CameraControls({
     }
 
     if (isTopCornerViewActiveRef.current) {
-      orbitControls.minDistance = topCornerView.minDistance;
-      orbitControls.maxDistance = topCornerView.maxDistance;
+      const currentDistance = camera.position.distanceTo(topCornerView.target);
+
+      orbitControls.minDistance = shouldPreserveDistanceForZoomReset
+        ? Math.min(topCornerView.minDistance, currentDistance)
+        : topCornerView.minDistance;
+      orbitControls.maxDistance = shouldPreserveDistanceForZoomReset
+        ? Math.max(topCornerView.maxDistance, currentDistance)
+        : topCornerView.maxDistance;
       orbitControls.target.copy(topCornerView.target);
       updateTopCornerControlBoundaryAngles(orbitControls);
 
@@ -1088,8 +1100,14 @@ function CameraControls({
         );
       }
     } else {
-      orbitControls.minDistance = normalView.minDistance;
-      orbitControls.maxDistance = normalView.maxDistance;
+      const currentDistance = camera.position.distanceTo(normalView.target);
+
+      orbitControls.minDistance = shouldPreserveDistanceForZoomReset
+        ? Math.min(normalView.minDistance, currentDistance)
+        : normalView.minDistance;
+      orbitControls.maxDistance = shouldPreserveDistanceForZoomReset
+        ? Math.max(normalView.maxDistance, currentDistance)
+        : normalView.maxDistance;
       orbitControls.target.copy(normalView.target);
       updateControlBoundaryAngles(orbitControls);
 
@@ -1111,6 +1129,7 @@ function CameraControls({
     cameraMaxDistance,
     cameraMinDistance,
     cameraTarget,
+    cameraZoomResetKey,
     normalViewFocusWall,
     startViewTransition,
     topCornerCameraMaxDistance,
@@ -1118,6 +1137,55 @@ function CameraControls({
     topCornerCameraPosition,
     topCornerCameraTarget,
   ]);
+
+  useEffect(() => {
+    if (cameraZoomResetKeyRef.current === cameraZoomResetKey) {
+      return;
+    }
+
+    cameraZoomResetKeyRef.current = cameraZoomResetKey;
+
+    const orbitControls = controls.current;
+
+    if (!orbitControls) {
+      return;
+    }
+
+    const defaultView = isTopCornerViewActiveRef.current
+      ? topCornerViewRef.current
+      : normalViewRef.current;
+    const defaultDistance = defaultView.position.distanceTo(defaultView.target);
+    const isTransitionActive = transitionProgress.current < 1;
+    const endTarget = isTransitionActive
+      ? transitionEndTarget.current
+      : orbitControls.target;
+    const endPosition = isTransitionActive
+      ? transitionEndPosition.current
+      : camera.position;
+    const endOffset = endPosition.clone().sub(endTarget);
+
+    if (endOffset.lengthSq() <= CAMERA_BOUNDARY_EPSILON ** 2) {
+      endOffset.copy(defaultView.position).sub(defaultView.target);
+    }
+
+    if (
+      Math.abs(endOffset.length() - defaultDistance) <=
+      CAMERA_BOUNDARY_EPSILON
+    ) {
+      return;
+    }
+
+    const zoomResetPosition = endTarget
+      .clone()
+      .add(endOffset.setLength(defaultDistance));
+
+    if (isTransitionActive) {
+      transitionEndPosition.current.copy(zoomResetPosition);
+      return;
+    }
+
+    startViewTransition(zoomResetPosition, orbitControls.target);
+  }, [camera, cameraZoomResetKey, startViewTransition]);
 
   useEffect(() => {
     const orbitControls = controls.current;
@@ -1209,9 +1277,20 @@ function CameraControls({
       return;
     }
 
+    const shouldPreserveDistanceForZoomReset =
+      cameraZoomResetKeyRef.current !== cameraZoomResetKey;
+
     if (isTopCornerViewActive) {
-      controls.current.minDistance = topCornerCameraMinDistance;
-      controls.current.maxDistance = topCornerCameraMaxDistance;
+      const currentDistance = controls.current.object.position.distanceTo(
+        controls.current.target,
+      );
+
+      controls.current.minDistance = shouldPreserveDistanceForZoomReset
+        ? Math.min(topCornerCameraMinDistance, currentDistance)
+        : topCornerCameraMinDistance;
+      controls.current.maxDistance = shouldPreserveDistanceForZoomReset
+        ? Math.max(topCornerCameraMaxDistance, currentDistance)
+        : topCornerCameraMaxDistance;
       updateTopCornerControlBoundaryAngles(controls.current);
       controls.current.update();
       clampCameraToRoomBounds(
@@ -1225,9 +1304,17 @@ function CameraControls({
       return;
     }
 
-    controls.current.maxDistance = cameraMaxDistance;
-    controls.current.minDistance = cameraMinDistance;
     controls.current.target.set(...cameraTarget);
+    const currentDistance = controls.current.object.position.distanceTo(
+      controls.current.target,
+    );
+
+    controls.current.maxDistance = shouldPreserveDistanceForZoomReset
+      ? Math.max(cameraMaxDistance, currentDistance)
+      : cameraMaxDistance;
+    controls.current.minDistance = shouldPreserveDistanceForZoomReset
+      ? Math.min(cameraMinDistance, currentDistance)
+      : cameraMinDistance;
     currentTarget.current.copy(controls.current.target);
     updateControlBoundaryAngles(controls.current);
     controls.current.update();
@@ -1916,6 +2003,7 @@ class SceneErrorBoundary extends Component<
 }
 
 export function WallBedScene({
+  cameraZoomResetKey = 0,
   children,
   className = "h-screen min-h-[560px] bg-white",
   controls,
@@ -2015,6 +2103,7 @@ export function WallBedScene({
             cameraMaxDistance={roomLayout.cameraMaxDistance}
             cameraMinDistance={roomLayout.cameraMinDistance}
             cameraTarget={roomLayout.cameraTarget}
+            cameraZoomResetKey={cameraZoomResetKey}
             isTopCornerViewActive={isTopCornerViewActive}
             normalViewFocusWall={normalViewFocusWall}
             topCornerCameraPosition={roomLayout.topCornerCameraPosition}

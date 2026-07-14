@@ -7815,6 +7815,7 @@ export function VerticalWallBedShowcase() {
   const parameterPanelRef = useRef<HTMLDivElement>(null);
   const parameterDragScrollRef = useRef<ParameterDragScrollState | null>(null);
   const [beds, setBeds] = useState<WallBedConfig[]>(() => [createDefaultBed(1)]);
+  const [cameraZoomResetKey, setCameraZoomResetKey] = useState(0);
   const [areCabinetDoorsOpen, setAreCabinetDoorsOpen] = useState(false);
   const [bedTextures, setBedTextures] = useState<BedTextureOption[]>([
     DEFAULT_BED_TEXTURE_OPTION,
@@ -8223,6 +8224,7 @@ export function VerticalWallBedShowcase() {
     }
 
     setBeds(placement.beds);
+    setCameraZoomResetKey((currentKey) => currentKey + 1);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -8256,6 +8258,7 @@ export function VerticalWallBedShowcase() {
     }
 
     setBeds(placement.beds);
+    setCameraZoomResetKey((currentKey) => currentKey + 1);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
     );
@@ -8845,6 +8848,7 @@ export function VerticalWallBedShowcase() {
     );
 
     setBeds(nextBeds);
+    setCameraZoomResetKey((currentKey) => currentKey + 1);
   };
   const removeBed = (bedId: number) => {
     setBeds((currentBeds) =>
@@ -8925,6 +8929,7 @@ export function VerticalWallBedShowcase() {
         aria-label="Interactive wall bed viewer"
       >
         <WallBedScene
+          cameraZoomResetKey={cameraZoomResetKey}
           className="h-full min-h-0 bg-[#fbfaf7]"
           controlsClassName="inset-x-0 top-[2.5%] z-20 flex justify-center px-[4%]"
           fitBounds={wallBedFitBounds}
