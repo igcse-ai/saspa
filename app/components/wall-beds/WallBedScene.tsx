@@ -26,6 +26,7 @@ type WallBedSceneProps = {
   primaryLightWall?: WallBedSceneWall;
   cameraZoomResetKey?: number;
   roomDimensions?: WallBedRoomDimensions;
+  showNames?: boolean;
 };
 
 export type WallBedSceneFitBounds = {
@@ -1493,6 +1494,7 @@ type RoomSurfacesProps = {
   roomHalfWidth: number;
   roomHeight: number;
   roomWidth: number;
+  showNames: boolean;
 };
 
 function RoomSurfaces({
@@ -1503,6 +1505,7 @@ function RoomSurfaces({
   roomHalfWidth,
   roomHeight,
   roomWidth,
+  showNames,
 }: RoomSurfacesProps) {
   const floorRailDepthCenter = FLOOR_RAIL_DEPTH / 2;
   const floorRailHeightCenter = FLOOR_RAIL_HEIGHT / 2;
@@ -1689,18 +1692,22 @@ function RoomSurfaces({
         <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
       </mesh>
 
-      <WallLabel
-        text="Wall A"
-        position={[0, labelY, WALL_SURFACE_Z + labelInset]}
-      />
-      <WallLabel
-        text="Wall B"
-        position={[roomHalfWidth - labelInset, labelY, roomCenterZ]}
-      />
-      <WallLabel
-        text="Wall C"
-        position={[-roomHalfWidth + labelInset, labelY, roomCenterZ]}
-      />
+      {showNames ? (
+        <>
+          <WallLabel
+            text="Wall A"
+            position={[0, labelY, WALL_SURFACE_Z + labelInset]}
+          />
+          <WallLabel
+            text="Wall B"
+            position={[roomHalfWidth - labelInset, labelY, roomCenterZ]}
+          />
+          <WallLabel
+            text="Wall C"
+            position={[-roomHalfWidth + labelInset, labelY, roomCenterZ]}
+          />
+        </>
+      ) : null}
     </group>
   );
 }
@@ -2013,6 +2020,7 @@ export function WallBedScene({
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   primaryLightWall,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
+  showNames = true,
 }: WallBedSceneProps) {
   const isMobileCameraViewport = useIsMobileCameraViewport();
   const [canvasReady, setCanvasReady] = useState(false);
@@ -2130,6 +2138,7 @@ export function WallBedScene({
                 roomHalfWidth={roomLayout.roomHalfWidth}
                 roomHeight={roomLayout.roomHeight}
                 roomWidth={roomLayout.roomWidth}
+                showNames={showNames}
               />
               {children}
               <SceneReadyMarker onReady={markSceneContentReady} />

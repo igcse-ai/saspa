@@ -117,7 +117,7 @@ type CabinetProps = {
   doorStyle: CabinetDoorStyle;
   doorHinge: CabinetDoorHinge;
   isOpen: boolean;
-  label: string;
+  label?: string;
   positionX: number;
   showMeasurements: boolean;
   variant: CabinetVariant;
@@ -430,19 +430,21 @@ export function Cabinet({
         />
       ) : null}
 
-      <MeasurementLabel
-        color="#8ca084"
-        fitText
-        position={[
-          0,
-          cabinetHeight + CABINET_LABEL_SCALE[1] / 2,
-          cabinet.depth / 2 + 0.045,
-        ]}
-        renderOrder={34}
-        scale={CABINET_LABEL_SCALE}
-        style={CABINET_LABEL_TEXTURE_STYLE}
-        text={label}
-      />
+      {label ? (
+        <MeasurementLabel
+          color="#8ca084"
+          fitText
+          position={[
+            0,
+            cabinetHeight + CABINET_LABEL_SCALE[1] / 2,
+            cabinet.depth / 2 + 0.045,
+          ]}
+          renderOrder={34}
+          scale={CABINET_LABEL_SCALE}
+          style={CABINET_LABEL_TEXTURE_STYLE}
+          text={label}
+        />
+      ) : null}
     </group>
   );
 }

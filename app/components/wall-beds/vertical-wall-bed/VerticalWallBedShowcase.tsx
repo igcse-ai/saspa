@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -61,9 +62,9 @@ const BED_ROOM_PROJECTION_CLEARANCE = 0.05;
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const ROOM_DIMENSION_INPUT_CLASS =
-  "min-w-0 flex-1 bg-transparent text-center font-sans text-[0.78rem] font-semibold text-[#22352b] outline-none placeholder:text-[#98a491] sm:text-base";
+  "col-start-2 row-start-2 h-6 min-w-[2ch] max-w-[5ch] field-sizing-content justify-self-center bg-transparent p-0 text-center font-sans text-base font-bold leading-none text-[#22352b] outline-none placeholder:text-[#98a491] sm:h-[1.65rem] desktop-landscape:h-7 desktop-landscape:text-lg";
 const ROOM_DIMENSION_LABEL_CLASS =
-  "mb-1 block px-0.5 font-sans text-[0.66rem] font-semibold leading-tight text-[#596d60] sm:mb-2 sm:px-1 sm:text-[0.8rem]";
+  "col-start-2 row-start-1 mb-1 hidden h-4 whitespace-nowrap text-center font-sans text-[0.68rem] font-semibold leading-none text-[#596d60] desktop-landscape:block";
 const BED_CONTROL_FIELD_CLASS =
   "flex h-11 min-w-0 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc] sm:px-3";
 const BED_PARAMETER_LABEL_CLASS =
@@ -74,7 +75,7 @@ const CABINET_CARD_TITLE_CLASS =
   "font-sans text-[0.9rem] font-bold leading-tight text-[#22352b]";
 const BED_CARD_TITLE_MAX_FONT_SIZE_PX = 15.2;
 const CABINET_CARD_TITLE_MAX_FONT_SIZE_PX = 14.4;
-const ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX = 16;
+const ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX = 20;
 const MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX = 20;
 const BED_OPTION_PALETTE_CLASS =
   "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
@@ -301,6 +302,7 @@ type OpenCloseToggleProps = {
   compact?: boolean;
   isOpen: boolean;
   itemLabel?: "bed" | "door";
+  roomy?: boolean;
   open: () => void;
   close: () => void;
 };
@@ -309,6 +311,7 @@ function OpenCloseToggle({
   compact = false,
   isOpen,
   itemLabel = "bed",
+  roomy = false,
   open,
   close,
 }: OpenCloseToggleProps) {
@@ -319,7 +322,9 @@ function OpenCloseToggle({
     <div
       className={`relative grid w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans font-semibold text-[#30483b] ${
         compact
-          ? "h-9 text-[0.72rem]"
+          ? roomy
+            ? "h-10 text-[0.78rem]"
+            : "h-9 text-[0.72rem]"
           : "h-[clamp(2.15rem,6.5cqw,3.25rem)] text-[clamp(0.68rem,1.8cqw,0.95rem)]"
       }`}
       role="group"
@@ -333,7 +338,11 @@ function OpenCloseToggle({
       />
       <button
         className={`${OPEN_CLOSE_BUTTON_CLASS} flex min-w-0 items-center justify-center ${
-          compact ? "px-1" : "px-[clamp(0.5rem,1.5cqw,1rem)]"
+          compact
+            ? roomy
+              ? "px-1.5"
+              : "px-1"
+            : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
           isOpen
             ? "text-[#fdfcf8] hover:text-[#fdfcf8]"
@@ -347,7 +356,9 @@ function OpenCloseToggle({
         {compact ? (
           <span className="flex min-w-0 flex-1">
             <AdaptivePillLabel
-              maxFontSize={COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
+              maxFontSize={
+                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX + (roomy ? 1 : 0)
+              }
               minFontSize={6.5}
               text={openLabel}
             />
@@ -368,7 +379,11 @@ function OpenCloseToggle({
       </button>
       <button
         className={`${OPEN_CLOSE_BUTTON_CLASS} flex min-w-0 items-center justify-center ${
-          compact ? "px-1" : "px-[clamp(0.5rem,1.5cqw,1rem)]"
+          compact
+            ? roomy
+              ? "px-1.5"
+              : "px-1"
+            : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
           isOpen
             ? "text-[#30483b] hover:text-[#22352b]"
@@ -382,7 +397,9 @@ function OpenCloseToggle({
         {compact ? (
           <span className="flex min-w-0 flex-1">
             <AdaptivePillLabel
-              maxFontSize={COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
+              maxFontSize={
+                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX + (roomy ? 1 : 0)
+              }
               minFontSize={6.5}
               text={closeLabel}
             />
@@ -409,6 +426,7 @@ type BedAndDoorControlsProps = {
   areDoorsOpen: boolean;
   closeBed: () => void;
   closeDoors: () => void;
+  desktop?: boolean;
   hasCabinetDoors: boolean;
   isBedOpen: boolean;
   openBed: () => void;
@@ -419,13 +437,16 @@ function BedAndDoorControls({
   areDoorsOpen,
   closeBed,
   closeDoors,
+  desktop = false,
   hasCabinetDoors,
   isBedOpen,
   openBed,
   openDoors,
 }: BedAndDoorControlsProps) {
   const toggleWidthClassName = hasCabinetDoors
-    ? "w-[48%] max-w-[9.5rem] shrink-0"
+    ? desktop
+      ? "w-[48%] max-w-[10.5rem] shrink-0"
+      : "w-[48%] max-w-[9.5rem] shrink-0"
     : "w-[clamp(9.75rem,27cqw,13.75rem)] shrink-0";
 
   return (
@@ -440,6 +461,7 @@ function BedAndDoorControls({
         <OpenCloseToggle
           compact={hasCabinetDoors}
           isOpen={isBedOpen}
+          roomy={desktop && hasCabinetDoors}
           open={openBed}
           close={closeBed}
         />
@@ -450,6 +472,7 @@ function BedAndDoorControls({
             compact
             isOpen={areDoorsOpen}
             itemLabel="door"
+            roomy={desktop}
             open={openDoors}
             close={closeDoors}
           />
@@ -459,15 +482,17 @@ function BedAndDoorControls({
   );
 }
 
-type MeasurementVisibilityToggleProps = {
+type SceneVisibilityToggleProps = {
   isChecked: boolean;
+  label: string;
   onChange: (isChecked: boolean) => void;
 };
 
-function MeasurementVisibilityToggle({
+function SceneVisibilityToggle({
   isChecked,
+  label,
   onChange,
-}: MeasurementVisibilityToggleProps) {
+}: SceneVisibilityToggleProps) {
   return (
     <label className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-2 font-sans text-sm font-semibold text-[#30483b]">
       <input
@@ -476,14 +501,16 @@ function MeasurementVisibilityToggle({
         type="checkbox"
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
-      <span>Show measurements</span>
+      <span>{label}</span>
     </label>
   );
 }
 
-type MeasurementControlsProps = {
+type SceneVisibilityControlsProps = {
   isMeasurementsChecked: boolean;
+  isNamesChecked: boolean;
   onMeasurementChange: (isChecked: boolean) => void;
+  onNamesChange: (isChecked: boolean) => void;
 };
 type MobileCanvasResizeState = {
   pointerId: number;
@@ -492,16 +519,26 @@ type MobileCanvasResizeState = {
   viewportHeight: number;
 };
 
-function MeasurementControls({
+function SceneVisibilityControls({
   isMeasurementsChecked,
+  isNamesChecked,
   onMeasurementChange,
-}: MeasurementControlsProps) {
+  onNamesChange,
+}: SceneVisibilityControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] items-center px-1 desktop-landscape:max-w-[36rem]">
-      <MeasurementVisibilityToggle
+    <div className="flex w-full max-w-[32rem] items-center justify-between gap-4 px-1 desktop-landscape:max-w-[36rem]">
+      <SceneVisibilityToggle
         isChecked={isMeasurementsChecked}
+        label="Show measurements"
         onChange={onMeasurementChange}
       />
+      <div className="hidden desktop-landscape:block">
+        <SceneVisibilityToggle
+          isChecked={isNamesChecked}
+          label="Show names"
+          onChange={onNamesChange}
+        />
+      </div>
     </div>
   );
 }
@@ -631,30 +668,37 @@ function MobileCanvasResizeHandle({
       onPointerUp={endResize}
     >
       <span
-        className={`absolute inset-x-0 top-1/2 h-px -translate-y-1/2 transition-colors ${
-          isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
-        }`}
+        className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center gap-10"
         aria-hidden="true"
-      />
+      >
+        <span
+          className={`h-px flex-1 transition-colors ${
+            isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
+          }`}
+        />
+        <span
+          className={`h-px flex-1 transition-colors ${
+            isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
+          }`}
+        />
+      </span>
       <span
-        className={`relative z-10 flex h-6 w-10 cursor-row-resize items-center justify-center rounded-full border bg-[#fdfcf8] text-[#405a49] transition-colors focus-within:border-[#8ca084] ${
-          isResizing
-            ? "border-[#8ca084] bg-[#eef3eb]"
-            : "border-[#ccd9c8]"
+        className={`relative z-10 flex h-6 w-6 cursor-row-resize items-center justify-center transition-colors ${
+          isResizing ? "text-[#30483b]" : "text-[#405a49]"
         }`}
         aria-hidden="true"
       >
         <svg
-          className="h-3.5 w-3.5"
+          className="h-4 w-4"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="m8 9 4-4 4 4" />
-          <path d="m8 15 4 4 4-4" />
+          <path d="m8 8 4-4 4 4" />
+          <path d="m8 16 4 4 4-4" />
         </svg>
       </span>
     </div>
@@ -1372,6 +1416,7 @@ function createCabinetAddOns(
   bed: WallBedConfig,
   areDoorsOpen: boolean,
   showMeasurements: boolean,
+  showNames: boolean,
   woodTextureUrl: string,
 ): VerticalWallBedAddOn[] {
   const sideCabinetAddOns: VerticalWallBedAddOn[] = getPositionedCabinets(
@@ -1385,7 +1430,7 @@ function createCabinetAddOns(
           doorStyle={cabinet.doorStyle}
           doorHinge={cabinet.placement}
           isOpen={areDoorsOpen}
-          label={cabinet.name}
+          label={showNames ? cabinet.name : undefined}
           positionX={positionX}
           showMeasurements={showMeasurements}
           variant={cabinet.type}
@@ -1472,7 +1517,7 @@ function createCabinetAddOns(
                   : undefined
               }
               isOpen={areDoorsOpen}
-              label={index === 0 ? topCabinet.name : undefined}
+              label={showNames && index === 0 ? topCabinet.name : undefined}
               layout={
                 topCabinet.type === "split-overbed"
                   ? "split"
@@ -3815,17 +3860,23 @@ type TopCornerCameraButtonProps = {
   compact?: boolean;
   isActive: boolean;
   onToggle: () => void;
+  small?: boolean;
 };
 
 function TopCornerCameraButton({
   compact = false,
   isActive,
   onToggle,
+  small = false,
 }: TopCornerCameraButtonProps) {
   return (
     <button
       className={`flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-        compact ? "h-9 w-9" : "h-12 w-12 sm:h-14 sm:w-14"
+        small
+          ? "h-10 w-10 desktop-landscape:h-12 desktop-landscape:w-12"
+          : compact
+            ? "h-10 w-10"
+            : "h-12 w-12 sm:h-14 sm:w-14"
       } ${
         isActive
           ? "border-[#8ca084] bg-[#dfe8dc] text-[#22352b]"
@@ -3841,7 +3892,13 @@ function TopCornerCameraButton({
       onClick={onToggle}
     >
       <svg
-        className={compact ? "h-5 w-5" : "h-6 w-6 sm:h-7 sm:w-7"}
+        className={
+          small
+            ? "h-5 w-5 desktop-landscape:h-6 desktop-landscape:w-6"
+            : compact
+              ? "h-5 w-5"
+              : "h-6 w-6 sm:h-7 sm:w-7"
+        }
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -3850,15 +3907,9 @@ function TopCornerCameraButton({
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M8 4H4v4" />
-        <path d="M16 4h4v4" />
-        <path d="M20 16v4h-4" />
-        <path d="M8 20H4v-4" />
-        <path d="M8 16 16 8" />
-        <path d="M16 8h-4" />
-        <path d="M16 8v4" />
-        <path d="M8 16h4" />
-        <path d="M8 16v-4" />
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m15.25 15.25 4.5 4.5" />
+        <path d="M7.5 10.5h6" />
       </svg>
     </button>
   );
@@ -3866,62 +3917,57 @@ function TopCornerCameraButton({
 
 type RoomDimensionControlsProps = {
   inputValues: RoomDimensionInputValues;
-  isTopCornerViewActive: boolean;
   onInputCommit: (dimension: RoomDimensionId) => void;
   onInputChange: (dimension: RoomDimensionId, value: string) => void;
-  onToggleTopCornerView: () => void;
-  useStackedLayout: boolean;
   validation: Record<RoomDimensionId, RoomDimensionValidation>;
 };
 
 function RoomDimensionControls({
   inputValues,
-  isTopCornerViewActive,
   onInputCommit,
   onInputChange,
-  onToggleTopCornerView,
-  useStackedLayout,
   validation,
 }: RoomDimensionControlsProps) {
+  const validationMessage = ROOM_DIMENSION_FIELDS.map(
+    (field) => validation[field.id],
+  ).find((fieldValidation) => !fieldValidation.isValid)?.message;
+
   return (
     <div
-      className={`mt-1 flex w-full max-w-[32rem] desktop-landscape:max-w-[36rem] ${
-        useStackedLayout
-          ? "flex-col items-stretch gap-2.5"
-          : "items-start gap-1 sm:gap-2"
-      }`}
+      className="min-w-0 flex-1"
       role="group"
-      aria-label="Room measurements"
+      aria-label="Room measurements in centimeters"
     >
-      <div
-        className={`grid min-w-0 flex-1 ${
-          useStackedLayout
-            ? "grid-cols-1 gap-2.5"
-            : "grid-cols-3 gap-1 sm:gap-2"
-        }`}
-      >
-        {ROOM_DIMENSION_FIELDS.map((field) => {
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-1 sm:gap-x-1.5">
+        {ROOM_DIMENSION_FIELDS.map((field, index) => {
           const fieldValidation = validation[field.id];
           const isInvalid =
             !fieldValidation.isValid && !fieldValidation.isEmpty;
           const messageId = `room-${field.id}-message`;
 
           return (
-            <label key={field.id} className="min-w-0">
-              <span className={ROOM_DIMENSION_LABEL_CLASS}>
-                {field.label}
-              </span>
-              <span
-                className={`flex h-12 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 transition-colors sm:h-14 sm:gap-1.5 sm:px-3 ${
-                  isInvalid
-                    ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
-                    : "border-[#d3ddd0] focus-within:border-[#9aac91] focus-within:ring-2 focus-within:ring-[#dfe8dc]"
+            <Fragment key={field.id}>
+              {index > 0 ? (
+                <span
+                  className="flex h-6 items-center font-sans text-base font-medium text-[#718174] sm:h-[1.65rem] sm:text-lg desktop-landscape:mt-5 desktop-landscape:h-7 desktop-landscape:text-xl"
+                  aria-hidden="true"
+                >
+                  ×
+                </span>
+              ) : null}
+              <label
+                className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[auto_auto] items-center ${
+                  isInvalid ? "[&>input]:!text-[#b86a5d]" : ""
                 }`}
               >
+                <span className={ROOM_DIMENSION_LABEL_CLASS}>
+                  {field.label}
+                </span>
                 <input
                   className={ROOM_DIMENSION_INPUT_CLASS}
                   inputMode="text"
                   value={inputValues[field.id]}
+                  aria-label={`${field.label} in centimeters`}
                   aria-invalid={isInvalid}
                   aria-describedby={messageId}
                   onBlur={() => onInputCommit(field.id)}
@@ -3935,34 +3981,26 @@ function RoomDimensionControls({
                     }
                   }}
                 />
-                <span className="shrink-0 rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.58rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+                <span className="col-start-3 row-start-2 ml-0.5 font-sans text-[0.55rem] font-semibold leading-none text-[#596d60] sm:text-[0.65rem] desktop-landscape:text-[0.72rem]">
                   cm
                 </span>
-              </span>
-              <span
-                id={messageId}
-                className="block min-h-[1rem] px-1 pt-1 font-sans text-[0.68rem] font-medium leading-tight text-[#9a463a]"
-                aria-live="polite"
-              >
-                {isInvalid ? fieldValidation.message : ""}
-              </span>
-            </label>
+                <span id={messageId} className="sr-only">
+                  {isInvalid ? fieldValidation.message : ""}
+                </span>
+              </label>
+            </Fragment>
           );
         })}
       </div>
 
-      <div
-        className={
-          useStackedLayout
-            ? "hidden desktop-landscape:flex desktop-landscape:justify-end"
-            : "hidden desktop-landscape:block desktop-landscape:pt-6"
-        }
-      >
-        <TopCornerCameraButton
-          isActive={isTopCornerViewActive}
-          onToggle={onToggleTopCornerView}
-        />
-      </div>
+      {validationMessage ? (
+        <p
+          className="mt-1 font-sans text-[0.62rem] font-medium leading-tight text-[#9a463a]"
+          aria-live="polite"
+        >
+          {validationMessage}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -7687,10 +7725,11 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
       >
         <div className="mx-auto flex w-full max-w-[32rem] flex-nowrap items-center justify-between gap-2 border-t border-[#d8e2d4] pt-4 sm:gap-4 desktop-landscape:max-w-[36rem]">
           <div className="flex min-w-0 flex-1 items-center desktop-landscape:flex-none desktop-landscape:shrink-0">
-            <span className="flex min-w-0 font-sans font-bold leading-none text-[#22352b] desktop-landscape:hidden">
+            <span className="flex w-full min-w-0 font-sans font-bold leading-none text-[#22352b] desktop-landscape:hidden">
               <AdaptivePillLabel
                 align="left"
                 maxFontSize={MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX}
+                minFontSize={14}
                 text={formatKwdPrice(orderReview.totalKwd)}
               />
             </span>
@@ -7832,6 +7871,7 @@ export function VerticalWallBedShowcase() {
     Record<number, string>
   >({});
   const [showMeasurements, setShowMeasurements] = useState(false);
+  const [showNames, setShowNames] = useState(true);
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
   const [isParameterDragScrolling, setIsParameterDragScrolling] =
     useState(false);
@@ -8937,12 +8977,14 @@ export function VerticalWallBedShowcase() {
           occupiedWalls={occupiedWalls}
           primaryLightWall={beds[0]?.wallId}
           roomDimensions={safeRoomDimensions}
+          showNames={showNames}
           controls={
             <div className="pointer-events-auto hidden w-full justify-center desktop-landscape:flex">
               <BedAndDoorControls
                 areDoorsOpen={areCabinetDoorsOpen}
                 closeBed={close}
                 closeDoors={() => setAreCabinetDoorsOpen(false)}
+                desktop
                 hasCabinetDoors={hasCabinetDoors}
                 isBedOpen={isOpen}
                 openBed={open}
@@ -8958,6 +9000,7 @@ export function VerticalWallBedShowcase() {
               bed,
               areCabinetDoorsOpen,
               showMeasurements,
+              showNames,
               selectedBedTextureUrl,
             );
             const transform = getWallBedTransform(
@@ -8977,7 +9020,7 @@ export function VerticalWallBedShowcase() {
                     addOns={cabinetAddOns}
                     isOpen={isOpen}
                     dimensions={dimensions}
-                    label={bed.name}
+                    label={showNames ? bed.name : undefined}
                     measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
                     size={bed.size}
@@ -8988,7 +9031,7 @@ export function VerticalWallBedShowcase() {
                     addOns={cabinetAddOns}
                     isOpen={isOpen}
                     dimensions={dimensions}
-                    label={bed.name}
+                    label={showNames ? bed.name : undefined}
                     measurementMode={measurementMode}
                     showMeasurements={showMeasurements}
                     size={bed.size}
@@ -8999,6 +9042,15 @@ export function VerticalWallBedShowcase() {
             );
           })}
         </WallBedScene>
+        <div className="absolute right-3 top-3 z-30 sm:right-4 sm:top-4">
+          <TopCornerCameraButton
+            isActive={isTopCornerViewActive}
+            small
+            onToggle={() =>
+              setIsTopCornerViewActive((isActive) => !isActive)
+            }
+          />
+        </div>
       </section>
 
       <div className="flex w-full shrink-0 justify-center py-1 desktop-landscape:hidden sm:py-1.5">
@@ -9019,10 +9071,10 @@ export function VerticalWallBedShowcase() {
       />
 
       <aside className="flex min-h-0 w-full min-w-0 flex-1 desktop-landscape:mt-0 desktop-landscape:self-stretch desktop-landscape:items-start desktop-landscape:justify-center desktop-landscape:pt-4">
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 desktop-landscape:mx-0 desktop-landscape:max-h-[calc(100svh-2rem)] desktop-landscape:max-w-[42rem]">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-3 sm:pt-4 desktop-landscape:mx-0 desktop-landscape:max-h-[calc(100svh-2rem)] desktop-landscape:max-w-[42rem] desktop-landscape:pt-0">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-4 overflow-y-auto overscroll-contain px-2 pb-5 [overflow-anchor:none] [scrollbar-color:transparent_transparent] [scrollbar-gutter:auto] [scrollbar-width:none] [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-3 desktop-landscape:gap-7 desktop-landscape:px-8 desktop-landscape:[scrollbar-color:#b0b0b0_transparent] desktop-landscape:[scrollbar-gutter:stable] desktop-landscape:[scrollbar-width:thin] desktop-landscape:[&::-webkit-scrollbar]:w-2 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-7 overflow-y-auto overscroll-contain px-2 pb-5 [overflow-anchor:none] [scrollbar-color:transparent_transparent] [scrollbar-gutter:auto] [scrollbar-width:none] [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-3 desktop-landscape:gap-7 desktop-landscape:px-8 desktop-landscape:[scrollbar-color:#b0b0b0_transparent] desktop-landscape:[scrollbar-gutter:stable] desktop-landscape:[scrollbar-width:thin] desktop-landscape:[&::-webkit-scrollbar]:w-2 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
@@ -9033,39 +9085,36 @@ export function VerticalWallBedShowcase() {
             onPointerMove={moveParameterDragScroll}
             onPointerUp={endParameterDragScroll}
           >
-            <section className="flex w-full max-w-[32rem] flex-col gap-3 desktop-landscape:max-w-[36rem]">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <h2 className="flex min-w-0 flex-1 font-sans font-bold text-[#22352b]">
-                  <AdaptivePillLabel
-                    align="left"
-                    maxFontSize={ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX}
-                    text="Room dimensions"
-                  />
+            <section className="flex w-full max-w-[32rem] flex-col gap-7 desktop-landscape:max-w-[36rem]">
+              <div className="flex items-start gap-2 px-1">
+                <h2 className="flex h-6 w-[4.5rem] min-w-0 shrink-0 items-center font-sans font-bold text-[#22352b] sm:h-[1.65rem] desktop-landscape:mt-5 desktop-landscape:h-7 desktop-landscape:w-[clamp(6.25rem,27%,8rem)]">
+                  <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
+                    <AdaptivePillLabel
+                      align="left"
+                      maxFontSize={14}
+                      text="Room size"
+                    />
+                  </span>
+                  <span className="hidden min-w-0 flex-1 desktop-landscape:flex">
+                    <AdaptivePillLabel
+                      align="left"
+                      maxFontSize={ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX}
+                      text="Room dimensions"
+                    />
+                  </span>
                 </h2>
-                <div className="shrink-0 desktop-landscape:hidden">
-                  <TopCornerCameraButton
-                    compact
-                    isActive={isTopCornerViewActive}
-                    onToggle={() =>
-                      setIsTopCornerViewActive((isActive) => !isActive)
-                    }
-                  />
-                </div>
+                <RoomDimensionControls
+                  inputValues={roomDimensionInputs}
+                  onInputCommit={commitRoomDimensionInput}
+                  onInputChange={updateRoomDimensionInput}
+                  validation={roomDimensionValidation}
+                />
               </div>
-              <RoomDimensionControls
-                inputValues={roomDimensionInputs}
-                isTopCornerViewActive={isTopCornerViewActive}
-                onInputCommit={commitRoomDimensionInput}
-                onInputChange={updateRoomDimensionInput}
-                onToggleTopCornerView={() =>
-                  setIsTopCornerViewActive((isActive) => !isActive)
-                }
-                useStackedLayout={false}
-                validation={roomDimensionValidation}
-              />
-              <MeasurementControls
+              <SceneVisibilityControls
                 isMeasurementsChecked={showMeasurements}
+                isNamesChecked={showNames}
                 onMeasurementChange={setShowMeasurements}
+                onNamesChange={setShowNames}
               />
             </section>
 
