@@ -34,7 +34,6 @@ import {
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
   WALL_BED_CABINET_OPTIONS,
-  WALL_BED_CABINET_PLACEMENT_OPTIONS,
   WALL_BED_ORIENTATION_OPTIONS,
   type WallBedCabinetPlacement,
   type WallBedOrientation,
@@ -142,6 +141,7 @@ type RoomDimensionMinimums = Record<RoomDimensionId, number>;
 type RoomDimensionWarningMessages = Record<RoomDimensionId, string>;
 type CabinetPlacement = WallBedCabinetPlacement;
 type SideCabinetPlacement = Exclude<CabinetPlacement, "top">;
+type CabinetCategory = "side" | "overbed";
 type CabinetOptionId = (typeof WALL_BED_CABINET_OPTIONS)[number]["id"];
 type TopCabinetCompartmentCount = 2 | 3 | 4 | 6 | 12;
 type WallBedSideCabinetConfig = {
@@ -5076,29 +5076,35 @@ function CabinetDoorDropdown({
   );
 }
 
-type CabinetPlacementToggleProps = {
+type SideCabinetPlacementToggleProps = {
   availability: CabinetPlacementAvailability;
-  onChange: (placement: CabinetPlacement) => void;
-  value: CabinetPlacement;
+  onChange: (placement: SideCabinetPlacement) => void;
+  value: SideCabinetPlacement | null;
 };
 
-function CabinetPlacementToggle({
+function SideCabinetPlacementToggle({
   availability,
   onChange,
   value,
-}: CabinetPlacementToggleProps) {
+}: SideCabinetPlacementToggleProps) {
   return (
     <PaletteSegmentedToggle
-      ariaLabel="Cabinet position"
+      ariaLabel="Side cabinet position"
       value={value}
-      options={WALL_BED_CABINET_PLACEMENT_OPTIONS.map((option) => ({
-        ...option,
-        disabled: !availability[option.id],
-        disabledDescription:
-          option.id === "top"
-            ? "Overbed cabinet already added or insufficient ceiling height"
-            : "Insufficient space",
-      }))}
+      options={[
+        {
+          id: "left",
+          label: "Left side",
+          disabled: !availability.left,
+          disabledDescription: "Insufficient space",
+        },
+        {
+          id: "right",
+          label: "Right side",
+          disabled: !availability.right,
+          disabledDescription: "Insufficient space",
+        },
+      ]}
       onChange={onChange}
     />
   );
@@ -5228,54 +5234,79 @@ function AddCabinetDropdown({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] =
+    useState<CabinetCategory | null>(null);
   const [cabinetPlacement, setCabinetPlacement] =
-    useState<CabinetPlacement>("left");
-  const [selectedCabinetId, setSelectedCabinetId] = useState<CabinetOptionId>(
-    WALL_BED_CABINET_OPTIONS[0].id,
-  );
+    useState<SideCabinetPlacement | null>(null);
+  const [selectedCabinetId, setSelectedCabinetId] =
+    useState<CabinetOptionId | null>(null);
   const [selectedOverbedType, setSelectedOverbedType] =
-    useState<HorizontalOverbedCabinetType>(
-      TOP_WALL_BED_CABINET_OPTION.id,
-    );
-  const selectedCabinetLabel = getCabinetLabel(selectedCabinetId);
-  const placementAvailability =
-    placementAvailabilityByType[selectedCabinetId];
-  const currentThumbnails = thumbnails[cabinetPlacement] ?? {};
-  const isSidePlacement = cabinetPlacement !== "top";
-  const canAddSelectedCabinet = isSidePlacement
-    ? placementAvailability[cabinetPlacement]
-    : overbedAvailability[selectedOverbedType];
-  const addButtonLabel = canAddSelectedCabinet
-    ? `Add ${
-        isSidePlacement
-          ? selectedCabinetLabel
-          : getOverbedLabel(selectedOverbedType)
-      }`
-      : isSidePlacement
-        ? "Insufficient space"
-        : getOverbedSizeRequirement(selectedOverbedType) ??
-          "Insufficient ceiling height";
+    useState<HorizontalOverbedCabinetType | null>(null);
+  const selectedCabinetLabel = selectedCabinetId
+    ? getCabinetLabel(selectedCabinetId)
+    : null;
+  const placementAvailability = selectedCabinetId
+    ? placementAvailabilityByType[selectedCabinetId]
+    : null;
+  const currentThumbnails =
+    thumbnails[
+      selectedCategory === "overbed" ? "top" : (cabinetPlacement ?? "left")
+    ] ?? {};
+  const sideCabinetAvailable = Object.values(
+    placementAvailabilityByType,
+  ).some((availability) => availability.left || availability.right);
+  const overbedCabinetAvailable = getOverbedOptions(bed).some(
+    (option) => overbedAvailability[option.id],
+  );
+  const shouldShowAddButton =
+    (selectedCategory === "side" &&
+      selectedCabinetId !== null &&
+      cabinetPlacement !== null) ||
+    (selectedCategory === "overbed" && selectedOverbedType !== null);
+  const canAddSelectedCabinet =
+    selectedCategory === "side"
+      ? Boolean(
+          cabinetPlacement && placementAvailability?.[cabinetPlacement],
+        )
+      : selectedCategory === "overbed" && selectedOverbedType
+        ? overbedAvailability[selectedOverbedType]
+        : false;
+  const addButtonLabel =
+    selectedCategory === "side"
+      ? canAddSelectedCabinet
+        ? `Add ${selectedCabinetLabel}`
+        : "Insufficient space"
+      : selectedOverbedType && canAddSelectedCabinet
+        ? `Add ${getOverbedLabel(selectedOverbedType)}`
+        : selectedOverbedType
+          ? getOverbedSizeRequirement(selectedOverbedType) ??
+            "Insufficient ceiling height"
+          : "Add cabinet";
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    scrollOpenDropdownIntoView(paletteRef.current);
+  }, [
+    cabinetPlacement,
+    isOpen,
+    selectedCabinetId,
+    selectedCategory,
+    selectedOverbedType,
+  ]);
+
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
-    setCabinetPlacement((currentPlacement) => {
-      if (placementAvailability[currentPlacement]) {
-        return currentPlacement;
-      }
-
-      if (placementAvailability.left) {
-        return "left";
-      }
-
-      if (placementAvailability.right) {
-        return "right";
-      }
-
-      return placementAvailability.top ? "top" : currentPlacement;
-    });
+    setSelectedCategory("side");
+    setSelectedCabinetId(null);
+    setSelectedOverbedType(null);
+    setCabinetPlacement(null);
     setIsOpen(true);
     onOpenChange?.(true);
-  }, [onOpenChange, placementAvailability]);
+  }, [onOpenChange]);
   const closeDropdown = useCallback(() => {
     setIsOpen(false);
     onOpenChange?.(false);
@@ -5285,8 +5316,6 @@ function AddCabinetDropdown({
     if (!isOpen) {
       return;
     }
-
-    scrollOpenDropdownIntoView(paletteRef.current);
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -5355,152 +5384,188 @@ function AddCabinetDropdown({
             role="dialog"
             aria-labelledby={triggerId}
           >
-            <CabinetPlacementToggle
-              availability={placementAvailability}
-              value={cabinetPlacement}
-              onChange={setCabinetPlacement}
+            <PaletteSegmentedToggle
+              ariaLabel="Cabinet category"
+              value={selectedCategory}
+              options={[
+                {
+                  id: "side",
+                  label: "Side cabinet",
+                  disabled: !sideCabinetAvailable,
+                  disabledDescription: "Insufficient space",
+                },
+                {
+                  id: "overbed",
+                  label: "Overbed cabinet",
+                  disabled: !overbedCabinetAvailable,
+                  disabledDescription:
+                    "Overbed cabinet already added or insufficient ceiling height",
+                },
+              ]}
+              onChange={(category) => {
+                setSelectedCategory(category);
+                setSelectedCabinetId(null);
+                setSelectedOverbedType(null);
+                setCabinetPlacement(null);
+              }}
             />
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {isSidePlacement
-                ? WALL_BED_CABINET_OPTIONS.map((option) => {
-                    const isSelected = option.id === selectedCabinetId;
-                    const thumbnailUrl = currentThumbnails[option.label];
+            {selectedCategory ? (
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {selectedCategory === "side"
+                  ? WALL_BED_CABINET_OPTIONS.map((option) => {
+                      const isSelected = option.id === selectedCabinetId;
+                      const thumbnailUrl = currentThumbnails[option.label];
+                      const optionAvailability =
+                        placementAvailabilityByType[option.id];
+                      const isAvailable =
+                        optionAvailability.left || optionAvailability.right;
 
-                    return (
-                      <button
-                        key={option.id}
-                        className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
-                          isSelected
-                            ? "bg-[#dfe8dc]"
-                            : "hover:bg-[#eef3eb]"
-                        }`}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          const nextAvailability =
-                            placementAvailabilityByType[option.id];
-
-                          setSelectedCabinetId(option.id);
-                          setCabinetPlacement((currentPlacement) => {
-                            if (nextAvailability[currentPlacement]) {
-                              return currentPlacement;
-                            }
-
-                            if (nextAvailability.left) {
-                              return "left";
-                            }
-
-                            if (nextAvailability.right) {
-                              return "right";
-                            }
-
-                            return nextAvailability.top
-                              ? "top"
-                              : currentPlacement;
-                          });
-                        }}
-                      >
-                        <span
-                          className="flex w-full items-center justify-center rounded-lg border border-[#c4d0bc] bg-white"
-                          style={{
-                            ...createThumbnailPreviewStyle(thumbnailUrl),
-                            aspectRatio: "4 / 5",
-                          }}
-                          aria-hidden="true"
-                        >
-                          {thumbnailUrl ? null : (
-                            <SideCabinetOptionIcon type={option.id} />
-                          )}
-                        </span>
-                        <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight text-[#30483b]">
-                          {option.label}
-                        </span>
-                      </button>
-                    );
-                  })
-                : getOverbedOptions(bed).map((option) => {
-                    const isSelected = option.id === selectedOverbedType;
-                    const isAvailable = overbedAvailability[option.id];
-                    const unavailableDescription =
-                      getOverbedSizeRequirement(option.id) ??
-                      "Insufficient ceiling height";
-                    const thumbnailUrl = currentThumbnails[option.label];
-
-                    return (
-                      <button
-                        key={option.id}
-                        className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
-                          isSelected
-                            ? "bg-[#dfe8dc]"
-                            : "hover:bg-[#eef3eb]"
-                        } ${isAvailable ? "text-[#30483b]" : "text-[#899487]"}`}
-                        style={
-                          bed.orientation === "vertical"
-                            ? { gridColumnStart: 2 }
-                            : undefined
-                        }
-                        type="button"
-                        aria-label={`${option.label}${
-                          isAvailable ? "" : `. ${unavailableDescription}`
-                        }`}
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedOverbedType(option.id)}
-                      >
-                        <span
-                          className="flex w-full items-center justify-center rounded-lg border border-[#c4d0bc] bg-white"
-                          style={{
-                            ...createThumbnailPreviewStyle(thumbnailUrl),
-                            aspectRatio: "5 / 3",
+                      return (
+                        <button
+                          key={option.id}
+                          className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                            isSelected
+                              ? "bg-[#dfe8dc]"
+                              : "hover:bg-[#eef3eb]"
+                          } ${isAvailable ? "text-[#30483b]" : "cursor-not-allowed text-[#899487] opacity-65"}`}
+                          type="button"
+                          aria-disabled={!isAvailable || undefined}
+                          aria-label={`${option.label}${
+                            isAvailable ? "" : ". Insufficient space"
+                          }`}
+                          aria-pressed={isSelected}
+                          disabled={!isAvailable}
+                          onClick={() => {
+                            setSelectedCabinetId(option.id);
+                            setCabinetPlacement("left");
                           }}
                         >
-                          {thumbnailUrl ? null : (
-                            <OverbedOptionIcon
-                              orientation={bed.orientation}
-                              type={option.id}
-                            />
-                          )}
-                        </span>
-                        <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
-                          {option.label}
-                        </span>
-                        {!isAvailable ? (
-                          <span className="mt-1 block text-center font-sans text-[0.56rem] font-semibold leading-tight text-[#8a655d]">
-                            {unavailableDescription}
+                          <span
+                            className="flex w-full items-center justify-center rounded-lg border border-[#c4d0bc] bg-white"
+                            style={{
+                              ...createThumbnailPreviewStyle(thumbnailUrl),
+                              aspectRatio: "4 / 5",
+                            }}
+                            aria-hidden="true"
+                          >
+                            {thumbnailUrl ? null : (
+                              <SideCabinetOptionIcon type={option.id} />
+                            )}
                           </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-            </div>
+                          <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
+                            {option.label}
+                          </span>
+                        </button>
+                      );
+                    })
+                  : getOverbedOptions(bed).map((option) => {
+                      const isSelected = option.id === selectedOverbedType;
+                      const isAvailable = overbedAvailability[option.id];
+                      const unavailableDescription =
+                        getOverbedSizeRequirement(option.id) ??
+                        "Insufficient ceiling height";
+                      const thumbnailUrl = currentThumbnails[option.label];
 
-            <button
-              className={`mt-3 h-11 w-full rounded-full border px-4 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8] ${
-                canAddSelectedCabinet
-                  ? "border-[#30483b] bg-[#30483b] text-[#fdfcf8] hover:bg-[#22352b]"
-                  : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
-              }`}
-              type="button"
-              aria-disabled={!canAddSelectedCabinet}
-              disabled={!canAddSelectedCabinet}
-              onClick={() => {
-                if (
-                  !canAddSelectedCabinet ||
-                  !onAddCabinet(
-                    selectedCabinetId,
-                    cabinetPlacement,
-                    selectedOverbedType,
-                  )
-                ) {
-                  return;
-                }
+                      return (
+                        <button
+                          key={option.id}
+                          className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                            isSelected
+                              ? "bg-[#dfe8dc]"
+                              : "hover:bg-[#eef3eb]"
+                          } ${isAvailable ? "text-[#30483b]" : "text-[#899487]"}`}
+                          style={
+                            bed.orientation === "vertical"
+                              ? { gridColumnStart: 2 }
+                              : undefined
+                          }
+                          type="button"
+                          aria-label={`${option.label}${
+                            isAvailable ? "" : `. ${unavailableDescription}`
+                          }`}
+                          aria-pressed={isSelected}
+                          onClick={() => setSelectedOverbedType(option.id)}
+                        >
+                          <span
+                            className="flex w-full items-center justify-center rounded-lg border border-[#c4d0bc] bg-white"
+                            style={{
+                              ...createThumbnailPreviewStyle(thumbnailUrl),
+                              aspectRatio: "5 / 3",
+                            }}
+                          >
+                            {thumbnailUrl ? null : (
+                              <OverbedOptionIcon
+                                orientation={bed.orientation}
+                                type={option.id}
+                              />
+                            )}
+                          </span>
+                          <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
+                            {option.label}
+                          </span>
+                          {!isAvailable ? (
+                            <span className="mt-1 block text-center font-sans text-[0.56rem] font-semibold leading-tight text-[#8a655d]">
+                              {unavailableDescription}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+              </div>
+            ) : null}
 
-                closeDropdown();
-                buttonRef.current?.focus();
-              }}
-            >
-              {addButtonLabel}
-            </button>
+            {selectedCategory === "side" &&
+            selectedCabinetId &&
+            placementAvailability ? (
+              <div className="mt-3">
+                <SideCabinetPlacementToggle
+                  availability={placementAvailability}
+                  value={cabinetPlacement}
+                  onChange={setCabinetPlacement}
+                />
+              </div>
+            ) : null}
+
+            {shouldShowAddButton ? (
+              <button
+                className={`mt-3 h-11 w-full rounded-full border px-4 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8] ${
+                  canAddSelectedCabinet
+                    ? "border-[#30483b] bg-[#30483b] text-[#fdfcf8] hover:bg-[#22352b]"
+                    : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
+                }`}
+                type="button"
+                aria-disabled={!canAddSelectedCabinet}
+                disabled={!canAddSelectedCabinet}
+                onClick={() => {
+                  if (!canAddSelectedCabinet) {
+                    return;
+                  }
+
+                  const didAddCabinet =
+                    selectedCategory === "side" &&
+                    selectedCabinetId &&
+                    cabinetPlacement
+                      ? onAddCabinet(selectedCabinetId, cabinetPlacement)
+                      : selectedCategory === "overbed" && selectedOverbedType
+                        ? onAddCabinet(
+                            WALL_BED_CABINET_OPTIONS[0].id,
+                            "top",
+                            selectedOverbedType,
+                          )
+                        : false;
+
+                  if (!didAddCabinet) {
+                    return;
+                  }
+
+                  closeDropdown();
+                  buttonRef.current?.focus();
+                }}
+              >
+                {addButtonLabel}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
