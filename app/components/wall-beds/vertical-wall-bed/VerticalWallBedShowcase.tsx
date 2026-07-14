@@ -5111,7 +5111,7 @@ function SideCabinetOptionIcon({ type }: { type: CabinetOptionId }) {
             stroke="none"
           />
           {type === "cabinet-3" ? (
-            <path d="M8 35h24M8 41h24" />
+            <path d="M8 29.4h24M8 38.2h24" />
           ) : null}
         </>
       )}
