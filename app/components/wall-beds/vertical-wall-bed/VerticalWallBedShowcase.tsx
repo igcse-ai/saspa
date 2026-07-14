@@ -323,13 +323,13 @@ function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
         aria-pressed={isOpen}
         onClick={open}
       >
-        <span className="flex min-w-0 flex-1 lg:hidden">
+        <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
           <AdaptivePillLabel
             maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
             text="Open bed"
           />
         </span>
-        <span className="hidden lg:inline">Open bed</span>
+        <span className="hidden desktop-landscape:inline">Open bed</span>
       </button>
       <button
         className={`${OPEN_CLOSE_BUTTON_CLASS} flex min-w-0 items-center justify-center ${
@@ -342,13 +342,13 @@ function OpenCloseToggle({ isOpen, open, close }: OpenCloseToggleProps) {
         aria-pressed={!isOpen}
         onClick={close}
       >
-        <span className="flex min-w-0 flex-1 lg:hidden">
+        <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
           <AdaptivePillLabel
             maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
             text="Close bed"
           />
         </span>
-        <span className="hidden lg:inline">Close bed</span>
+        <span className="hidden desktop-landscape:inline">Close bed</span>
       </button>
     </div>
   );
@@ -392,7 +392,7 @@ function MeasurementControls({
   onMeasurementChange,
 }: MeasurementControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] items-center px-1 lg:max-w-[36rem]">
+    <div className="flex w-full max-w-[32rem] items-center px-1 desktop-landscape:max-w-[36rem]">
       <MeasurementVisibilityToggle
         isChecked={isMeasurementsChecked}
         onChange={onMeasurementChange}
@@ -509,7 +509,7 @@ function MobileCanvasResizeHandle({
 
   return (
     <div
-      className="relative flex h-6 shrink-0 touch-none select-none items-center justify-center outline-none lg:hidden sm:h-8"
+      className="relative flex h-6 shrink-0 touch-none select-none items-center justify-center outline-none desktop-landscape:hidden sm:h-8"
       role="separator"
       aria-label="Resize 3D viewer and control panel"
       aria-orientation="horizontal"
@@ -3509,7 +3509,7 @@ function RoomDimensionControls({
 }: RoomDimensionControlsProps) {
   return (
     <div
-      className={`mt-1 flex w-full max-w-[32rem] lg:max-w-[36rem] ${
+      className={`mt-1 flex w-full max-w-[32rem] desktop-landscape:max-w-[36rem] ${
         useStackedLayout
           ? "flex-col items-stretch gap-2.5"
           : "items-start gap-1 sm:gap-2"
@@ -3578,8 +3578,8 @@ function RoomDimensionControls({
       <div
         className={
           useStackedLayout
-            ? "hidden lg:flex lg:justify-end"
-            : "hidden lg:block lg:pt-6"
+            ? "hidden desktop-landscape:flex desktop-landscape:justify-end"
+            : "hidden desktop-landscape:block desktop-landscape:pt-6"
         }
       >
         <TopCornerCameraButton
@@ -4393,8 +4393,8 @@ function WallBedTypeDropdown({
     sizeAvailabilityByOrientation[previewOrientation];
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
-      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]"
-      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] lg:left-[-2.125rem] lg:w-[calc(200%+4.875rem)]"
+      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
+      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] desktop-landscape:left-[-2.125rem] desktop-landscape:w-[calc(200%+4.875rem)]"
   }`;
   const openDropdown = useCallback(() => {
     setPreviewOrientation(orientation);
@@ -4546,8 +4546,8 @@ function CabinetDoorDropdown({
         : "No door";
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
-      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]"
-      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] lg:left-[-2.125rem] lg:w-[calc(200%+4.875rem)]"
+      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
+      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] desktop-landscape:left-[-2.125rem] desktop-landscape:w-[calc(200%+4.875rem)]"
   }`;
   const openDropdown = useCallback(() => {
     setIsOpen(true);
@@ -4739,7 +4739,7 @@ function AddCabinetDropdown({
       }`
       : "Insufficient space";
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
-  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] lg:inset-x-[-2.125rem]`;
+  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
     setCabinetPlacement((currentPlacement) => {
       if (placementAvailability[currentPlacement]) {
@@ -5501,7 +5501,7 @@ function BedControlCard({
 
   return (
     <article
-      className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-2 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 lg:px-[2.125rem] ${
+      className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-2 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 desktop-landscape:px-[2.125rem] ${
         isTypeDropdownOpen ||
         isCabinetDropdownOpen ||
         isCabinetDoorDropdownOpen ||
@@ -5513,7 +5513,7 @@ function BedControlCard({
       }`}
     >
       <button
-        className="absolute right-0 top-0 z-40 flex h-6 w-6 translate-x-1/2 -translate-y-1/2 items-center justify-center text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:h-7 lg:w-7 lg:translate-x-[65%] lg:-translate-y-[65%] lg:rounded-full lg:border lg:border-[#d6ddd1] lg:bg-[#fdfcf8] lg:hover:border-[#c8b6ad] lg:hover:bg-[#f3e9e3]"
+        className="absolute right-0 top-0 z-40 flex h-6 w-6 translate-x-1/2 -translate-y-1/2 items-center justify-center text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background desktop-landscape:h-7 desktop-landscape:w-7 desktop-landscape:translate-x-[65%] desktop-landscape:-translate-y-[65%] desktop-landscape:rounded-full desktop-landscape:border desktop-landscape:border-[#d6ddd1] desktop-landscape:bg-[#fdfcf8] desktop-landscape:hover:border-[#c8b6ad] desktop-landscape:hover:bg-[#f3e9e3]"
         type="button"
         aria-label={`Remove ${bed.name}`}
         onClick={() => onRemove(bed.id)}
@@ -5816,7 +5816,7 @@ function BedControls({
   );
 
   return (
-    <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
+    <section className="flex w-full max-w-[32rem] flex-col gap-3 desktop-landscape:max-w-[36rem]">
       <div className="flex flex-col gap-3">
         {beds.map((bed) => {
           return (
@@ -6803,7 +6803,7 @@ function BuildReceiptOverlay({
       <div
         className="relative z-10 flex min-h-[calc(100svh-3rem)] w-full flex-col items-center justify-center gap-4 py-12"
       >
-        <div className="grid w-full max-w-[34rem] grid-cols-1 items-start gap-x-4 gap-y-20 xl:max-w-[70rem] xl:grid-cols-2 xl:gap-y-4">
+        <div className="grid w-full max-w-[34rem] grid-cols-1 items-start gap-x-4 gap-y-20 wide-desktop-landscape:max-w-[70rem] wide-desktop-landscape:grid-cols-2 wide-desktop-landscape:gap-y-4">
           {receipts.map((receiptItem) => (
             <div
               key={`receipt-${receiptItem.label}`}
@@ -6892,10 +6892,10 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
   return (
     <>
       <section
-        className="w-full shrink-0 px-2 pt-3 sm:px-3 lg:px-8"
+        className="w-full shrink-0 px-2 pt-3 sm:px-3 desktop-landscape:px-8"
         aria-label="Price and payment"
       >
-        <div className="mx-auto flex w-full max-w-[32rem] flex-nowrap items-center justify-between gap-2 border-t border-[#d8e2d4] pt-4 sm:items-start sm:gap-4 lg:max-w-[36rem]">
+        <div className="mx-auto flex w-full max-w-[32rem] flex-nowrap items-center justify-between gap-2 border-t border-[#d8e2d4] pt-4 sm:items-start sm:gap-4 desktop-landscape:max-w-[36rem]">
           <div className="min-w-0 flex-1 sm:flex-none sm:shrink-0">
             <span className="mb-1 flex min-w-0 font-sans font-semibold leading-tight text-[#6b7a6b] sm:hidden">
               <AdaptivePillLabel
@@ -8064,9 +8064,9 @@ export function VerticalWallBedShowcase() {
   );
 
   return (
-    <div className="flex h-svh max-h-svh w-full flex-col gap-0 overflow-hidden p-4 sm:p-6 lg:flex-row lg:items-center lg:gap-10 lg:p-8 xl:p-10">
+    <div className="flex h-svh max-h-svh w-full flex-col gap-0 overflow-hidden p-4 sm:p-6 desktop-landscape:flex-row desktop-landscape:items-center desktop-landscape:gap-10 desktop-landscape:p-8 wide-desktop-landscape:p-10">
       <section
-        className="wall-bed-scene-shell relative mx-auto h-[var(--mobile-canvas-height)] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 lg:mx-0 lg:h-auto lg:aspect-[4/3] lg:w-[min(61vw,calc(133.333svh-5.333rem))] lg:max-w-none xl:w-[min(64vw,calc(133.333svh-6.667rem))]"
+        className="wall-bed-scene-shell relative mx-auto h-[var(--mobile-canvas-height)] w-full shrink-0 max-w-full overflow-hidden rounded-[28px] border border-white/80 bg-[#fbfaf7] ring-1 ring-black/5 desktop-landscape:mx-0 desktop-landscape:h-auto desktop-landscape:aspect-[4/3] desktop-landscape:w-[min(61vw,calc(133.333svh-5.333rem))] desktop-landscape:max-w-none wide-desktop-landscape:w-[min(64vw,calc(133.333svh-6.667rem))]"
         style={
           {
             "--mobile-canvas-height": `${mobileCanvasHeightPercent}svh`,
@@ -8142,11 +8142,11 @@ export function VerticalWallBedShowcase() {
         onCanvasHeightChange={setMobileCanvasHeightPercent}
       />
 
-      <aside className="flex min-h-0 w-full min-w-0 flex-1 lg:mt-0 lg:self-stretch lg:items-start lg:justify-center lg:pt-4">
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 lg:mx-0 lg:max-h-[calc(100svh-2rem)] lg:max-w-[42rem]">
+      <aside className="flex min-h-0 w-full min-w-0 flex-1 desktop-landscape:mt-0 desktop-landscape:self-stretch desktop-landscape:items-start desktop-landscape:justify-center desktop-landscape:pt-4">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[38rem] flex-col pt-0 sm:pt-2 desktop-landscape:mx-0 desktop-landscape:max-h-[calc(100svh-2rem)] desktop-landscape:max-w-[42rem]">
           <div
             ref={parameterPanelRef}
-            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-4 overflow-y-auto overscroll-contain px-2 pb-5 [overflow-anchor:none] [scrollbar-color:transparent_transparent] [scrollbar-gutter:auto] [scrollbar-width:none] [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-3 lg:gap-7 lg:px-8 lg:[scrollbar-color:#b0b0b0_transparent] lg:[scrollbar-gutter:stable] lg:[scrollbar-width:thin] lg:[&::-webkit-scrollbar]:w-2 ${
+            className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center gap-4 overflow-y-auto overscroll-contain px-2 pb-5 [overflow-anchor:none] [scrollbar-color:transparent_transparent] [scrollbar-gutter:auto] [scrollbar-width:none] [&::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#bdbdbd] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a] sm:px-3 desktop-landscape:gap-7 desktop-landscape:px-8 desktop-landscape:[scrollbar-color:#b0b0b0_transparent] desktop-landscape:[scrollbar-gutter:stable] desktop-landscape:[scrollbar-width:thin] desktop-landscape:[&::-webkit-scrollbar]:w-2 ${
               isParameterDragScrolling
                 ? "cursor-grabbing select-none"
                 : "cursor-grab"
@@ -8157,7 +8157,7 @@ export function VerticalWallBedShowcase() {
             onPointerMove={moveParameterDragScroll}
             onPointerUp={endParameterDragScroll}
           >
-            <section className="flex w-full max-w-[32rem] flex-col gap-3 lg:max-w-[36rem]">
+            <section className="flex w-full max-w-[32rem] flex-col gap-3 desktop-landscape:max-w-[36rem]">
               <div className="flex items-center justify-between gap-2 px-1">
                 <h2 className="flex min-w-0 flex-1 font-sans font-bold text-[#22352b]">
                   <AdaptivePillLabel
@@ -8166,7 +8166,7 @@ export function VerticalWallBedShowcase() {
                     text="Room dimensions"
                   />
                 </h2>
-                <div className="shrink-0 lg:hidden">
+                <div className="shrink-0 desktop-landscape:hidden">
                   <TopCornerCameraButton
                     compact
                     isActive={isTopCornerViewActive}

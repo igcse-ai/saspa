@@ -120,7 +120,8 @@ const CAMERA_WALL_FIT_PADDING =
     Math.tan(CAMERA_HORIZONTAL_FOV / 2)) /
   ROOM_WIDTH;
 const CAMERA_MIN_DISTANCE_RATIO = CAMERA_MIN_DISTANCE / CAMERA_MAX_DISTANCE;
-const MOBILE_CAMERA_MEDIA_QUERY = "(max-width: 63.999rem)";
+const MOBILE_CAMERA_MEDIA_QUERY =
+  "(max-width: 63.999rem), (orientation: portrait)";
 const MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO = 0.88;
 const ROOM_COLORS = {
   wall: "#ddd8d0",
