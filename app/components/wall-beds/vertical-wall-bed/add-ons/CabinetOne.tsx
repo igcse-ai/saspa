@@ -266,12 +266,12 @@ export function Cabinet({
   const doorSectionWidth = width / doorCount;
   const doorWidth = Math.max(0.04, doorSectionWidth - doorGap * 2);
   const doorZ = cabinet.depth / 2 + doorThickness / 2;
-  const halfDoorSections =
+  const splitDoorSections =
     variant === "cabinet-1"
       ? [
           { bottom: 0, id: "bottom", top: allShelfYs[0] },
           {
-            bottom: allShelfYs[allShelfYs.length - 1],
+            bottom: allShelfYs[1],
             id: "top",
             top: cabinetHeight,
           },
@@ -286,7 +286,7 @@ export function Cabinet({
     doorStyle === "full"
       ? [{ bottom: 0, id: "full", top: cabinetHeight }]
       : doorStyle === "half"
-        ? halfDoorSections
+        ? splitDoorSections
         : [];
 
   useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);

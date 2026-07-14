@@ -28,6 +28,7 @@ type TopCabinetOuterSeparatorMode = "horizontal" | "none";
 type TopCabinetProps = {
   baseY: number;
   dimensions: VerticalWallBedDimensions;
+  doorCount?: number;
   hasDoor: boolean;
   height: number;
   horizontalSeparatorCount?: number;
@@ -64,6 +65,7 @@ function TopCabinetPanel({ args, position, texture }: TopCabinetPanelProps) {
 export function TopCabinet({
   baseY,
   dimensions,
+  doorCount,
   hasDoor,
   height,
   horizontalSeparatorCount = 0,
@@ -100,16 +102,17 @@ export function TopCabinet({
   const interiorWidth = Math.max(0.04, width - panelThickness * 2);
   const interiorHeight = Math.max(0.04, height - panelThickness * 2);
   const resolvedSeparatorCount = separatorCount ?? (width >= 1 ? 1 : 0);
+  const compartmentColumnCount = resolvedSeparatorCount + 1;
   const horizontalSeparatorWidth = Math.max(
     0.04,
     (interiorWidth - panelThickness) / 2,
   );
   const horizontalSeparatorOffsetX =
     (horizontalSeparatorWidth + panelThickness) / 2;
-  const doorCount = resolvedSeparatorCount + 1;
+  const resolvedDoorCount = doorCount ?? compartmentColumnCount;
   const doorGap = 0.004;
   const doorThickness = Math.min(0.012, panelThickness * 0.55);
-  const doorSectionWidth = width / doorCount;
+  const doorSectionWidth = width / resolvedDoorCount;
   const doorWidth = Math.max(0.04, doorSectionWidth - doorGap * 2);
   const doorHeight = height - doorGap * 2;
   const doorZ = cabinet.depth / 2 + doorThickness / 2;
@@ -192,7 +195,8 @@ export function TopCabinet({
               cabinet.depth - backThickness,
             ]}
             position={[
-              -width / 2 + (width * (index + 1)) / doorCount,
+              -width / 2 +
+                (width * (index + 1)) / compartmentColumnCount,
               height / 2,
               backThickness / 2,
             ]}
@@ -221,7 +225,7 @@ export function TopCabinet({
       ))}
 
       {hasDoor
-        ? Array.from({ length: doorCount }, (_, index) => {
+        ? Array.from({ length: resolvedDoorCount }, (_, index) => {
             const hinge: CabinetDoorHinge =
               preferredDoorHinge ??
               (index % 2 === 0 ? "left" : "right");
