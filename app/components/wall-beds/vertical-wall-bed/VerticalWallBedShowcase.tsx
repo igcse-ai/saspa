@@ -5267,8 +5267,8 @@ function CabinetDoorDropdown({
         : "No door";
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
-      ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
-      : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] desktop-landscape:left-[-2.125rem] desktop-landscape:w-[calc(200%+4.875rem)]"
+      ? "inset-x-0"
+      : "left-0 w-[calc(200%+0.375rem)] sm:w-[calc(200%+0.625rem)]"
   }`;
   const openDropdown = useCallback(() => {
     setIsOpen(true);
@@ -6333,7 +6333,6 @@ function CabinetControlSection({
 
         {isSideCabinetHeightAdjustable(bed, cabinet) ? (
           <div className="col-span-full flex min-w-0 flex-col gap-1.5">
-            <span className={BED_PARAMETER_LABEL_CLASS}>Height</span>
             <SideCabinetHeightDropdown
               cabinet={cabinet}
               onChange={(height) => onHeightChange(cabinet.id, height)}
@@ -6927,10 +6926,7 @@ function BedControlCard({
         </div>
       </div>
 
-      {[
-        ...bed.cabinets.filter(isSideCabinet),
-        ...bed.cabinets.filter(isTopCabinet),
-      ].map((cabinet) =>
+      {bed.cabinets.map((cabinet) =>
         cabinet.placement === "top" ? (
           <TopCabinetControlSection
             key={cabinet.id}

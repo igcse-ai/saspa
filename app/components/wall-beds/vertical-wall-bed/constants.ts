@@ -73,7 +73,7 @@ export const WALL_BED_CABINET_OPTIONS = [
 
 export const TOP_WALL_BED_CABINET_OPTION = {
   id: "top-cabinet",
-  label: "Cabinet",
+  label: "Overbed cabinet",
 } as const;
 
 export const HORIZONTAL_OVERBED_CABINET_OPTIONS = [
