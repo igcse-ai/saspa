@@ -68,7 +68,7 @@ export type WallBedCabinetPlacement =
 export const WALL_BED_CABINET_OPTIONS = [
   { id: "cabinet-1", label: "Shelf" },
   { id: "cabinet-2", label: "Wardrobe" },
-  { id: "cabinet-3", label: "Armoire" },
+  { id: "cabinet-3", label: "Split wardrobe" },
 ] as const;
 
 export const TOP_WALL_BED_CABINET_OPTION = {

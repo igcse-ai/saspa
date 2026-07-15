@@ -238,6 +238,10 @@ type BedSizeAvailabilityByOrientation = Record<
 >;
 type WallAvailability = Record<WallId, boolean>;
 type CabinetPlacementAvailability = Record<CabinetPlacement, boolean>;
+type SideCabinetPlacementAvailability = Record<
+  SideCabinetPlacement,
+  boolean
+>;
 type CabinetPlacementAvailabilityByType = Record<
   CabinetOptionId,
   CabinetPlacementAvailability
@@ -468,15 +472,6 @@ function BedAndDoorControls({
           : "w-auto justify-center"
       }`}
     >
-      <div className={toggleWidthClassName}>
-        <OpenCloseToggle
-          compact={hasCabinetDoors}
-          isOpen={isBedOpen}
-          roomy={desktop && hasCabinetDoors}
-          open={openBed}
-          close={closeBed}
-        />
-      </div>
       {hasCabinetDoors ? (
         <div className={toggleWidthClassName}>
           <OpenCloseToggle
@@ -489,6 +484,15 @@ function BedAndDoorControls({
           />
         </div>
       ) : null}
+      <div className={toggleWidthClassName}>
+        <OpenCloseToggle
+          compact={hasCabinetDoors}
+          isOpen={isBedOpen}
+          roomy={desktop && hasCabinetDoors}
+          open={openBed}
+          close={closeBed}
+        />
+      </div>
     </div>
   );
 }
@@ -2408,6 +2412,62 @@ function getCabinetWidthPlacement(
     candidateBed,
     roomDimensions,
   );
+}
+
+function getCabinetSidePlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+  placement: SideCabinetPlacement,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  const candidateBed = {
+    ...targetBed,
+    cabinets: targetBed.cabinets.map((candidateCabinet) =>
+      isSideCabinet(candidateCabinet) && candidateCabinet.id === cabinet.id
+        ? { ...candidateCabinet, placement }
+        : candidateCabinet,
+    ),
+  };
+
+  return findCabinetChangePlacement(
+    beds,
+    targetBed,
+    candidateBed,
+    roomDimensions,
+  );
+}
+
+function getCabinetSidePlacementAvailability(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+  roomDimensions: WallBedRoomDimensions,
+): SideCabinetPlacementAvailability {
+  return {
+    left:
+      cabinet.placement === "left" ||
+      Boolean(
+        getCabinetSidePlacement(
+          beds,
+          targetBed,
+          cabinet,
+          "left",
+          roomDimensions,
+        ),
+      ),
+    right:
+      cabinet.placement === "right" ||
+      Boolean(
+        getCabinetSidePlacement(
+          beds,
+          targetBed,
+          cabinet,
+          "right",
+          roomDimensions,
+        ),
+      ),
+  };
 }
 
 function getCabinetSwapPlacement(
@@ -6011,7 +6071,9 @@ type CabinetSwapControlProps = {
   availability: CabinetSwapAvailability;
   cabinet: WallBedSideCabinetConfig;
   onOpenChange?: (isOpen: boolean) => void;
+  onPlacementChange: (placement: SideCabinetPlacement) => boolean;
   onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
+  placementAvailability: SideCabinetPlacementAvailability;
   thumbnails: ThumbnailUrlMap;
 };
 
@@ -6019,7 +6081,9 @@ function CabinetSwapControl({
   availability,
   cabinet,
   onOpenChange,
+  onPlacementChange,
   onSwap,
+  placementAvailability,
   thumbnails,
 }: CabinetSwapControlProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -6080,7 +6144,7 @@ function CabinetSwapControl({
         className="flex h-7 items-center gap-1 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.65rem] font-bold leading-none text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
         type="button"
         aria-expanded={isOpen}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-label={`Change ${cabinet.name} style`}
         onClick={() => {
           const nextIsOpen = !isOpen;
@@ -6097,7 +6161,7 @@ function CabinetSwapControl({
         <div
           ref={paletteRef}
           className="absolute left-0 top-[calc(100%+0.45rem)] flex w-28 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
-          role="listbox"
+          role="dialog"
           aria-label={`Swap ${cabinet.name} style options`}
         >
           {swapOptions.map((option) => {
@@ -6113,14 +6177,12 @@ function CabinetSwapControl({
                     : "cursor-not-allowed text-[#9aa394] opacity-55"
                 }`}
                 type="button"
-                role="option"
                 aria-disabled={!isAvailable}
                 aria-label={
                   isAvailable
                     ? `Swap ${cabinet.name} to ${option.label}`
                     : `Cannot swap ${cabinet.name} to ${option.label}: insufficient space`
                 }
-                aria-selected={false}
                 disabled={!isAvailable}
                 title={isAvailable ? undefined : "Insufficient space"}
                 onClick={() => {
@@ -6150,6 +6212,44 @@ function CabinetSwapControl({
               </button>
             );
           })}
+          <div
+            className="grid h-8 grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-white p-0.5 font-sans text-[0.68rem] font-bold text-[#30483b]"
+            role="group"
+            aria-label={`${cabinet.name} position`}
+          >
+            {(
+              [
+                { id: "left", label: "L", name: "Left" },
+                { id: "right", label: "R", name: "Right" },
+              ] as const
+            ).map((option) => {
+              const isSelected = cabinet.placement === option.id;
+              const isAvailable = placementAvailability[option.id];
+
+              return (
+                <button
+                  key={option.id}
+                  className={`flex min-w-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                    isSelected
+                      ? "bg-[#dfe8dc] text-[#22352b]"
+                      : isAvailable
+                        ? "hover:bg-[#eef3eb]"
+                        : "cursor-not-allowed text-[#9aa394] opacity-55"
+                  }`}
+                  type="button"
+                  aria-label={`${option.name} position${
+                    isAvailable ? "" : ", insufficient space"
+                  }`}
+                  aria-pressed={isSelected}
+                  disabled={!isAvailable}
+                  title={isAvailable ? option.name : "Insufficient space"}
+                  onClick={() => onPlacementChange(option.id)}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>
@@ -6158,6 +6258,7 @@ function CabinetSwapControl({
 
 type CabinetControlSectionProps = {
   bed: WallBedConfig;
+  cabinetPlacementAvailability: SideCabinetPlacementAvailability;
   cabinetSwapAvailability: CabinetSwapAvailability;
   cabinet: WallBedSideCabinetConfig;
   onDoorStyleChange: (
@@ -6169,6 +6270,10 @@ type CabinetControlSectionProps = {
     cabinetId: number,
     height: SideCabinetHeight,
   ) => boolean;
+  onPlacementChange: (
+    cabinetId: number,
+    placement: SideCabinetPlacement,
+  ) => boolean;
   onRemove: (cabinetId: number) => void;
   onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
   onSwapOpenChange?: (isOpen: boolean) => void;
@@ -6179,11 +6284,13 @@ type CabinetControlSectionProps = {
 
 function CabinetControlSection({
   bed,
+  cabinetPlacementAvailability,
   cabinetSwapAvailability,
   cabinet,
   onDoorOpenChange,
   onDoorStyleChange,
   onHeightChange,
+  onPlacementChange,
   onRemove,
   onSwap,
   onSwapOpenChange,
@@ -6213,7 +6320,11 @@ function CabinetControlSection({
         availability={cabinetSwapAvailability}
         cabinet={cabinet}
         onOpenChange={onSwapOpenChange}
+        onPlacementChange={(placement) =>
+          onPlacementChange(cabinet.id, placement)
+        }
         onSwap={onSwap}
+        placementAvailability={cabinetPlacementAvailability}
         thumbnails={thumbnails}
       />
       <div
@@ -6596,6 +6707,10 @@ function TopCabinetControlSection({
 type BedControlCardProps = {
   bed: WallBedConfig;
   bedTextures: BedTextureOption[];
+  cabinetPlacementAvailabilityByCabinetId: ReadonlyMap<
+    number,
+    SideCabinetPlacementAvailability
+  >;
   cabinetPlacementAvailabilityByType: CabinetPlacementAvailabilityByType;
   cabinetSwapAvailabilityByCabinetId: ReadonlyMap<
     number,
@@ -6623,6 +6738,11 @@ type BedControlCardProps = {
     bedId: number,
     cabinetId: number,
     height: SideCabinetHeight,
+  ) => boolean;
+  onCabinetPlacementChange: (
+    bedId: number,
+    cabinetId: number,
+    placement: SideCabinetPlacement,
   ) => boolean;
   onCabinetRemove: (bedId: number, cabinetId: number) => void;
   onCabinetSwap: (
@@ -6661,6 +6781,7 @@ type BedControlCardProps = {
 function BedControlCard({
   bed,
   bedTextures,
+  cabinetPlacementAvailabilityByCabinetId,
   cabinetPlacementAvailabilityByType,
   cabinetSwapAvailabilityByCabinetId,
   overbedAdditionAvailability,
@@ -6670,6 +6791,7 @@ function BedControlCard({
   onAddCabinet,
   onCabinetDoorStyleChange,
   onCabinetHeightChange,
+  onCabinetPlacementChange,
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
@@ -6854,6 +6976,12 @@ function BedControlCard({
             key={cabinet.id}
             bed={bed}
             cabinet={cabinet}
+            cabinetPlacementAvailability={
+              cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
+                left: cabinet.placement === "left",
+                right: cabinet.placement === "right",
+              }
+            }
             cabinetSwapAvailability={
               cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
                 "cabinet-1": false,
@@ -6867,6 +6995,9 @@ function BedControlCard({
             onDoorOpenChange={setIsCabinetDoorDropdownOpen}
             onHeightChange={(cabinetId, height) =>
               onCabinetHeightChange(bed.id, cabinetId, height)
+            }
+            onPlacementChange={(cabinetId, placement) =>
+              onCabinetPlacementChange(bed.id, cabinetId, placement)
             }
             onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
             onSwap={(cabinetId, cabinetType) =>
@@ -6927,6 +7058,11 @@ type BedControlsProps = {
     cabinetId: number,
     height: SideCabinetHeight,
   ) => boolean;
+  onCabinetPlacementChange: (
+    bedId: number,
+    cabinetId: number,
+    placement: SideCabinetPlacement,
+  ) => boolean;
   onCabinetRemove: (bedId: number, cabinetId: number) => void;
   onCabinetSwap: (
     bedId: number,
@@ -6970,6 +7106,7 @@ function BedControls({
   onAddBed,
   onCabinetDoorStyleChange,
   onCabinetHeightChange,
+  onCabinetPlacementChange,
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
@@ -7023,6 +7160,23 @@ function BedControls({
       ),
     [beds, roomDimensions],
   );
+  const cabinetSidePlacementAvailabilityByCabinetId = useMemo(
+    () =>
+      new Map(
+        beds.flatMap((bed) =>
+          bed.cabinets.filter(isSideCabinet).map((cabinet) => [
+            cabinet.id,
+            getCabinetSidePlacementAvailability(
+              beds,
+              bed,
+              cabinet,
+              roomDimensions,
+            ),
+          ] as const),
+        ),
+      ),
+    [beds, roomDimensions],
+  );
   const overbedAdditionAvailabilityByBedId = useMemo(
     () =>
       new Map(
@@ -7060,6 +7214,9 @@ function BedControls({
               key={bed.id}
               bed={bed}
               bedTextures={bedTextures}
+              cabinetPlacementAvailabilityByCabinetId={
+                cabinetSidePlacementAvailabilityByCabinetId
+              }
               cabinetPlacementAvailabilityByType={
                 cabinetPlacementAvailabilityByBedId.get(bed.id) ?? {
                   "cabinet-1": { left: false, right: false, top: false },
@@ -7086,6 +7243,7 @@ function BedControls({
               onAddCabinet={onAddCabinet}
               onCabinetDoorStyleChange={onCabinetDoorStyleChange}
               onCabinetHeightChange={onCabinetHeightChange}
+              onCabinetPlacementChange={onCabinetPlacementChange}
               onCabinetRemove={onCabinetRemove}
               onCabinetSwap={onCabinetSwap}
               onCabinetWidthChange={onCabinetWidthChange}
@@ -9151,6 +9309,46 @@ export function VerticalWallBedShowcase() {
 
     return true;
   };
+  const updateCabinetPlacement = (
+    bedId: number,
+    cabinetId: number,
+    placement: SideCabinetPlacement,
+  ) => {
+    const targetBed = beds.find((bed) => bed.id === bedId);
+    const cabinet = targetBed?.cabinets.find(
+      (candidateCabinet) => candidateCabinet.id === cabinetId,
+    );
+
+    if (!targetBed || !cabinet || !isSideCabinet(cabinet)) {
+      return false;
+    }
+
+    if (cabinet.placement === placement) {
+      return true;
+    }
+
+    const cabinetPlacement = getCabinetSidePlacement(
+      beds,
+      targetBed,
+      cabinet,
+      placement,
+      safeRoomDimensions,
+    );
+
+    if (!cabinetPlacement) {
+      return false;
+    }
+
+    setBeds(renameCabinets(cabinetPlacement.beds));
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
+
+    return true;
+  };
   const swapCabinet = (
     bedId: number,
     cabinetId: number,
@@ -9581,6 +9779,7 @@ export function VerticalWallBedShowcase() {
               onAddBed={addBed}
               onCabinetDoorStyleChange={updateCabinetDoorStyle}
               onCabinetHeightChange={updateCabinetHeight}
+              onCabinetPlacementChange={updateCabinetPlacement}
               onCabinetRemove={removeCabinet}
               onCabinetSwap={swapCabinet}
               onCabinetWidthChange={updateCabinetWidth}
