@@ -231,7 +231,18 @@ type CenterRange = {
   max: number;
   min: number;
 };
-type BedSizeAvailability = Record<VerticalWallBedSize, boolean>;
+type BedTypeUnavailabilityReason =
+  | "cabinets"
+  | "not-implemented"
+  | "space";
+type BedTypeAvailability = {
+  available: boolean;
+  unavailableReason: BedTypeUnavailabilityReason | null;
+};
+type BedSizeAvailability = Record<
+  VerticalWallBedSize,
+  BedTypeAvailability
+>;
 type BedSizeAvailabilityByOrientation = Record<
   BedOrientation,
   BedSizeAvailability
@@ -498,18 +509,26 @@ function BedAndDoorControls({
 }
 
 type SceneVisibilityToggleProps = {
+  compactOnMobile?: boolean;
   isChecked: boolean;
   label: string;
   onChange: (isChecked: boolean) => void;
 };
 
 function SceneVisibilityToggle({
+  compactOnMobile = false,
   isChecked,
   label,
   onChange,
 }: SceneVisibilityToggleProps) {
   return (
-    <label className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-2 font-sans text-sm font-semibold text-[#30483b]">
+    <label
+      className={`inline-flex w-fit shrink-0 cursor-pointer items-center gap-2 font-sans font-semibold text-[#30483b] ${
+        compactOnMobile
+          ? "text-[0.8125rem] desktop-landscape:text-sm"
+          : "text-sm"
+      }`}
+    >
       <input
         checked={isChecked}
         className="h-4 w-4 accent-[#8ca084]"
@@ -543,19 +562,19 @@ function SceneVisibilityControls({
   onNamesChange,
 }: SceneVisibilityControlsProps) {
   return (
-    <div className="flex w-full max-w-[32rem] items-center justify-between gap-4 px-1 desktop-landscape:max-w-[36rem]">
+    <div className="flex w-full max-w-[32rem] items-center justify-between gap-3 px-1 desktop-landscape:max-w-[36rem] desktop-landscape:gap-4">
       <SceneVisibilityToggle
+        compactOnMobile
         isChecked={isMeasurementsChecked}
         label="Show measurements"
         onChange={onMeasurementChange}
       />
-      <div className="hidden desktop-landscape:block">
-        <SceneVisibilityToggle
-          isChecked={isNamesChecked}
-          label="Show names"
-          onChange={onNamesChange}
-        />
-      </div>
+      <SceneVisibilityToggle
+        compactOnMobile
+        isChecked={isNamesChecked}
+        label="Show names"
+        onChange={onNamesChange}
+      />
     </div>
   );
 }
@@ -1073,14 +1092,16 @@ function areBedTypesEqual(first: BedType, second: BedType) {
 
 function getBedTypeSearchOrder(preferredType: BedType) {
   const bedTypes = WALL_BED_ORIENTATION_OPTIONS.flatMap((orientationOption) =>
-    VERTICAL_WALL_BED_SIZE_OPTIONS.map((sizeOption) => ({
+    VERTICAL_WALL_BED_SIZE_OPTIONS.filter(
+      (sizeOption) => sizeOption.id !== "simple",
+    ).map((sizeOption) => ({
       orientation: orientationOption.id,
       size: sizeOption.id,
     })),
   ) satisfies BedType[];
 
   return [
-    preferredType,
+    ...(preferredType.size === "simple" ? [] : [preferredType]),
     ...bedTypes
       .filter((bedType) => !areBedTypesEqual(bedType, preferredType))
       .sort((first, second) => {
@@ -2414,6 +2435,17 @@ function getCabinetWidthPlacement(
   );
 }
 
+function hasCabinetsIncompatibleWithBedType(
+  bed: WallBedConfig,
+  bedType: BedType,
+) {
+  return bed.cabinets.some(
+    (cabinet) =>
+      isTopCabinet(cabinet) &&
+      !isOverbedTypeAvailableForBed(bedType, cabinet.type),
+  );
+}
+
 function getCabinetSidePlacement(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
@@ -2611,26 +2643,14 @@ function findBedWallPlacement(
   wallId: WallId,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  const preferredType = getBedType(targetBed);
-
-  for (const bedType of getBedTypeSearchOrder(preferredType)) {
-    const placement = findLargestSpaceBedPlacement(
-      beds,
-      {
-        ...targetBed,
-        orientation: bedType.orientation,
-        size: bedType.size,
-        wallId,
-      },
-      roomDimensions,
-    );
-
-    if (placement) {
-      return placement;
-    }
-  }
-
-  return null;
+  return findLargestSpaceBedPlacement(
+    beds,
+    {
+      ...targetBed,
+      wallId,
+    },
+    roomDimensions,
+  );
 }
 
 function getBedTypeChangeClosestWallCenter(
@@ -2712,6 +2732,13 @@ function findBedTypeChangePlacement(
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ) {
+  if (
+    bedType.size === "simple" ||
+    hasCabinetsIncompatibleWithBedType(targetBed, bedType)
+  ) {
+    return null;
+  }
+
   const nextBedType = {
     ...targetBed,
     orientation: bedType.orientation,
@@ -2744,15 +2771,6 @@ function findBedTypeChangePlacement(
           };
     }),
   };
-  const topCabinet = targetBed.cabinets.find(isTopCabinet);
-
-  if (
-    topCabinet &&
-    !isOverbedTypeAvailableForBed(nextBed, topCabinet.type)
-  ) {
-    return null;
-  }
-
   const closestWallPlacement = createFixedBedPlacement(
     beds,
     nextBed,
@@ -3485,6 +3503,39 @@ function canBedFitType(
   );
 }
 
+function getBedTypeAvailability(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  bedType: BedType,
+  roomDimensions: WallBedRoomDimensions,
+): BedTypeAvailability {
+  if (bedType.size === "simple") {
+    return {
+      available: false,
+      unavailableReason: "not-implemented",
+    };
+  }
+
+  if (hasCabinetsIncompatibleWithBedType(targetBed, bedType)) {
+    return {
+      available: false,
+      unavailableReason: "cabinets",
+    };
+  }
+
+  const available = canBedFitType(
+    beds,
+    targetBed,
+    bedType,
+    roomDimensions,
+  );
+
+  return {
+    available,
+    unavailableReason: available ? null : "space",
+  };
+}
+
 function canBedFitWall(
   beds: WallBedConfig[],
   targetBed: WallBedConfig,
@@ -3536,7 +3587,7 @@ function getBedSizeAvailabilityByOrientation(
       Object.fromEntries(
         VERTICAL_WALL_BED_SIZE_OPTIONS.map((sizeOption) => [
           sizeOption.id,
-          canBedFitType(
+          getBedTypeAvailability(
             beds,
             targetBed,
             {
@@ -4517,6 +4568,11 @@ function WallSelectorDropdown({
                 }}
               >
                 <span>{option.label}</span>
+                {!isAvailable ? (
+                  <span className="ml-2 text-[0.65rem] font-semibold">
+                    No space
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -5117,6 +5173,20 @@ type WallBedTypeDropdownProps = {
   useStackedLayout: boolean;
 };
 
+function getBedTypeUnavailableMessage(
+  reason: BedTypeUnavailabilityReason | null,
+) {
+  if (reason === "cabinets") {
+    return "Delete cabinets first";
+  }
+
+  if (reason === "not-implemented") {
+    return "Not available yet";
+  }
+
+  return "Insufficient space";
+}
+
 function WallBedTypeDropdown({
   bedName,
   onOpenChange,
@@ -5129,8 +5199,6 @@ function WallBedTypeDropdown({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [orientationError, setOrientationError] =
-    useState<BedOrientation | null>(null);
   const [previewOrientation, setPreviewOrientation] =
     useState<BedOrientation>(orientation);
   const selectedOrientationLabel =
@@ -5142,6 +5210,27 @@ function WallBedTypeDropdown({
   const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
   const previewSizeAvailability =
     sizeAvailabilityByOrientation[previewOrientation];
+  const unavailabilityMessages = (["cabinets", "space"] as const).flatMap(
+    (reason) => {
+      const firstUnavailableSizeIndex =
+        VERTICAL_WALL_BED_SIZE_OPTIONS.findIndex(
+          (option) =>
+            previewSizeAvailability[option.id].unavailableReason === reason,
+        );
+
+      return firstUnavailableSizeIndex === -1
+        ? []
+        : [
+            {
+              firstUnavailableSizeIndex,
+              message: getBedTypeUnavailableMessage(reason),
+              reason,
+            },
+          ];
+    },
+  );
+  const lastUnavailableMessageSizeIndex =
+    VERTICAL_WALL_BED_SIZE_OPTIONS.length - 1;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
       ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
@@ -5149,20 +5238,17 @@ function WallBedTypeDropdown({
   }`;
   const openDropdown = useCallback(() => {
     setPreviewOrientation(orientation);
-    setOrientationError(null);
     setIsOpen(true);
     onOpenChange?.(true);
   }, [onOpenChange, orientation]);
   const closeDropdown = useCallback(() => {
     setPreviewOrientation(orientation);
-    setOrientationError(null);
     setIsOpen(false);
     onOpenChange?.(false);
   }, [onOpenChange, orientation]);
 
   useEffect(() => {
     setPreviewOrientation(orientation);
-    setOrientationError(null);
   }, [orientation]);
 
   useEffect(() => {
@@ -5244,58 +5330,65 @@ function WallBedTypeDropdown({
           <div>
             <PaletteSegmentedToggle
               ariaLabel={`${bedName} orientation`}
-              hasError={orientationError !== null}
               value={previewOrientation}
               options={WALL_BED_ORIENTATION_OPTIONS}
               onChange={(nextOrientation) => {
                 setPreviewOrientation(nextOrientation);
 
-                if (!sizeAvailabilityByOrientation[nextOrientation][size]) {
-                  setOrientationError(nextOrientation);
+                const nextAvailability =
+                  sizeAvailabilityByOrientation[nextOrientation][size];
 
+                if (!nextAvailability.available) {
                   return;
                 }
 
-                setOrientationError(
-                  onTypeChange(nextOrientation, size)
-                    ? null
-                    : nextOrientation,
-                );
+                onTypeChange(nextOrientation, size);
               }}
             />
-            {orientationError ? (
-              <div className="grid grid-cols-2">
-                <p
-                  className={`mt-1.5 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a] ${
-                    orientationError === "vertical"
-                      ? "col-start-1"
-                      : "col-start-2"
-                  }`}
-                  role="status"
-                >
-                  Insufficient space
-                </p>
-              </div>
-            ) : null}
           </div>
 
           <div className="mt-3">
             <PaletteSegmentedToggle
               ariaLabel={`${bedName} size`}
               value={previewOrientation === orientation ? size : null}
-              options={VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => ({
-                ...option,
-                disabled: !previewSizeAvailability[option.id],
-                disabledDescription: "Insufficient space",
-              }))}
+              options={VERTICAL_WALL_BED_SIZE_OPTIONS.map((option) => {
+                const availability = previewSizeAvailability[option.id];
+
+                return {
+                  ...option,
+                  disabled: !availability.available,
+                  disabledDescription: getBedTypeUnavailableMessage(
+                    availability.unavailableReason,
+                  ),
+                };
+              })}
               onChange={(nextSize) => {
-                setOrientationError(
-                  onTypeChange(previewOrientation, nextSize)
-                    ? null
-                    : previewOrientation,
-                );
+                onTypeChange(previewOrientation, nextSize);
               }}
             />
+            {unavailabilityMessages.length > 0 ? (
+              <div
+                className="mt-1.5 grid"
+                style={{
+                  gridTemplateColumns: `repeat(${VERTICAL_WALL_BED_SIZE_OPTIONS.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {unavailabilityMessages.map(
+                  ({ firstUnavailableSizeIndex, message, reason }) => (
+                    <p
+                      key={reason}
+                      className="px-1 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
+                      style={{
+                        gridColumn: `${firstUnavailableSizeIndex + 1} / ${lastUnavailableMessageSizeIndex + 2}`,
+                      }}
+                      role="status"
+                    >
+                      {message}
+                    </p>
+                  ),
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
