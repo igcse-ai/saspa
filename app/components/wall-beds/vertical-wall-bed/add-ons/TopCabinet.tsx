@@ -18,15 +18,15 @@ import {
   type CabinetDoorHinge,
   CabinetDoorPivot,
 } from "./CabinetDoorHandle";
-import { CabinetClothesHanger } from "./CabinetOne";
+import {
+  CabinetPoleHanger,
+  POLE_HANGER_DROP_FROM_CABINET_CEILING,
+} from "./CabinetOne";
 
 export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
 export const CABINET_TOP_LEVEL = 2.14;
 const TOP_CABINET_LABEL_HEIGHT = 0.18;
 const BRIDGE_SHELF_ROW_HEIGHT = 0.2;
-const SPLIT_OVERBED_HANGER_DROP = 0.15;
-const SPLIT_OVERBED_HANGER_RADIUS = 0.01;
-const SPLIT_OVERBED_CLOTHES_HANGER_DROP = 0.035;
 
 type TopCabinetOuterSeparatorMode = "horizontal" | "none";
 type TopCabinetLayout = "bridge" | "split" | "standard";
@@ -125,9 +125,9 @@ export function TopCabinet({
     width / 2 - panelThickness * 1.5,
   );
   const splitLeftSectionCenterX = -width / 4 + panelThickness / 4;
-  const splitRightSectionLeft = panelThickness / 2;
+  const splitRightSectionCenterX = width / 4 - panelThickness / 4;
   const splitHangerY =
-    height - panelThickness - SPLIT_OVERBED_HANGER_DROP;
+    height - panelThickness - POLE_HANGER_DROP_FROM_CABINET_CEILING;
   const bridgeUpperHeight = height - BRIDGE_SHELF_ROW_HEIGHT;
   const bridgeUpperInteriorHeight = Math.max(
     0.04,
@@ -287,45 +287,19 @@ export function TopCabinet({
               />
             ),
           )}
-          {[0.3, 0.7].map((hangerPosition, hangerIndex) => {
-            const hangerX =
-              splitRightSectionLeft +
-              splitSectionInteriorWidth * hangerPosition;
-            const clothesHangerZ =
-              cabinet.depth * (hangerIndex === 0 ? 0.02 : 0.24);
-
-            return (
-              <group key={`split-overbed-hanger-${hangerIndex}`}>
-                <mesh
-                  castShadow
-                  receiveShadow
-                  position={[hangerX, splitHangerY, backThickness / 2]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                >
-                  <cylinderGeometry
-                    args={[
-                      SPLIT_OVERBED_HANGER_RADIUS,
-                      SPLIT_OVERBED_HANGER_RADIUS,
-                      cabinet.depth - backThickness,
-                      24,
-                    ]}
-                  />
-                  <meshStandardMaterial
-                    color="#9da3a2"
-                    metalness={0.82}
-                    roughness={0.24}
-                  />
-                </mesh>
-                <CabinetClothesHanger
-                  position={[
-                    hangerX,
-                    splitHangerY - SPLIT_OVERBED_CLOTHES_HANGER_DROP,
-                    clothesHangerZ,
-                  ]}
-                />
-              </group>
-            );
-          })}
+          <CabinetPoleHanger
+            armXs={[
+              -splitSectionInteriorWidth * 0.23,
+              splitSectionInteriorWidth * 0.23,
+            ]}
+            barWidth={splitSectionInteriorWidth}
+            cabinetDepth={cabinet.depth - backThickness}
+            position={[
+              splitRightSectionCenterX,
+              splitHangerY,
+              -cabinet.depth / 2 + backThickness,
+            ]}
+          />
         </>
       ) : null}
 

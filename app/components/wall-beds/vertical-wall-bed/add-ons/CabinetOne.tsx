@@ -3,7 +3,11 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { BeveledBoxGeometry } from "../../geometry";
+import {
+  BeveledBoxGeometry,
+  LongEdgeBeveledBoxGeometry,
+  TopLongEdgeBeveledBoxGeometry,
+} from "../../geometry";
 import {
   CabinetMeasurementGuide,
   MeasurementLabel,
@@ -12,6 +16,7 @@ import {
 import {
   VERTICAL_WALL_BED_ASSETS,
   WALL_BED_CABINET_EDGE_RADIUS,
+  VERTICAL_WALL_BED_COLORS,
   type VerticalWallBedDimensions,
 } from "../constants";
 import {
@@ -34,14 +39,24 @@ const CABINET_LABEL_SCALE = [0.54, 0.18, 1] as const;
 export const CABINET_ONE_HEIGHT = 2.14;
 
 const DEFAULT_CABINET_COMPARTMENT_COUNT = 5;
-const HANGER_DROP_FROM_INTERIOR_ROOF = 0.05;
-const HANGER_RADIUS = 0.01;
+export const POLE_HANGER_DROP_FROM_CABINET_CEILING = 0.05;
+const POLE_HANGER_BACK_BAR_HEIGHT = 0.028;
+const POLE_HANGER_BACK_BAR_DEPTH = 0.018;
+const POLE_HANGER_BACK_BAR_RADIUS = 0.006;
+const POLE_HANGER_FORWARD_OFFSET = 0.03;
+const POLE_HANGER_ARM_RADIUS = 0.007;
+const POLE_HANGER_TIP_HEIGHT = 0.026;
+const POLE_HANGER_TIP_DEPTH = 0.0035;
+const POLE_HANGER_TIP_RADIUS = POLE_HANGER_ARM_RADIUS;
+const POLE_HANGER_FRONT_CLEARANCE = 0.09;
+const WIDE_HANGER_X_OFFSET_RATIO = 0.225;
 const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
 const CLOTHES_HANGER_HEIGHT_SCALE = 0.19 / 0.17;
 const CLOTHES_HANGER_TUBE_RADIUS = 0.003;
-const CLOTHES_HANGER_DROP_BELOW_ROD =
+const CLOTHES_HANGER_DROP_BELOW_ARM =
   0.027 * CLOTHES_HANGER_HEIGHT_SCALE;
-const WIDE_HANGER_X_OFFSET_RATIO = 0.22;
+const CLOTHES_HANGER_POSITION_ALONG_ARM = 0.62;
+const CLOTHES_HANGER_STAGGERED_POSITIONS = [0.48, 0.76] as const;
 const createClothesHangerPoint = (x: number, y: number) =>
   new THREE.Vector3(
     x * CLOTHES_HANGER_WIDTH_SCALE,
@@ -155,7 +170,7 @@ type CabinetClothesHangerProps = {
   position: readonly [number, number, number];
 };
 
-export function CabinetClothesHanger({
+function CabinetClothesHanger({
   position,
 }: CabinetClothesHangerProps) {
   return (
@@ -192,6 +207,120 @@ export function CabinetClothesHanger({
           roughness={0.27}
         />
       </mesh>
+    </group>
+  );
+}
+
+type CabinetPoleHangerProps = {
+  armXs: readonly number[];
+  barWidth: number;
+  cabinetDepth: number;
+  position: readonly [number, number, number];
+};
+
+export function CabinetPoleHanger({
+  armXs,
+  barWidth,
+  cabinetDepth,
+  position,
+}: CabinetPoleHangerProps) {
+  const armLength = Math.max(
+    0.04,
+    cabinetDepth -
+      POLE_HANGER_BACK_BAR_DEPTH -
+      POLE_HANGER_FRONT_CLEARANCE,
+  );
+  const armEndZ = POLE_HANGER_BACK_BAR_DEPTH + armLength;
+  const forwardPosition = [
+    position[0],
+    position[1],
+    position[2] + POLE_HANGER_FORWARD_OFFSET,
+  ] as const;
+
+  return (
+    <group position={forwardPosition}>
+      <mesh
+        castShadow
+        receiveShadow
+        position={[0, 0, POLE_HANGER_BACK_BAR_DEPTH / 2]}
+      >
+        <LongEdgeBeveledBoxGeometry
+          args={[
+            barWidth,
+            POLE_HANGER_BACK_BAR_HEIGHT,
+            POLE_HANGER_BACK_BAR_DEPTH,
+          ]}
+          radius={POLE_HANGER_BACK_BAR_RADIUS}
+        />
+        <meshStandardMaterial
+          color={VERTICAL_WALL_BED_COLORS.handle}
+          metalness={0.72}
+          roughness={0.24}
+        />
+      </mesh>
+
+      {armXs.map((armX, index) => (
+        <group key={`pole-hanger-arm-${index}`}>
+          <mesh
+            castShadow
+            receiveShadow
+            position={[
+              armX,
+              0,
+              POLE_HANGER_BACK_BAR_DEPTH + armLength / 2,
+            ]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <cylinderGeometry
+              args={[
+                POLE_HANGER_ARM_RADIUS,
+                POLE_HANGER_ARM_RADIUS,
+                armLength,
+                24,
+              ]}
+            />
+            <meshStandardMaterial
+              color={VERTICAL_WALL_BED_COLORS.handle}
+              metalness={0.72}
+              roughness={0.24}
+            />
+          </mesh>
+          <mesh
+            castShadow
+            receiveShadow
+            position={[
+              armX,
+              -POLE_HANGER_ARM_RADIUS + POLE_HANGER_TIP_HEIGHT / 2,
+              armEndZ,
+            ]}
+          >
+            <TopLongEdgeBeveledBoxGeometry
+              args={[
+                POLE_HANGER_ARM_RADIUS * 2,
+                POLE_HANGER_TIP_HEIGHT,
+                POLE_HANGER_TIP_DEPTH,
+              ]}
+              radius={POLE_HANGER_TIP_RADIUS}
+            />
+            <meshStandardMaterial
+              color={VERTICAL_WALL_BED_COLORS.handle}
+              metalness={0.72}
+              roughness={0.24}
+            />
+          </mesh>
+          <CabinetClothesHanger
+            position={[
+              armX,
+              -CLOTHES_HANGER_DROP_BELOW_ARM,
+              POLE_HANGER_BACK_BAR_DEPTH +
+                armLength *
+                  (armXs.length === 1
+                    ? CLOTHES_HANGER_POSITION_ALONG_ARM
+                    : CLOTHES_HANGER_STAGGERED_POSITIONS[index]),
+            ]}
+          />
+        </group>
+      ))}
     </group>
   );
 }
@@ -263,7 +392,9 @@ export function Cabinet({
             width * WIDE_HANGER_X_OFFSET_RATIO,
           ]
         : [0];
-  const hangerY = interiorTop - HANGER_DROP_FROM_INTERIOR_ROOF;
+  const hangerY =
+    interiorTop - POLE_HANGER_DROP_FROM_CABINET_CEILING;
+  const hangerBackZ = -cabinet.depth / 2 + backThickness;
   const footerPanelInset = 0.04;
   const footerPanelZ =
     cabinet.depth / 2 - footerPanelInset - panelThickness / 2;
@@ -346,32 +477,14 @@ export function Cabinet({
         />
       ))}
 
-      {hangerXs.map((hangerX, index) => (
-        <group key={`cabinet-hanger-${index}`}>
-          <mesh
-            castShadow
-            receiveShadow
-            position={[hangerX, hangerY, 0]}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry
-              args={[HANGER_RADIUS, HANGER_RADIUS, cabinet.depth, 24]}
-            />
-            <meshStandardMaterial
-              color="#9da3a2"
-              metalness={0.82}
-              roughness={0.24}
-            />
-          </mesh>
-          <CabinetClothesHanger
-            position={[
-              hangerX,
-              hangerY - CLOTHES_HANGER_DROP_BELOW_ROD,
-              cabinet.depth * 0.12,
-            ]}
-          />
-        </group>
-      ))}
+      {hangerXs.length > 0 ? (
+        <CabinetPoleHanger
+          armXs={hangerXs}
+          barWidth={shelfWidth}
+          cabinetDepth={cabinet.depth - backThickness}
+          position={[0, hangerY, hangerBackZ]}
+        />
+      ) : null}
 
       <mesh
         castShadow
