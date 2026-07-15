@@ -5210,27 +5210,41 @@ function WallBedTypeDropdown({
   const selectedLabel = `${selectedOrientationLabel} ${selectedSizeLabel}`;
   const previewSizeAvailability =
     sizeAvailabilityByOrientation[previewOrientation];
+  const unavailableSizeIndexes = VERTICAL_WALL_BED_SIZE_OPTIONS.flatMap(
+    (option, index) =>
+      previewSizeAvailability[option.id].available ? [] : [index],
+  );
+  const firstUnavailableSizeIndex = unavailableSizeIndexes[0] ?? 0;
+  const lastUnavailableSizeIndex =
+    unavailableSizeIndexes[unavailableSizeIndexes.length - 1] ??
+    VERTICAL_WALL_BED_SIZE_OPTIONS.length - 1;
+  const hasSeparatedUnavailableSizes = unavailableSizeIndexes.some(
+    (index, position) =>
+      position > 0 && index !== unavailableSizeIndexes[position - 1] + 1,
+  );
+  const unavailableMessageStartIndex = hasSeparatedUnavailableSizes
+    ? 0
+    : firstUnavailableSizeIndex;
+  const unavailableMessageEndIndex = hasSeparatedUnavailableSizes
+    ? VERTICAL_WALL_BED_SIZE_OPTIONS.length - 1
+    : lastUnavailableSizeIndex;
   const unavailabilityMessages = (["cabinets", "space"] as const).flatMap(
     (reason) => {
-      const firstUnavailableSizeIndex =
-        VERTICAL_WALL_BED_SIZE_OPTIONS.findIndex(
-          (option) =>
-            previewSizeAvailability[option.id].unavailableReason === reason,
-        );
+      const hasUnavailableSize = VERTICAL_WALL_BED_SIZE_OPTIONS.some(
+        (option) =>
+          previewSizeAvailability[option.id].unavailableReason === reason,
+      );
 
-      return firstUnavailableSizeIndex === -1
+      return !hasUnavailableSize
         ? []
         : [
             {
-              firstUnavailableSizeIndex,
               message: getBedTypeUnavailableMessage(reason),
               reason,
             },
           ];
     },
   );
-  const lastUnavailableMessageSizeIndex =
-    VERTICAL_WALL_BED_SIZE_OPTIONS.length - 1;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
     useStackedLayout
       ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
@@ -5374,12 +5388,12 @@ function WallBedTypeDropdown({
                 }}
               >
                 {unavailabilityMessages.map(
-                  ({ firstUnavailableSizeIndex, message, reason }) => (
+                  ({ message, reason }) => (
                     <p
                       key={reason}
                       className="px-1 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
                       style={{
-                        gridColumn: `${firstUnavailableSizeIndex + 1} / ${lastUnavailableMessageSizeIndex + 2}`,
+                        gridColumn: `${unavailableMessageStartIndex + 1} / ${unavailableMessageEndIndex + 2}`,
                       }}
                       role="status"
                     >
