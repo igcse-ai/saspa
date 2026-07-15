@@ -5,13 +5,28 @@
 import { useFrame } from "@react-three/fiber";
 import { type ReactNode, useRef } from "react";
 import * as THREE from "three";
-import { VERTICAL_WALL_BED_COLORS } from "../constants";
+import { VERTICAL_WALL_BED_DIMENSIONS } from "../constants";
+import {
+  WALL_BED_HANDLE_SURFACE_CLEARANCE,
+  WallBedHandle,
+  type WallBedHandleDimensions,
+} from "../WallBedHandle";
 
 const CABINET_DOOR_HANDLE_WIDTH = 0.13;
-const CABINET_DOOR_HANDLE_DEPTH = 0.01;
-const CABINET_DOOR_HANDLE_BAR_RADIUS = 0.0045;
-const CABINET_DOOR_HANDLE_POST_RADIUS = 0.003;
-const CABINET_DOOR_HANDLE_POST_INSET = 0.004;
+const CABINET_DOOR_HANDLE_SCALE =
+  CABINET_DOOR_HANDLE_WIDTH / VERTICAL_WALL_BED_DIMENSIONS.handle.width;
+const CABINET_DOOR_HANDLE_DIMENSIONS = {
+  barRadius:
+    VERTICAL_WALL_BED_DIMENSIONS.handle.barRadius * CABINET_DOOR_HANDLE_SCALE,
+  depth: VERTICAL_WALL_BED_DIMENSIONS.handle.depth * CABINET_DOOR_HANDLE_SCALE,
+  postInset:
+    VERTICAL_WALL_BED_DIMENSIONS.handle.postInsetX * CABINET_DOOR_HANDLE_SCALE,
+  postRadius:
+    VERTICAL_WALL_BED_DIMENSIONS.handle.postRadius * CABINET_DOOR_HANDLE_SCALE,
+  width: CABINET_DOOR_HANDLE_WIDTH,
+} satisfies WallBedHandleDimensions;
+const CABINET_DOOR_HANDLE_SURFACE_CLEARANCE =
+  WALL_BED_HANDLE_SURFACE_CLEARANCE * CABINET_DOOR_HANDLE_SCALE;
 const CABINET_DOOR_OPEN_ANGLE = (85 * Math.PI) / 180;
 
 export type CabinetDoorHinge = "left" | "right";
@@ -82,73 +97,14 @@ export function CabinetDoorHandle({
   positionY,
   surfaceZ,
 }: CabinetDoorHandleProps) {
-  const postCenterZ = surfaceZ + CABINET_DOOR_HANDLE_DEPTH / 2 + 0.004;
-  const barZ =
-    surfaceZ +
-    CABINET_DOOR_HANDLE_DEPTH +
-    CABINET_DOOR_HANDLE_BAR_RADIUS +
-    0.004;
-  const postOffsets = [
-    -CABINET_DOOR_HANDLE_WIDTH / 2 + CABINET_DOOR_HANDLE_POST_INSET,
-    CABINET_DOOR_HANDLE_WIDTH / 2 - CABINET_DOOR_HANDLE_POST_INSET,
-  ];
-
   return (
-    <group>
-      <mesh
-        castShadow
-        receiveShadow
-        position={[positionX, positionY, barZ]}
-        rotation={
-          orientation === "horizontal" ? [0, 0, Math.PI / 2] : undefined
-        }
-      >
-        <cylinderGeometry
-          args={[
-            CABINET_DOOR_HANDLE_BAR_RADIUS,
-            CABINET_DOOR_HANDLE_BAR_RADIUS,
-            CABINET_DOOR_HANDLE_WIDTH,
-            32,
-          ]}
-        />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.handle}
-          metalness={0.72}
-          roughness={0.24}
-        />
-      </mesh>
-
-      {postOffsets.map((postOffset) => (
-        <mesh
-          key={`cabinet-door-handle-post-${postOffset}`}
-          castShadow
-          receiveShadow
-          position={[
-            orientation === "horizontal"
-              ? positionX + postOffset
-              : positionX,
-            orientation === "vertical"
-              ? positionY + postOffset
-              : positionY,
-            postCenterZ,
-          ]}
-          rotation={[Math.PI / 2, 0, 0]}
-        >
-          <cylinderGeometry
-            args={[
-              CABINET_DOOR_HANDLE_POST_RADIUS,
-              CABINET_DOOR_HANDLE_POST_RADIUS,
-              CABINET_DOOR_HANDLE_DEPTH,
-              24,
-            ]}
-          />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.handle}
-            metalness={0.68}
-            roughness={0.28}
-          />
-        </mesh>
-      ))}
-    </group>
+    <WallBedHandle
+      dimensions={CABINET_DOOR_HANDLE_DIMENSIONS}
+      orientation={orientation}
+      positionX={positionX}
+      positionY={positionY}
+      surfaceClearance={CABINET_DOOR_HANDLE_SURFACE_CLEARANCE}
+      surfaceZ={surfaceZ}
+    />
   );
 }

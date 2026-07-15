@@ -18,6 +18,7 @@ import {
 } from "./constants";
 import { BeveledBoxGeometry } from "../geometry";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
+import { WallBedHandle } from "./WallBedHandle";
 
 type VerticalWallBedProps = {
   isOpen: boolean;
@@ -729,50 +730,20 @@ function Handle({ dimensions }: VerticalWallBedDimensionsProps) {
   const { bed, handle } = dimensions;
   const handleY = bed.length - bed.pivotOffsetY - handle.yFromBedEnd;
   const frameBackZ = bed.panelCenterZ + bed.panelThickness / 2;
-  const postCenterZ = frameBackZ + handle.depth / 2 + 0.004;
-  const barZ = frameBackZ + handle.depth + handle.barRadius + 0.004;
-  const postXs = [
-    -handle.width / 2 + handle.postInsetX,
-    handle.width / 2 - handle.postInsetX,
-  ];
 
   return (
-    <group>
-      <mesh
-        castShadow
-        receiveShadow
-        position={[0, handleY, barZ]}
-        rotation={[0, 0, Math.PI / 2]}
-      >
-        <cylinderGeometry
-          args={[handle.barRadius, handle.barRadius, handle.width, 32]}
-        />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.handle}
-          metalness={0.72}
-          roughness={0.24}
-        />
-      </mesh>
-
-      {postXs.map((postX) => (
-        <mesh
-          key={`handle-post-${postX}`}
-          castShadow
-          receiveShadow
-          position={[postX, handleY, postCenterZ]}
-          rotation={[Math.PI / 2, 0, 0]}
-        >
-          <cylinderGeometry
-            args={[handle.postRadius, handle.postRadius, handle.depth, 24]}
-          />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.handle}
-            metalness={0.68}
-            roughness={0.28}
-          />
-        </mesh>
-      ))}
-    </group>
+    <WallBedHandle
+      dimensions={{
+        barRadius: handle.barRadius,
+        depth: handle.depth,
+        postInset: handle.postInsetX,
+        postRadius: handle.postRadius,
+        width: handle.width,
+      }}
+      positionX={0}
+      positionY={handleY}
+      surfaceZ={frameBackZ}
+    />
   );
 }
 

@@ -78,6 +78,7 @@ export const TOP_WALL_BED_CABINET_OPTION = {
 
 export const HORIZONTAL_OVERBED_CABINET_OPTIONS = [
   TOP_WALL_BED_CABINET_OPTION,
+  { id: "bookshelf-overbed", label: "Bookshelf" },
   { id: "split-overbed", label: "Split Cabinet" },
   { id: "bridge-overbed", label: "Grid cabinet" },
 ] as const;

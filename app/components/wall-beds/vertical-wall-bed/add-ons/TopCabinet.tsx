@@ -287,12 +287,12 @@ export function TopCabinet({
               />
             ),
           )}
-          {[1, 2].map((hangerIndex) => {
+          {[0.3, 0.7].map((hangerPosition, hangerIndex) => {
             const hangerX =
               splitRightSectionLeft +
-              (splitSectionInteriorWidth * hangerIndex) / 3;
+              splitSectionInteriorWidth * hangerPosition;
             const clothesHangerZ =
-              cabinet.depth * (hangerIndex === 1 ? 0.02 : 0.24);
+              cabinet.depth * (hangerIndex === 0 ? 0.02 : 0.24);
 
             return (
               <group key={`split-overbed-hanger-${hangerIndex}`}>
