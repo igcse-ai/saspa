@@ -33,7 +33,7 @@ const CABINET_LABEL_SCALE = [0.54, 0.18, 1] as const;
 
 export const CABINET_ONE_HEIGHT = 2.14;
 
-const INTERNAL_SHELF_COUNT = 4;
+const DEFAULT_CABINET_COMPARTMENT_COUNT = 5;
 const HANGER_DROP_FROM_INTERIOR_ROOF = 0.05;
 const HANGER_RADIUS = 0.01;
 const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
@@ -113,9 +113,11 @@ export function getCabinetDoorCount(width: number) {
 }
 
 type CabinetProps = {
+  compartmentCount?: number;
   dimensions: VerticalWallBedDimensions;
   doorStyle: CabinetDoorStyle;
   doorHinge: CabinetDoorHinge;
+  height?: number;
   isOpen: boolean;
   label?: string;
   positionX: number;
@@ -153,7 +155,9 @@ type CabinetClothesHangerProps = {
   position: readonly [number, number, number];
 };
 
-function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
+export function CabinetClothesHanger({
+  position,
+}: CabinetClothesHangerProps) {
   return (
     <group position={position}>
       <mesh castShadow receiveShadow>
@@ -193,9 +197,11 @@ function CabinetClothesHanger({ position }: CabinetClothesHangerProps) {
 }
 
 export function Cabinet({
+  compartmentCount = DEFAULT_CABINET_COMPARTMENT_COUNT,
   dimensions,
   doorStyle,
   doorHinge,
+  height = CABINET_ONE_HEIGHT,
   isOpen,
   label,
   positionX,
@@ -218,7 +224,8 @@ export function Cabinet({
 
     return texture;
   }, [loadedTexture]);
-  const cabinetHeight = CABINET_ONE_HEIGHT;
+  const cabinetHeight = height;
+  const internalShelfCount = Math.max(0, compartmentCount - 1);
   const panelThickness = Math.min(cabinet.rail, width * 0.12);
   const shelfThickness = Math.min(panelThickness * 0.82, 0.03);
   const backThickness = Math.min(cabinet.backPlankDepth, cabinet.depth * 0.16);
@@ -229,13 +236,13 @@ export function Cabinet({
   const shelfClearOpeningHeight =
     (interiorTop -
       interiorBottom -
-      INTERNAL_SHELF_COUNT * shelfThickness) /
-    (INTERNAL_SHELF_COUNT + 1);
+      internalShelfCount * shelfThickness) /
+    (internalShelfCount + 1);
   const shelfWidth = Math.max(0.04, width - panelThickness * 2);
   const shelfDepth = Math.max(0.04, cabinet.depth - backThickness);
   const shelfZ = backThickness / 2;
   const allShelfYs = Array.from(
-    { length: INTERNAL_SHELF_COUNT },
+    { length: internalShelfCount },
     (_, index) =>
       interiorBottom +
       shelfClearOpeningHeight * (index + 1) +
@@ -271,7 +278,8 @@ export function Cabinet({
       ? [
           { bottom: 0, id: "bottom", top: allShelfYs[0] },
           {
-            bottom: allShelfYs[1],
+            bottom:
+              allShelfYs[Math.min(1, allShelfYs.length - 1)] ?? 0,
             id: "top",
             top: cabinetHeight,
           },

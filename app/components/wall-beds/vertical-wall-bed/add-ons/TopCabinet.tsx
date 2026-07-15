@@ -18,6 +18,7 @@ import {
   type CabinetDoorHinge,
   CabinetDoorPivot,
 } from "./CabinetDoorHandle";
+import { CabinetClothesHanger } from "./CabinetOne";
 
 export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
 export const CABINET_TOP_LEVEL = 2.14;
@@ -25,6 +26,7 @@ const TOP_CABINET_LABEL_HEIGHT = 0.18;
 const BRIDGE_SHELF_ROW_HEIGHT = 0.2;
 const SPLIT_OVERBED_HANGER_DROP = 0.15;
 const SPLIT_OVERBED_HANGER_RADIUS = 0.01;
+const SPLIT_OVERBED_CLOTHES_HANGER_DROP = 0.035;
 
 type TopCabinetOuterSeparatorMode = "horizontal" | "none";
 type TopCabinetLayout = "bridge" | "split" | "standard";
@@ -285,34 +287,45 @@ export function TopCabinet({
               />
             ),
           )}
-          {[1, 2].map((hangerIndex) => (
-            <mesh
-              key={`split-overbed-hanger-${hangerIndex}`}
-              castShadow
-              receiveShadow
-              position={[
-                splitRightSectionLeft +
-                  (splitSectionInteriorWidth * hangerIndex) / 3,
-                splitHangerY,
-                backThickness / 2,
-              ]}
-              rotation={[Math.PI / 2, 0, 0]}
-            >
-              <cylinderGeometry
-                args={[
-                  SPLIT_OVERBED_HANGER_RADIUS,
-                  SPLIT_OVERBED_HANGER_RADIUS,
-                  cabinet.depth - backThickness,
-                  24,
-                ]}
-              />
-              <meshStandardMaterial
-                color="#9da3a2"
-                metalness={0.82}
-                roughness={0.24}
-              />
-            </mesh>
-          ))}
+          {[1, 2].map((hangerIndex) => {
+            const hangerX =
+              splitRightSectionLeft +
+              (splitSectionInteriorWidth * hangerIndex) / 3;
+            const clothesHangerZ =
+              cabinet.depth * (hangerIndex === 1 ? 0.02 : 0.24);
+
+            return (
+              <group key={`split-overbed-hanger-${hangerIndex}`}>
+                <mesh
+                  castShadow
+                  receiveShadow
+                  position={[hangerX, splitHangerY, backThickness / 2]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                >
+                  <cylinderGeometry
+                    args={[
+                      SPLIT_OVERBED_HANGER_RADIUS,
+                      SPLIT_OVERBED_HANGER_RADIUS,
+                      cabinet.depth - backThickness,
+                      24,
+                    ]}
+                  />
+                  <meshStandardMaterial
+                    color="#9da3a2"
+                    metalness={0.82}
+                    roughness={0.24}
+                  />
+                </mesh>
+                <CabinetClothesHanger
+                  position={[
+                    hangerX,
+                    splitHangerY - SPLIT_OVERBED_CLOTHES_HANGER_DROP,
+                    clothesHangerZ,
+                  ]}
+                />
+              </group>
+            );
+          })}
         </>
       ) : null}
 

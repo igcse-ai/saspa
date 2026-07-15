@@ -59,8 +59,6 @@ const BED_WALL_END_CLEARANCE = WALL_BED_SCENE_LAYOUT.floorRailDepth;
 const BED_ROOM_PROJECTION_CLEARANCE = 0.05;
 const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-const ROOM_DIMENSION_INPUT_CLASS =
-  "h-6 min-w-[2ch] max-w-[5ch] field-sizing-content bg-transparent p-0 text-center font-sans text-base font-semibold leading-none text-[#30483b] outline-none placeholder:text-[#98a491] sm:h-[1.65rem] desktop-landscape:h-7";
 const ROOM_DIMENSION_LABEL_CLASS =
   "row-start-1 mb-1 h-3.5 w-full whitespace-nowrap text-center font-sans text-[0.6rem] font-semibold leading-none text-[#596d60] desktop-landscape:h-4 desktop-landscape:text-[0.68rem]";
 const BED_CONTROL_FIELD_CLASS =
@@ -84,6 +82,10 @@ const MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 10.88;
 const COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 11.5;
 const OFFSET_INPUT_MAX_FONT_SIZE_PX = 16;
 const OFFSET_INPUT_MIN_FONT_SIZE_PX = 9;
+const ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX = 16;
+const ROOM_DIMENSION_VALUE_MIN_FONT_SIZE_PX = 8;
+const ROOM_DIMENSION_UNIT_FONT_RATIO = 0.65;
+const ROOM_DIMENSION_VALUE_UNIT_GAP_PX = 4;
 const BED_ROOM_CLEARANCE = 0.12;
 const TOP_CABINET_CEILING_CLEARANCE = 0.05;
 const OPEN_BED_CAMERA_FOREGROUND_CLEARANCE = 0.22;
@@ -98,6 +100,13 @@ const CABINET_ONE_WIDTH_OPTIONS_CM = [
   30, 40, 50, 60, 70, 80, 90, 100,
 ] as const;
 const HANGER_CABINET_WIDTH_OPTIONS_CM = [50, 100] as const;
+const TALL_SIDE_CABINET_COMPARTMENT_COUNT = 5;
+const SHORT_SIDE_CABINET_COMPARTMENT_COUNT_BY_SIZE = {
+  single: 2,
+  twin: 3,
+  queen: 4,
+  simple: 3,
+} satisfies Record<VerticalWallBedSize, number>;
 const OFFSET_CENTER_PRECISION = 0.001;
 const BED_INTERVAL_EPSILON = 0.0001;
 const ROOM_DIMENSION_MAX_METERS = 10;
@@ -142,9 +151,11 @@ type CabinetPlacement = WallBedCabinetPlacement;
 type SideCabinetPlacement = Exclude<CabinetPlacement, "top">;
 type CabinetCategory = "side" | "overbed";
 type CabinetOptionId = (typeof WALL_BED_CABINET_OPTIONS)[number]["id"];
+type SideCabinetHeight = "tall" | "short";
 type TopCabinetCompartmentCount = 2 | 3 | 4 | 6 | 9;
 type WallBedSideCabinetConfig = {
   doorStyle: CabinetDoorStyle;
+  height: SideCabinetHeight;
   id: number;
   name: string;
   placement: SideCabinetPlacement;
@@ -1311,10 +1322,17 @@ function getBedDimensions(bed: WallBedConfig) {
 
 function getBedAssemblyHeight(bed: WallBedConfig) {
   const bedCabinetHeight = getBedDimensions(bed).cabinet.height;
-  const hasSideCabinets = bed.cabinets.some(isSideCabinet);
-  const baseAssemblyHeight = hasSideCabinets
-    ? Math.max(bedCabinetHeight, CABINET_ONE_HEIGHT)
-    : bedCabinetHeight;
+  const sideCabinetHeight = bed.cabinets
+    .filter(isSideCabinet)
+    .reduce(
+      (maximumHeight, cabinet) =>
+        Math.max(maximumHeight, getSideCabinetHeight(bed, cabinet)),
+      0,
+    );
+  const baseAssemblyHeight = Math.max(
+    bedCabinetHeight,
+    sideCabinetHeight,
+  );
 
   if (!bed.cabinets.some(isTopCabinet)) {
     return baseAssemblyHeight;
@@ -1327,7 +1345,7 @@ function getBedAssemblyHeight(bed: WallBedConfig) {
   const topCabinetBaseY =
     bed.orientation === "horizontal"
       ? bedCabinetHeight
-      : Math.max(bedCabinetHeight, hasSideCabinets ? CABINET_ONE_HEIGHT : 0);
+      : Math.max(bedCabinetHeight, sideCabinetHeight);
 
   return Math.max(baseAssemblyHeight, topCabinetBaseY + topCabinetHeight);
 }
@@ -1355,6 +1373,50 @@ function isTopCabinet(
 
 function getCabinetWidthMeters(cabinet: WallBedSideCabinetConfig) {
   return cabinet.widthCm / 100;
+}
+
+function isSideCabinetHeightAdjustable(
+  bed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+) {
+  return (
+    bed.orientation === "horizontal" &&
+    (cabinet.type === "cabinet-1" || cabinet.type === "cabinet-2")
+  );
+}
+
+function isSideCabinetSplitDoorAvailable(
+  bed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+) {
+  return (
+    (cabinet.type === "cabinet-1" || cabinet.type === "cabinet-3") &&
+    !(
+      bed.orientation === "horizontal" &&
+      cabinet.type === "cabinet-1" &&
+      cabinet.height === "short"
+    )
+  );
+}
+
+function getSideCabinetHeight(
+  bed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+) {
+  return isSideCabinetHeightAdjustable(bed, cabinet) &&
+    cabinet.height === "short"
+    ? getBedDimensions(bed).cabinet.height
+    : CABINET_ONE_HEIGHT;
+}
+
+function getSideCabinetCompartmentCount(
+  bed: WallBedConfig,
+  cabinet: WallBedSideCabinetConfig,
+) {
+  return isSideCabinetHeightAdjustable(bed, cabinet) &&
+    cabinet.height === "short"
+    ? SHORT_SIDE_CABINET_COMPARTMENT_COUNT_BY_SIZE[bed.size]
+    : TALL_SIDE_CABINET_COMPARTMENT_COUNT;
 }
 
 function getSideCabinetWidth(
@@ -1423,9 +1485,11 @@ function createCabinetAddOns(
       id: `cabinet-${cabinet.id}`,
       render: ({ dimensions }) => (
         <Cabinet
+          compartmentCount={getSideCabinetCompartmentCount(bed, cabinet)}
           dimensions={dimensions}
           doorStyle={cabinet.doorStyle}
           doorHinge={cabinet.placement}
+          height={getSideCabinetHeight(bed, cabinet)}
           isOpen={areDoorsOpen}
           label={showNames ? cabinet.name : undefined}
           positionX={positionX}
@@ -1480,7 +1544,7 @@ function createCabinetAddOns(
         ...(bed.orientation === "vertical"
           ? getPositionedCabinets(bed).map(
               ({ cabinet, positionX, width }) => ({
-                baseY: CABINET_ONE_HEIGHT,
+                baseY: getSideCabinetHeight(bed, cabinet),
                 preferredDoorHinge: cabinet.placement,
                 positionX,
                 width,
@@ -2189,6 +2253,7 @@ function createCabinetConfig(
 ): WallBedSideCabinetConfig {
   return {
     doorStyle: "none",
+    height: "tall",
     id,
     name: getCabinetLabel(cabinetType),
     placement,
@@ -2348,9 +2413,14 @@ function getCabinetSwapPlacement(
         ? {
             ...candidateCabinet,
             doorStyle:
-              cabinetType === "cabinet-2" &&
-              candidateCabinet.doorStyle === "half"
-                ? "full"
+              candidateCabinet.doorStyle === "half" &&
+              (cabinetType === "cabinet-2" ||
+                (targetBed.orientation === "horizontal" &&
+                  cabinetType === "cabinet-1" &&
+                  candidateCabinet.height === "short"))
+                ? cabinetType === "cabinet-2"
+                  ? "full"
+                  : "none"
                 : candidateCabinet.doorStyle,
             type: cabinetType,
             widthCm: getCabinetSwapWidthCm(cabinet, cabinetType),
@@ -2575,8 +2645,14 @@ function findBedTypeChangePlacement(
   const nextBed = {
     ...nextBedType,
     cabinets: targetBed.cabinets.map((cabinet) => {
+      if (isSideCabinet(cabinet)) {
+        return cabinet.doorStyle === "half" &&
+          !isSideCabinetSplitDoorAvailable(nextBedType, cabinet)
+          ? { ...cabinet, doorStyle: "none" as const }
+          : cabinet;
+      }
+
       if (
-        !isTopCabinet(cabinet) ||
         cabinet.type !== TOP_WALL_BED_CABINET_OPTION.id ||
         nextBedType.orientation !== "horizontal"
       ) {
@@ -3913,6 +3989,203 @@ type RoomDimensionControlsProps = {
   validation: Record<RoomDimensionId, RoomDimensionValidation>;
 };
 
+type AdaptiveRoomDimensionInputProps = {
+  ariaDescribedBy: string;
+  ariaLabel: string;
+  isInvalid: boolean;
+  onBlur: () => void;
+  onChange: (value: string) => void;
+  value: string;
+};
+
+type RoomDimensionInputSizing = {
+  gap: number;
+  inputWidth: number;
+  unitFontSize: number;
+  valueFontSize: number;
+};
+
+function AdaptiveRoomDimensionInput({
+  ariaDescribedBy,
+  ariaLabel,
+  isInvalid,
+  onBlur,
+  onChange,
+  value,
+}: AdaptiveRoomDimensionInputProps) {
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const unitRef = useRef<HTMLSpanElement>(null);
+  const [sizing, setSizing] = useState<RoomDimensionInputSizing>({
+    gap: ROOM_DIMENSION_VALUE_UNIT_GAP_PX,
+    inputWidth: 32,
+    unitFontSize:
+      ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX *
+      ROOM_DIMENSION_UNIT_FONT_RATIO,
+    valueFontSize: ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX,
+  });
+
+  const updateSizing = useCallback(() => {
+    const container = containerRef.current;
+    const input = inputRef.current;
+    const unit = unitRef.current;
+
+    if (!container || !input || !unit) {
+      return;
+    }
+
+    const availableWidth = Math.max(0, container.clientWidth - 2);
+
+    if (availableWidth <= 0) {
+      return;
+    }
+
+    const measuredValue = value.trim() || "0";
+    const valueStyle = window.getComputedStyle(input);
+    const unitStyle = window.getComputedStyle(unit);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const maximumUnitFontSize =
+      ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX *
+      ROOM_DIMENSION_UNIT_FONT_RATIO;
+    let valueWidthAtMaximum =
+      measuredValue.length * ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX * 0.62;
+    let unitWidthAtMaximum = maximumUnitFontSize * 1.25;
+
+    if (context) {
+      context.font = `${valueStyle.fontStyle} ${valueStyle.fontWeight} ${ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX}px ${valueStyle.fontFamily}`;
+      valueWidthAtMaximum = context.measureText(measuredValue).width + 2;
+      context.font = `${unitStyle.fontStyle} ${unitStyle.fontWeight} ${maximumUnitFontSize}px ${unitStyle.fontFamily}`;
+      unitWidthAtMaximum = context.measureText("cm").width + 1;
+    }
+
+    const requiredWidthAtMaximum =
+      valueWidthAtMaximum +
+      ROOM_DIMENSION_VALUE_UNIT_GAP_PX +
+      unitWidthAtMaximum;
+    const minimumScale =
+      ROOM_DIMENSION_VALUE_MIN_FONT_SIZE_PX /
+      ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX;
+    const scale = Math.max(
+      minimumScale,
+      Math.min(1, availableWidth / requiredWidthAtMaximum),
+    );
+    const valueFontSize =
+      ROOM_DIMENSION_VALUE_MAX_FONT_SIZE_PX * scale;
+    const unitFontSize = maximumUnitFontSize * scale;
+    const gap = ROOM_DIMENSION_VALUE_UNIT_GAP_PX * scale;
+    const scaledUnitWidth = unitWidthAtMaximum * scale;
+    const maximumInputWidth = Math.max(
+      8,
+      availableWidth - scaledUnitWidth - gap,
+    );
+    const inputWidth = Math.max(
+      8,
+      Math.min(valueWidthAtMaximum * scale, maximumInputWidth),
+    );
+    const nextSizing = {
+      gap,
+      inputWidth,
+      unitFontSize,
+      valueFontSize,
+    };
+
+    setSizing((currentSizing) =>
+      Object.keys(nextSizing).every(
+        (key) =>
+          Math.abs(
+            currentSizing[key as keyof RoomDimensionInputSizing] -
+              nextSizing[key as keyof RoomDimensionInputSizing],
+          ) < 0.2,
+      )
+        ? currentSizing
+        : nextSizing,
+    );
+  }, [value]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    let animationFrameId: number | null = null;
+
+    const scheduleSizingUpdate = () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      animationFrameId = requestAnimationFrame(() => {
+        animationFrameId = null;
+        updateSizing();
+      });
+    };
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(scheduleSizingUpdate);
+
+    scheduleSizingUpdate();
+
+    if (container) {
+      resizeObserver?.observe(container);
+    }
+
+    window.addEventListener("resize", scheduleSizingUpdate);
+    window.visualViewport?.addEventListener("resize", scheduleSizingUpdate);
+
+    return () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", scheduleSizingUpdate);
+      window.visualViewport?.removeEventListener(
+        "resize",
+        scheduleSizingUpdate,
+      );
+    };
+  }, [updateSizing]);
+
+  return (
+    <span
+      ref={containerRef}
+      className="flex w-full min-w-0 items-center justify-center overflow-hidden"
+      style={{ columnGap: `${sizing.gap}px` }}
+    >
+      <input
+        ref={inputRef}
+        className="h-6 min-w-0 border-0 bg-transparent p-0 text-center font-sans font-semibold leading-none text-[#30483b] outline-none placeholder:text-[#98a491] sm:h-[1.65rem] desktop-landscape:h-7"
+        inputMode="text"
+        size={1}
+        type="text"
+        value={value}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={isInvalid}
+        aria-label={ariaLabel}
+        style={{
+          fontSize: `${sizing.valueFontSize}px`,
+          width: `${sizing.inputWidth}px`,
+        }}
+        onBlur={onBlur}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onBlur();
+          }
+        }}
+      />
+      <span
+        ref={unitRef}
+        className="shrink-0 whitespace-nowrap font-sans font-semibold leading-none text-[#596d60]"
+        style={{ fontSize: `${sizing.unitFontSize}px` }}
+        aria-hidden="true"
+      >
+        cm
+      </span>
+    </span>
+  );
+}
+
 function RoomDimensionControls({
   inputValues,
   onInputCommit,
@@ -3951,28 +4224,17 @@ function RoomDimensionControls({
                   {field.label}
                 </span>
               </span>
-              <span className="row-start-2 inline-flex h-10 w-full max-w-[5.25rem] min-w-0 items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 sm:h-11 sm:px-2.5">
-                <input
-                  className={ROOM_DIMENSION_INPUT_CLASS}
-                  inputMode="text"
+              <span className="row-start-2 inline-flex h-10 w-full max-w-[5.25rem] min-w-0 items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-1.5 sm:h-11 sm:px-2">
+                <AdaptiveRoomDimensionInput
                   value={inputValues[field.id]}
-                  aria-label={`${field.label} in centimeters`}
-                  aria-invalid={isInvalid}
-                  aria-describedby={messageId}
+                  ariaLabel={`${field.label} in centimeters`}
+                  isInvalid={isInvalid}
+                  ariaDescribedBy={messageId}
                   onBlur={() => onInputCommit(field.id)}
-                  onChange={(event) =>
-                    onInputChange(field.id, event.currentTarget.value)
+                  onChange={(value) =>
+                    onInputChange(field.id, value)
                   }
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      onInputCommit(field.id);
-                    }
-                  }}
                 />
-                <span className="ml-1 font-sans text-[0.55rem] font-semibold leading-none text-[#596d60] sm:text-[0.65rem] desktop-landscape:text-[0.72rem]">
-                  cm
-                </span>
               </span>
               <span id={messageId} className="sr-only">
                 {isInvalid ? fieldValidation.message : ""}
@@ -4976,6 +5238,7 @@ function WallBedTypeDropdown({
 }
 
 type CabinetDoorDropdownProps = {
+  allowSplitDoor: boolean;
   cabinet: WallBedCabinetConfig;
   disabled?: boolean;
   fullDoorLabel: string;
@@ -4985,6 +5248,7 @@ type CabinetDoorDropdownProps = {
 };
 
 function CabinetDoorDropdown({
+  allowSplitDoor,
   cabinet,
   disabled = false,
   fullDoorLabel,
@@ -5100,15 +5364,141 @@ function CabinetDoorDropdown({
             value={cabinet.doorStyle}
             options={[
               { id: "none", label: "No door" },
-              ...(isSideCabinet(cabinet) &&
-              (cabinet.type === "cabinet-1" ||
-                cabinet.type === "cabinet-3")
+              ...(allowSplitDoor
                 ? [{ id: "half" as const, label: "Split-door" }]
                 : []),
               { id: "full", label: fullDoorLabel },
             ]}
             onChange={onChange}
           />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type SideCabinetHeightDropdownProps = {
+  cabinet: WallBedSideCabinetConfig;
+  onChange: (height: SideCabinetHeight) => boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+};
+
+function SideCabinetHeightDropdown({
+  cabinet,
+  onChange,
+  onOpenChange,
+}: SideCabinetHeightDropdownProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const [hasError, setHasError] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const closeDropdown = useCallback(() => {
+    setIsOpen(false);
+    setHasError(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    scrollOpenDropdownIntoView(paletteRef.current);
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (
+        target instanceof Node &&
+        (buttonRef.current?.contains(target) ||
+          paletteRef.current?.contains(target))
+      ) {
+        return;
+      }
+
+      closeDropdown();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeDropdown();
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [closeDropdown, isOpen]);
+
+  return (
+    <div className={`relative min-w-0 ${isOpen ? "z-[1100]" : "z-0"}`}>
+      <button
+        ref={buttonRef}
+        className={BED_CONTROL_FIELD_CLASS}
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        aria-label={`${cabinet.name} height: ${cabinet.height}`}
+        onClick={() => {
+          if (isOpen) {
+            closeDropdown();
+
+            return;
+          }
+
+          setHasError(false);
+          setIsOpen(true);
+          onOpenChange?.(true);
+        }}
+      >
+        <AdaptivePillLabel
+          text={cabinet.height === "short" ? "Short" : "Tall"}
+        />
+        <span className="shrink-0 text-[#6d7d6f]">
+          <ChevronIcon isOpen={isOpen} />
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          ref={paletteRef}
+          className={`${BED_OPTION_PALETTE_CLASS} inset-x-0`}
+          role="dialog"
+          aria-label={`${cabinet.name} height options`}
+        >
+          <PaletteSegmentedToggle
+            ariaLabel={`${cabinet.name} height`}
+            hasError={hasError}
+            value={cabinet.height}
+            options={[
+              { id: "tall", label: "Tall" },
+              { id: "short", label: "Short" },
+            ]}
+            onChange={(height) => {
+              if (!onChange(height)) {
+                setHasError(true);
+
+                return;
+              }
+
+              closeDropdown();
+              buttonRef.current?.focus();
+            }}
+          />
+          {hasError ? (
+            <span
+              className="mt-2 block text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
+              role="status"
+            >
+              Insufficient room height.
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -5761,6 +6151,7 @@ function CabinetSwapControl({
 }
 
 type CabinetControlSectionProps = {
+  bed: WallBedConfig;
   cabinetSwapAvailability: CabinetSwapAvailability;
   cabinet: WallBedSideCabinetConfig;
   onDoorStyleChange: (
@@ -5768,6 +6159,11 @@ type CabinetControlSectionProps = {
     doorStyle: CabinetDoorStyle,
   ) => void;
   onDoorOpenChange?: (isOpen: boolean) => void;
+  onHeightChange: (
+    cabinetId: number,
+    height: SideCabinetHeight,
+  ) => boolean;
+  onHeightOpenChange?: (isOpen: boolean) => void;
   onRemove: (cabinetId: number) => void;
   onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
   onSwapOpenChange?: (isOpen: boolean) => void;
@@ -5777,10 +6173,13 @@ type CabinetControlSectionProps = {
 };
 
 function CabinetControlSection({
+  bed,
   cabinetSwapAvailability,
   cabinet,
   onDoorOpenChange,
   onDoorStyleChange,
+  onHeightChange,
+  onHeightOpenChange,
   onRemove,
   onSwap,
   onSwapOpenChange,
@@ -5840,6 +6239,7 @@ function CabinetControlSection({
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className={BED_PARAMETER_LABEL_CLASS}>Door</span>
           <CabinetDoorDropdown
+            allowSplitDoor={isSideCabinetSplitDoorAvailable(bed, cabinet)}
             cabinet={cabinet}
             fullDoorLabel="Full-door"
             onChange={(doorStyle) =>
@@ -5930,6 +6330,17 @@ function CabinetControlSection({
             </div>
           )}
         </div>
+
+        {isSideCabinetHeightAdjustable(bed, cabinet) ? (
+          <div className="col-span-full flex min-w-0 flex-col gap-1.5">
+            <span className={BED_PARAMETER_LABEL_CLASS}>Height</span>
+            <SideCabinetHeightDropdown
+              cabinet={cabinet}
+              onChange={(height) => onHeightChange(cabinet.id, height)}
+              onOpenChange={onHeightOpenChange}
+            />
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -6227,6 +6638,7 @@ function TopCabinetControlSection({
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className={BED_PARAMETER_LABEL_CLASS}>Door</span>
             <CabinetDoorDropdown
+              allowSplitDoor={false}
               cabinet={cabinet}
               disabled={cabinet.compartmentCount === 9}
               fullDoorLabel="Door"
@@ -6302,6 +6714,11 @@ type BedControlCardProps = {
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
   ) => void;
+  onCabinetHeightChange: (
+    bedId: number,
+    cabinetId: number,
+    height: SideCabinetHeight,
+  ) => boolean;
   onTopCabinetCompartmentCountChange: (
     bedId: number,
     cabinetId: number,
@@ -6352,6 +6769,7 @@ function BedControlCard({
   offsetInputValue,
   onAddCabinet,
   onCabinetDoorStyleChange,
+  onCabinetHeightChange,
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
@@ -6546,6 +6964,7 @@ function BedControlCard({
         ) : (
           <CabinetControlSection
             key={cabinet.id}
+            bed={bed}
             cabinet={cabinet}
             cabinetSwapAvailability={
               cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
@@ -6558,6 +6977,10 @@ function BedControlCard({
               onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
             }
             onDoorOpenChange={setIsCabinetDoorDropdownOpen}
+            onHeightChange={(cabinetId, height) =>
+              onCabinetHeightChange(bed.id, cabinetId, height)
+            }
+            onHeightOpenChange={setIsCabinetDoorDropdownOpen}
             onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
             onSwap={(cabinetId, cabinetType) =>
               onCabinetSwap(bed.id, cabinetId, cabinetType)
@@ -6612,6 +7035,11 @@ type BedControlsProps = {
     cabinetId: number,
     doorStyle: CabinetDoorStyle,
   ) => void;
+  onCabinetHeightChange: (
+    bedId: number,
+    cabinetId: number,
+    height: SideCabinetHeight,
+  ) => boolean;
   onTopCabinetCompartmentCountChange: (
     bedId: number,
     cabinetId: number,
@@ -6659,6 +7087,7 @@ function BedControls({
   onAddCabinet,
   onAddBed,
   onCabinetDoorStyleChange,
+  onCabinetHeightChange,
   onCabinetRemove,
   onCabinetSwap,
   onCabinetWidthChange,
@@ -6774,6 +7203,7 @@ function BedControls({
               offsetInputValue={getOffsetInputValue(bed)}
               onAddCabinet={onAddCabinet}
               onCabinetDoorStyleChange={onCabinetDoorStyleChange}
+              onCabinetHeightChange={onCabinetHeightChange}
               onCabinetRemove={onCabinetRemove}
               onCabinetSwap={onCabinetSwap}
               onCabinetWidthChange={onCabinetWidthChange}
@@ -7025,7 +7455,9 @@ function createBuildReceiptFurnitureRows(
           id: `receipt-cabinet-${cabinet.id}`,
           name: cabinet.name,
           width: formatBlueprintMeasurement(width),
-          height: formatBlueprintMeasurement(CABINET_ONE_HEIGHT),
+          height: formatBlueprintMeasurement(
+            getSideCabinetHeight(bed, cabinet),
+          ),
           depth: formatBlueprintMeasurement(dimensions.cabinet.depth),
           projection: "-",
           tint: getBuildReceiptBedTint(
@@ -8779,6 +9211,67 @@ export function VerticalWallBedShowcase() {
 
     return true;
   };
+  const updateCabinetHeight = (
+    bedId: number,
+    cabinetId: number,
+    height: SideCabinetHeight,
+  ) => {
+    const targetBed = beds.find((bed) => bed.id === bedId);
+    const cabinet = targetBed?.cabinets.find(
+      (candidateCabinet) => candidateCabinet.id === cabinetId,
+    );
+
+    if (
+      !targetBed ||
+      !cabinet ||
+      !isSideCabinet(cabinet) ||
+      !isSideCabinetHeightAdjustable(targetBed, cabinet)
+    ) {
+      return false;
+    }
+
+    if (cabinet.height === height) {
+      return true;
+    }
+
+    const candidateBed = {
+      ...targetBed,
+      cabinets: targetBed.cabinets.map((candidateCabinet) =>
+        candidateCabinet.id === cabinetId && isSideCabinet(candidateCabinet)
+          ? {
+              ...candidateCabinet,
+              doorStyle:
+                height === "short" &&
+                candidateCabinet.type === "cabinet-1" &&
+                candidateCabinet.doorStyle === "half"
+                  ? "none"
+                  : candidateCabinet.doorStyle,
+              height,
+            }
+          : candidateCabinet,
+      ),
+    };
+    const cabinetPlacement = findCabinetChangePlacement(
+      beds,
+      targetBed,
+      candidateBed,
+      safeRoomDimensions,
+    );
+
+    if (!cabinetPlacement) {
+      return false;
+    }
+
+    setBeds(renameCabinets(cabinetPlacement.beds));
+    setOffsetInputErrors((currentErrors) =>
+      removeRecordEntry(currentErrors, bedId),
+    );
+    setOffsetInputValues((currentValues) =>
+      removeRecordEntry(currentValues, bedId),
+    );
+
+    return true;
+  };
   const swapCabinet = (
     bedId: number,
     cabinetId: number,
@@ -8878,7 +9371,7 @@ export function VerticalWallBedShowcase() {
         doorStyle !== "none") ||
       (doorStyle === "half" &&
         (!isSideCabinet(targetCabinet) ||
-          targetCabinet.type === "cabinet-2"))
+          !isSideCabinetSplitDoorAvailable(targetBed, targetCabinet)))
     ) {
       return;
     }
@@ -9249,6 +9742,7 @@ export function VerticalWallBedShowcase() {
               onAddCabinet={addCabinet}
               onAddBed={addBed}
               onCabinetDoorStyleChange={updateCabinetDoorStyle}
+              onCabinetHeightChange={updateCabinetHeight}
               onCabinetRemove={removeCabinet}
               onCabinetSwap={swapCabinet}
               onCabinetWidthChange={updateCabinetWidth}
