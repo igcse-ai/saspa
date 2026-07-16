@@ -992,6 +992,10 @@ export function VerticalWallBed({
             </mesh>
           ))}
         </group>
+
+        {addOns.map((addOn) => (
+          <Fragment key={addOn.id}>{addOn.render(addOnContext)}</Fragment>
+        ))}
       </group>
     );
   }

@@ -78,15 +78,40 @@ export const TOP_WALL_BED_CABINET_OPTION = {
 
 export const VERTICAL_TOP_WALL_BED_CABINET_LABEL = "Upper cabinet";
 
+export const SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS = [
+  { id: "wall-shelf", label: "Wall shelf" },
+  { id: "split-wall-shelf", label: "Split wall shelf" },
+] as const;
+
 export const HORIZONTAL_OVERBED_CABINET_OPTIONS = [
   TOP_WALL_BED_CABINET_OPTION,
   { id: "bookshelf-overbed", label: "Bookshelf" },
   { id: "split-overbed", label: "Split Cabinet" },
   { id: "bridge-overbed", label: "Grid cabinet" },
+  ...SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS,
 ] as const;
 
 export type HorizontalOverbedCabinetType =
   (typeof HORIZONTAL_OVERBED_CABINET_OPTIONS)[number]["id"];
+
+export type SimpleHorizontalOverbedShelfType =
+  (typeof SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS)[number]["id"];
+
+export function isSimpleHorizontalOverbedShelfType(
+  type: HorizontalOverbedCabinetType,
+): type is SimpleHorizontalOverbedShelfType {
+  return SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS.some(
+    (option) => option.id === type,
+  );
+}
+
+export const SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS = [
+  { id: "three-side-shelves", label: "Wall shelf", cabinetType: "cabinet-1" },
+  { id: "single-side-hanger", label: "Wall hanger", cabinetType: "cabinet-2" },
+] as const;
+
+export type SimpleVerticalSideAccessoryType =
+  (typeof SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS)[number]["id"];
 
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);

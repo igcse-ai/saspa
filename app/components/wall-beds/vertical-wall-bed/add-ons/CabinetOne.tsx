@@ -172,15 +172,15 @@ function CabinetPanel({
   );
 }
 
-type CabinetClothesHangerProps = {
+type ClothesHangerProps = {
   position: readonly [number, number, number];
   rotationY: number;
 };
 
-function CabinetClothesHanger({
+export function ClothesHanger({
   position,
   rotationY,
-}: CabinetClothesHangerProps) {
+}: ClothesHangerProps) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       <mesh castShadow receiveShadow>
@@ -339,7 +339,7 @@ export function CabinetHangingRail({
             </mesh>
           ))}
 
-          <CabinetClothesHanger
+          <ClothesHanger
             position={[
               0,
               -CLOTHES_HANGER_DROP_BELOW_RAIL,

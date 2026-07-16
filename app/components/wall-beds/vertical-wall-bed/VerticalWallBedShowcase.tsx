@@ -28,6 +28,8 @@ import {
 import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
   HORIZONTAL_OVERBED_CABINET_OPTIONS,
+  SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS,
+  SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS,
   TOP_WALL_BED_CABINET_OPTION,
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
@@ -35,9 +37,12 @@ import {
   VERTICAL_TOP_WALL_BED_CABINET_LABEL,
   WALL_BED_CABINET_OPTIONS,
   WALL_BED_ORIENTATION_OPTIONS,
+  isSimpleHorizontalOverbedShelfType,
   type WallBedCabinetPlacement,
   type WallBedOrientation,
   type HorizontalOverbedCabinetType,
+  type SimpleHorizontalOverbedShelfType,
+  type SimpleVerticalSideAccessoryType,
   type VerticalWallBedDimensions,
   type VerticalWallBedSize,
 } from "./constants";
@@ -46,6 +51,12 @@ import {
   CABINET_TOP_LEVEL,
   Cabinet,
   getCabinetDoorCount,
+  getSimpleOverbedShelfTopY,
+  OverbedShelf,
+  SideShelf,
+  SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP,
+  SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO,
+  SIMPLE_VERTICAL_WALL_HANGER_WIDTH,
   TopCabinet,
   VERTICAL_TOP_CABINET_HEIGHT,
   type CabinetDoorStyle,
@@ -160,6 +171,7 @@ type WallBedSideCabinetConfig = {
   id: number;
   name: string;
   placement: SideCabinetPlacement;
+  simpleAccessory?: SimpleVerticalSideAccessoryType;
   type: CabinetVariant;
   widthCm: number;
 };
@@ -1144,6 +1156,32 @@ function getCabinetLabel(cabinetType: CabinetOptionId) {
   return getCabinetOption(cabinetType)?.label ?? "Cabinet";
 }
 
+function getSimpleVerticalSideAccessoryOption(
+  accessoryType: SimpleVerticalSideAccessoryType,
+) {
+  return SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS.find(
+    (option) => option.id === accessoryType,
+  );
+}
+
+function getSimpleVerticalSideAccessoryOptionByCabinetType(
+  cabinetType: CabinetOptionId,
+) {
+  return SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS.find(
+    (option) => option.cabinetType === cabinetType,
+  );
+}
+
+function isSimpleVerticalSideAccessory(
+  cabinet: WallBedCabinetConfig,
+): cabinet is WallBedSideCabinetConfig & {
+  simpleAccessory: SimpleVerticalSideAccessoryType;
+} {
+  return (
+    cabinet.placement !== "top" && cabinet.simpleAccessory !== undefined
+  );
+}
+
 function getOverbedOption(overbedType: HorizontalOverbedCabinetType) {
   return HORIZONTAL_OVERBED_CABINET_OPTIONS.find(
     (option) => option.id === overbedType,
@@ -1166,6 +1204,10 @@ function getOverbedLabel(
 }
 
 function getOverbedOptions(bed: WallBedConfig) {
+  if (bed.orientation === "horizontal" && bed.size === "simple") {
+    return SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS;
+  }
+
   return bed.orientation === "horizontal"
     ? HORIZONTAL_OVERBED_CABINET_OPTIONS.filter((option) =>
         isOverbedTypeAvailableForBed(bed, option.id),
@@ -1178,6 +1220,13 @@ function isOverbedTypeAvailableForBed(
   overbedType: HorizontalOverbedCabinetType,
 ) {
   if (bed.size === "simple") {
+    return (
+      bed.orientation === "horizontal" &&
+      isSimpleHorizontalOverbedShelfType(overbedType)
+    );
+  }
+
+  if (isSimpleHorizontalOverbedShelfType(overbedType)) {
     return false;
   }
 
@@ -1199,6 +1248,10 @@ function getDefaultTopCabinetCompartmentCount(
   bed: Pick<WallBedConfig, "orientation" | "size">,
   overbedType: HorizontalOverbedCabinetType,
 ): TopCabinetCompartmentCount {
+  if (isSimpleHorizontalOverbedShelfType(overbedType)) {
+    return 3;
+  }
+
   if (overbedType === "bookshelf-overbed") {
     return 9;
   }
@@ -1257,6 +1310,15 @@ function renameCabinets(beds: WallBedConfig[]) {
   const overbedNameById = new Map<number, string>();
 
   cabinetOrder.forEach((cabinet) => {
+    if (cabinet.simpleAccessory) {
+      cabinetNameById.set(
+        cabinet.id,
+        getSimpleVerticalSideAccessoryOption(cabinet.simpleAccessory)?.label ??
+          "Side shelf",
+      );
+      return;
+    }
+
     const count = (cabinetCountByType.get(cabinet.type) ?? 0) + 1;
     const label = getCabinetLabel(cabinet.type);
 
@@ -1396,8 +1458,17 @@ function getBedAssemblyHeight(bed: WallBedConfig) {
     sideCabinetHeight,
   );
 
-  if (!bed.cabinets.some(isTopCabinet)) {
+  const topCabinet = bed.cabinets.find(isTopCabinet);
+
+  if (!topCabinet) {
     return baseAssemblyHeight;
+  }
+
+  if (isSimpleHorizontalOverbedShelfType(topCabinet.type)) {
+    return Math.max(
+      baseAssemblyHeight,
+      getSimpleOverbedShelfTopY(bedCabinetHeight),
+    );
   }
 
   const topCabinetHeight =
@@ -1465,6 +1536,10 @@ function getSideCabinetHeight(
   bed: WallBedConfig,
   cabinet: WallBedSideCabinetConfig,
 ) {
+  if (cabinet.simpleAccessory) {
+    return getBedDimensions(bed).cabinet.height;
+  }
+
   return isSideCabinetHeightAdjustable(bed, cabinet) &&
     cabinet.height === "short"
     ? getBedDimensions(bed).cabinet.height
@@ -1540,38 +1615,74 @@ function createCabinetAddOns(
   showNames: boolean,
   woodTextureUrl: string,
 ): VerticalWallBedAddOn[] {
-  if (bed.size === "simple") {
-    return [];
+  if (bed.size === "simple" && bed.orientation === "vertical") {
+    const sideAccessory = bed.cabinets.find(isSimpleVerticalSideAccessory);
+
+    return sideAccessory
+      ? [
+          {
+            id: `cabinet-${sideAccessory.id}`,
+            render: ({ dimensions }) => (
+              <SideShelf
+                dimensions={dimensions}
+                placement={sideAccessory.placement}
+                showMeasurements={showMeasurements}
+                variant={sideAccessory.simpleAccessory}
+                woodTextureUrl={woodTextureUrl}
+              />
+            ),
+          },
+        ]
+      : [];
   }
 
-  const sideCabinetAddOns: VerticalWallBedAddOn[] = getPositionedCabinets(
-    bed,
-  ).map(
-    ({ cabinet, positionX, width }) => ({
-      id: `cabinet-${cabinet.id}`,
-      render: ({ dimensions }) => (
-        <Cabinet
-          compartmentCount={getSideCabinetCompartmentCount(bed, cabinet)}
-          dimensions={dimensions}
-          doorStyle={cabinet.doorStyle}
-          doorHinge={cabinet.placement}
-          height={getSideCabinetHeight(bed, cabinet)}
-          isOpen={areDoorsOpen}
-          label={showNames ? cabinet.name : undefined}
-          positionX={positionX}
-          showMeasurements={showMeasurements}
-          variant={cabinet.type}
-          width={width}
-          woodTextureUrl={woodTextureUrl}
-        />
-      ),
-    }),
-  );
+  const sideCabinetAddOns: VerticalWallBedAddOn[] =
+    bed.size === "simple"
+      ? []
+      : getPositionedCabinets(bed).map(
+          ({ cabinet, positionX, width }) => ({
+            id: `cabinet-${cabinet.id}`,
+            render: ({ dimensions }) => (
+              <Cabinet
+                compartmentCount={getSideCabinetCompartmentCount(bed, cabinet)}
+                dimensions={dimensions}
+                doorStyle={cabinet.doorStyle}
+                doorHinge={cabinet.placement}
+                height={getSideCabinetHeight(bed, cabinet)}
+                isOpen={areDoorsOpen}
+                label={showNames ? cabinet.name : undefined}
+                positionX={positionX}
+                showMeasurements={showMeasurements}
+                variant={cabinet.type}
+                width={width}
+                woodTextureUrl={woodTextureUrl}
+              />
+            ),
+          }),
+        );
 
   const topCabinet = bed.cabinets.find(isTopCabinet);
 
   if (!topCabinet) {
     return sideCabinetAddOns;
+  }
+
+  if (isSimpleHorizontalOverbedShelfType(topCabinet.type)) {
+    const shelfType: SimpleHorizontalOverbedShelfType = topCabinet.type;
+
+    return [
+      ...sideCabinetAddOns,
+      {
+        id: `top-cabinet-${bed.id}`,
+        render: ({ dimensions }) => (
+          <OverbedShelf
+            dimensions={dimensions}
+            variant={shelfType}
+            woodTextureUrl={woodTextureUrl}
+          />
+        ),
+      },
+    ];
   }
 
   const topCabinetAddOn: VerticalWallBedAddOn = {
@@ -2339,6 +2450,36 @@ function createCabinetConfig(
   };
 }
 
+function createSimpleVerticalSideAccessoryConfig(
+  id: number,
+  cabinetType: CabinetOptionId,
+  placement: SideCabinetPlacement,
+): WallBedSideCabinetConfig | null {
+  const option =
+    getSimpleVerticalSideAccessoryOptionByCabinetType(cabinetType);
+
+  if (!option) {
+    return null;
+  }
+
+  const accessoryWidth =
+    option.id === "three-side-shelves"
+      ? VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.simple.cabinet.width *
+        SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO
+      : SIMPLE_VERTICAL_WALL_HANGER_WIDTH;
+
+  return {
+    ...createCabinetConfig(
+      id,
+      cabinetType,
+      placement,
+      (accessoryWidth + SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP) * 100,
+    ),
+    name: option.label,
+    simpleAccessory: option.id,
+  };
+}
+
 function createTopCabinetConfig(
   id: number,
   bed: Pick<WallBedConfig, "orientation" | "size">,
@@ -2367,7 +2508,27 @@ function getCabinetAdditionPlacement(
   overbedType: HorizontalOverbedCabinetType =
     TOP_WALL_BED_CABINET_OPTION.id,
 ) {
-  if (targetBed.size === "simple") {
+  const simpleVerticalSideAccessory =
+    targetBed.size === "simple" &&
+    targetBed.orientation === "vertical" &&
+    placement !== "top" &&
+    targetBed.cabinets.length === 0
+      ? createSimpleVerticalSideAccessoryConfig(
+          cabinetId,
+          cabinetType,
+          placement,
+        )
+      : null;
+
+  if (
+    targetBed.size === "simple" &&
+    !(
+      targetBed.orientation === "horizontal" &&
+      placement === "top" &&
+      isSimpleHorizontalOverbedShelfType(overbedType)
+    ) &&
+    !simpleVerticalSideAccessory
+  ) {
     return null;
   }
 
@@ -2385,7 +2546,8 @@ function getCabinetAdditionPlacement(
       ...targetBed.cabinets,
       placement === "top"
         ? createTopCabinetConfig(cabinetId, targetBed, overbedType)
-        : createCabinetConfig(cabinetId, cabinetType, placement),
+        : simpleVerticalSideAccessory ??
+          createCabinetConfig(cabinetId, cabinetType, placement),
     ],
   };
 
@@ -2485,7 +2647,21 @@ function hasCabinetsIncompatibleWithBedType(
   bedType: BedType,
 ) {
   if (bedType.size === "simple") {
-    return bed.cabinets.length > 0;
+    if (bedType.orientation === "vertical") {
+      return bed.cabinets.some(
+        (cabinet) => !isSimpleVerticalSideAccessory(cabinet),
+      );
+    }
+
+    return bed.cabinets.some(
+      (cabinet) =>
+        !isTopCabinet(cabinet) ||
+        !isSimpleHorizontalOverbedShelfType(cabinet.type),
+    );
+  }
+
+  if (bed.size === "simple" && bed.cabinets.length > 0) {
+    return true;
   }
 
   return bed.cabinets.some(
@@ -2634,7 +2810,8 @@ function getOverbedSwapPlacement(
               overbedType,
             ),
             doorStyle:
-              overbedType === "bookshelf-overbed"
+              overbedType === "bookshelf-overbed" ||
+              isSimpleHorizontalOverbedShelfType(overbedType)
                 ? "none"
                 : candidateCabinet.doorStyle,
             name: getOverbedLabel(overbedType, targetBed),
@@ -5634,7 +5811,7 @@ function SideCabinetHeightToggle({
 }
 
 type SideCabinetPlacementToggleProps = {
-  availability: CabinetPlacementAvailability;
+  availability: SideCabinetPlacementAvailability;
   onChange: (placement: SideCabinetPlacement) => void;
   value: SideCabinetPlacement | null;
 };
@@ -5691,6 +5868,7 @@ type ThumbnailClothesHangerProps = {
   drop: number;
   left: number;
   right: number;
+  scale?: number;
   top: number;
 };
 
@@ -5698,19 +5876,20 @@ function ThumbnailClothesHanger({
   drop,
   left,
   right,
+  scale = 1,
   top,
 }: ThumbnailClothesHangerProps) {
   const centerX = (left + right) / 2;
-  const hangerHalfWidth = Math.min((right - left) * 0.36, 5.6);
+  const hangerHalfWidth = Math.min((right - left) * 0.36, 5.6) * scale;
   const railY = top + drop;
-  const hangerRailY = railY + 0.9;
-  const hangerNeckY = railY + 2.65;
-  const hangerBottomY = hangerNeckY + 4;
+  const hangerRailY = railY + 0.9 * scale;
+  const hangerNeckY = railY + 2.65 * scale;
+  const hangerBottomY = hangerNeckY + 4 * scale;
 
   return (
     <>
       <path
-        d={`M${centerX} ${hangerNeckY}C${centerX + 0.12} ${hangerNeckY - 0.58} ${centerX + 1.4} ${hangerRailY + 0.32} ${centerX + 1.4} ${hangerRailY - 0.55}C${centerX + 1.4} ${hangerRailY - 1.5} ${centerX + 0.66} ${hangerRailY - 2} ${centerX - 0.14} ${hangerRailY - 2}C${centerX - 0.94} ${hangerRailY - 2} ${centerX - 1.42} ${hangerRailY - 1.45} ${centerX - 1.42} ${hangerRailY - 0.78}V${hangerRailY + 0.55}`}
+        d={`M${centerX} ${hangerNeckY}C${centerX + 0.12 * scale} ${hangerNeckY - 0.58 * scale} ${centerX + 1.4 * scale} ${hangerRailY + 0.32 * scale} ${centerX + 1.4 * scale} ${hangerRailY - 0.55 * scale}C${centerX + 1.4 * scale} ${hangerRailY - 1.5 * scale} ${centerX + 0.66 * scale} ${hangerRailY - 2 * scale} ${centerX - 0.14 * scale} ${hangerRailY - 2 * scale}C${centerX - 0.94 * scale} ${hangerRailY - 2 * scale} ${centerX - 1.42 * scale} ${hangerRailY - 1.45 * scale} ${centerX - 1.42 * scale} ${hangerRailY - 0.78 * scale}V${hangerRailY + 0.55 * scale}`}
         strokeWidth="0.65"
       />
       <path
@@ -5753,6 +5932,46 @@ function SideCabinetOptionIcon({ type }: { type: CabinetOptionId }) {
   );
 }
 
+function SimpleVerticalSideAccessoryIcon({
+  type,
+}: {
+  type: SimpleVerticalSideAccessoryType;
+}) {
+  return (
+    <svg
+      className="h-full w-full p-2 text-[#6f806f]"
+      viewBox="0 0 40 50"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      {type === "three-side-shelves" ? (
+        [4, 20, 36].map((y) => (
+          <rect
+            key={`simple-vertical-side-shelf-thumbnail-${y}`}
+            x="5"
+            y={y}
+            width="30"
+            height="3"
+            rx="0.6"
+          />
+        ))
+      ) : (
+        <ThumbnailClothesHanger
+          drop={4.2}
+          left={6}
+          right={34}
+          scale={2}
+          top={3}
+        />
+      )}
+    </svg>
+  );
+}
+
 function OverbedOptionIcon({
   bed,
   type,
@@ -5760,6 +5979,45 @@ function OverbedOptionIcon({
   bed: Pick<WallBedConfig, "orientation" | "size">;
   type: HorizontalOverbedCabinetType;
 }) {
+  if (isSimpleHorizontalOverbedShelfType(type)) {
+    const isSplit = type === "split-wall-shelf";
+    const shelfX = 7;
+    const shelfWidth = isSplit ? 31 : 66;
+
+    return (
+      <svg
+        className="h-full w-full p-2 text-[#6f806f]"
+        viewBox="0 0 80 48"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+        aria-hidden="true"
+      >
+        {[7, 21, 35].map((y) => (
+          <rect
+            key={`simple-overbed-thumbnail-shelf-${y}`}
+            x={shelfX}
+            y={y}
+            width={shelfWidth}
+            height="3"
+            rx="0.6"
+          />
+        ))}
+        {isSplit ? (
+          <ThumbnailClothesHanger
+            drop={1.98}
+            left={43}
+            right={76}
+            scale={1.8}
+            top={7}
+          />
+        ) : null}
+      </svg>
+    );
+  }
+
   const cabinetDimensions = getBedTypeDimensions(bed).cabinet;
   const cabinetHeight =
     bed.orientation === "horizontal"
@@ -5913,6 +6171,10 @@ function AddCabinetDropdown({
 }: AddCabinetDropdownProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
+  const isSimpleHorizontalBed =
+    bed.orientation === "horizontal" && bed.size === "simple";
+  const isSimpleVerticalBed =
+    bed.orientation === "vertical" && bed.size === "simple";
   const [isOpen, setIsOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<CabinetCategory | null>(null);
@@ -5922,8 +6184,20 @@ function AddCabinetDropdown({
     useState<CabinetOptionId | null>(null);
   const [selectedOverbedType, setSelectedOverbedType] =
     useState<HorizontalOverbedCabinetType | null>(null);
+  const sideCabinetOptions = isSimpleVerticalBed
+    ? SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS.map((option) => ({
+        id: option.cabinetType,
+        label: option.label,
+        simpleAccessory: option.id as SimpleVerticalSideAccessoryType,
+      }))
+    : WALL_BED_CABINET_OPTIONS.map((option) => ({
+        id: option.id,
+        label: option.label,
+        simpleAccessory: null,
+      }));
   const selectedCabinetLabel = selectedCabinetId
-    ? getCabinetLabel(selectedCabinetId)
+    ? sideCabinetOptions.find((option) => option.id === selectedCabinetId)
+        ?.label ?? getCabinetLabel(selectedCabinetId)
     : null;
   const placementAvailability = selectedCabinetId
     ? placementAvailabilityByType[selectedCabinetId]
@@ -5935,11 +6209,13 @@ function AddCabinetDropdown({
   const sideCabinetAvailable = Object.values(
     placementAvailabilityByType,
   ).some((availability) => availability.left || availability.right);
+  const sideCategoryLabel = isSimpleVerticalBed
+    ? "Side shelf"
+    : "Side cabinet";
   const overbedOptions = getOverbedOptions(bed);
-  const overbedCategoryLabel = getOverbedLabel(
-    TOP_WALL_BED_CABINET_OPTION.id,
-    bed,
-  );
+  const overbedCategoryLabel = isSimpleHorizontalBed
+    ? "Overbed Shelf"
+    : getOverbedLabel(TOP_WALL_BED_CABINET_OPTION.id, bed);
   const overbedCabinetAvailable = overbedOptions.some(
     (option) => overbedAvailability[option.id],
   );
@@ -5984,13 +6260,13 @@ function AddCabinetDropdown({
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
   const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
-    setSelectedCategory("side");
+    setSelectedCategory(isSimpleHorizontalBed ? "overbed" : "side");
     setSelectedCabinetId(null);
     setSelectedOverbedType(null);
     setCabinetPlacement(null);
     setIsOpen(true);
     onOpenChange?.(true);
-  }, [onOpenChange]);
+  }, [isSimpleHorizontalBed, onOpenChange]);
   const closeDropdown = useCallback(() => {
     setIsOpen(false);
     onOpenChange?.(false);
@@ -6071,21 +6347,43 @@ function AddCabinetDropdown({
             <PaletteSegmentedToggle
               ariaLabel="Cabinet category"
               value={selectedCategory}
-              options={[
-                {
-                  id: "side",
-                  label: "Side cabinet",
-                  disabled: !sideCabinetAvailable,
-                  disabledDescription: "Insufficient space",
-                },
-                {
-                  id: "overbed",
-                  label: overbedCategoryLabel,
-                  disabled: !overbedCabinetAvailable,
-                  disabledDescription:
-                    `${overbedCategoryLabel} already added or insufficient ceiling height`,
-                },
-              ]}
+              options={
+                isSimpleHorizontalBed
+                  ? [
+                      {
+                        id: "overbed",
+                        label: overbedCategoryLabel,
+                        disabled: !overbedCabinetAvailable,
+                        disabledDescription:
+                          `${overbedCategoryLabel} already added or insufficient ceiling height`,
+                      },
+                    ]
+                  : isSimpleVerticalBed
+                    ? [
+                        {
+                          id: "side",
+                          label: sideCategoryLabel,
+                          disabled: !sideCabinetAvailable,
+                          disabledDescription:
+                            `${sideCategoryLabel} already added or insufficient space`,
+                        },
+                      ]
+                  : [
+                      {
+                        id: "side",
+                        label: sideCategoryLabel,
+                        disabled: !sideCabinetAvailable,
+                        disabledDescription: "Insufficient space",
+                      },
+                      {
+                        id: "overbed",
+                        label: overbedCategoryLabel,
+                        disabled: !overbedCabinetAvailable,
+                        disabledDescription:
+                          `${overbedCategoryLabel} already added or insufficient ceiling height`,
+                      },
+                    ]
+              }
               onChange={(category) => {
                 setSelectedCategory(category);
                 setSelectedCabinetId(null);
@@ -6095,11 +6393,17 @@ function AddCabinetDropdown({
             />
 
             {selectedCategory ? (
-              <div className="mt-3 grid grid-cols-3 gap-2">
+              <div
+                className={`mt-3 grid gap-2 ${
+                  isSimpleHorizontalBed ? "grid-cols-2" : "grid-cols-3"
+                }`}
+              >
                 {selectedCategory === "side"
-                  ? WALL_BED_CABINET_OPTIONS.map((option) => {
+                  ? sideCabinetOptions.map((option) => {
                       const isSelected = option.id === selectedCabinetId;
-                      const thumbnailUrl = currentThumbnails[option.label];
+                      const thumbnailUrl = option.simpleAccessory
+                        ? undefined
+                        : currentThumbnails[option.label];
                       const optionAvailability =
                         placementAvailabilityByType[option.id];
                       const isAvailable =
@@ -6135,7 +6439,11 @@ function AddCabinetDropdown({
                             }}
                             aria-hidden="true"
                           >
-                            {thumbnailUrl ? null : (
+                            {option.simpleAccessory ? (
+                              <SimpleVerticalSideAccessoryIcon
+                                type={option.simpleAccessory}
+                              />
+                            ) : thumbnailUrl ? null : (
                               <SideCabinetOptionIcon type={option.id} />
                             )}
                           </span>
@@ -6435,6 +6743,52 @@ function CabinetSwapControl({
         </div>
       ) : null}
     </div>
+  );
+}
+
+type SimpleVerticalSideAccessoryControlSectionProps = {
+  cabinet: WallBedSideCabinetConfig & {
+    simpleAccessory: SimpleVerticalSideAccessoryType;
+  };
+  onPlacementChange: (placement: SideCabinetPlacement) => boolean;
+  onRemove: () => void;
+  placementAvailability: SideCabinetPlacementAvailability;
+};
+
+function SimpleVerticalSideAccessoryControlSection({
+  cabinet,
+  onPlacementChange,
+  onRemove,
+  placementAvailability,
+}: SimpleVerticalSideAccessoryControlSectionProps) {
+  return (
+    <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
+      <div
+        className={`relative flex min-h-7 min-w-0 items-center justify-center px-12 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`}
+      >
+        <AdaptivePillLabel
+          maxFontSize={CABINET_CARD_TITLE_MAX_FONT_SIZE_PX}
+          text={cabinet.name}
+        />
+      </div>
+
+      <button
+        className="absolute right-0 top-2 flex h-7 w-7 items-center justify-center rounded-full text-[#7a6a61] transition-colors hover:bg-[#f3e9e3] hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+        type="button"
+        aria-label={`Remove ${cabinet.name}`}
+        onClick={onRemove}
+      >
+        <CloseIcon />
+      </button>
+
+      <div className="mt-4">
+        <SideCabinetPlacementToggle
+          availability={placementAvailability}
+          value={cabinet.placement}
+          onChange={onPlacementChange}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -6836,7 +7190,9 @@ function TopCabinetControlSection({
     isStandardOverbed &&
     bed.orientation === "horizontal" &&
     bed.size === "queen";
-  const hasParameters = cabinet.type !== "bookshelf-overbed";
+  const hasParameters =
+    cabinet.type !== "bookshelf-overbed" &&
+    !isSimpleHorizontalOverbedShelfType(cabinet.type);
 
   return (
     <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
@@ -7142,6 +7498,8 @@ function BedControlCard({
                 "bookshelf-overbed": false,
                 "split-overbed": false,
                 "bridge-overbed": false,
+                "wall-shelf": false,
+                "split-wall-shelf": false,
               }
             }
             onDoorStyleChange={(cabinetId, doorStyle) =>
@@ -7152,6 +7510,21 @@ function BedControlCard({
               onOverbedSwap(bed.id, cabinetId, overbedType)
             }
             onSwapOpenChange={setIsCabinetSwapOpen}
+          />
+        ) : isSimpleVerticalSideAccessory(cabinet) ? (
+          <SimpleVerticalSideAccessoryControlSection
+            key={cabinet.id}
+            cabinet={cabinet}
+            onPlacementChange={(placement) =>
+              onCabinetPlacementChange(bed.id, cabinet.id, placement)
+            }
+            onRemove={() => onCabinetRemove(bed.id, cabinet.id)}
+            placementAvailability={
+              cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
+                left: cabinet.placement === "left",
+                right: cabinet.placement === "right",
+              }
+            }
           />
         ) : (
           <CabinetControlSection
@@ -7202,19 +7575,17 @@ function BedControlCard({
         />
       ) : null}
 
-      {bed.size === "simple" ? null : (
-        <AddCabinetDropdown
-          bed={bed}
-          bedName={bed.name}
-          onAddCabinet={(cabinetType, placement, overbedType) =>
-            onAddCabinet(bed.id, cabinetType, placement, overbedType)
-          }
-          onOpenChange={setIsCabinetDropdownOpen}
-          overbedAvailability={overbedAdditionAvailability}
-          placementAvailabilityByType={cabinetPlacementAvailabilityByType}
-          thumbnails={thumbnails.cabinets}
-        />
-      )}
+      <AddCabinetDropdown
+        bed={bed}
+        bedName={bed.name}
+        onAddCabinet={(cabinetType, placement, overbedType) =>
+          onAddCabinet(bed.id, cabinetType, placement, overbedType)
+        }
+        onOpenChange={setIsCabinetDropdownOpen}
+        overbedAvailability={overbedAdditionAvailability}
+        placementAvailabilityByType={cabinetPlacementAvailabilityByType}
+        thumbnails={thumbnails.cabinets}
+      />
     </article>
   );
 }
@@ -7417,6 +7788,8 @@ function BedControls({
                   "bookshelf-overbed": false,
                   "split-overbed": false,
                   "bridge-overbed": false,
+                  "wall-shelf": false,
+                  "split-wall-shelf": false,
                 }
               }
               overbedSwapAvailabilityByCabinetId={
