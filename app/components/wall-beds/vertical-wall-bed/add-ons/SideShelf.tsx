@@ -23,7 +23,10 @@ type SideShelfPlacement = Exclude<WallBedCabinetPlacement, "top">;
 export const SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO = 1;
 export const SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP = 0.1;
 export const SIMPLE_VERTICAL_WALL_HANGER_BED_GAP = 0.15;
-export const SIMPLE_VERTICAL_WALL_HANGER_WIDTH = 0.45;
+export const SIMPLE_VERTICAL_WALL_HANGER_WIDTH = 0.4;
+const SIMPLE_VERTICAL_WALL_HANGER_HEIGHT = 2;
+const SIMPLE_VERTICAL_HANGER_SHELF_CLEARANCE = 1.35;
+const SIMPLE_VERTICAL_HANGER_SHELF_SPACING = 0.35;
 const SIMPLE_VERTICAL_HANGER_POLE_WIDTH = 0.022;
 const SIMPLE_VERTICAL_HANGER_POLE_HEIGHT = 0.009;
 const SIMPLE_VERTICAL_HANGER_STOP_SIZE = SIMPLE_VERTICAL_HANGER_POLE_WIDTH;
@@ -94,8 +97,18 @@ export function SideShelf({
       index * shelfInterval,
   );
   const supportPoleWidth = SIMPLE_VERTICAL_WALL_HANGER_WIDTH;
-  const supportPoleY = shelfYs[0];
+  const supportPoleY = SIMPLE_VERTICAL_WALL_HANGER_HEIGHT;
   const supportPoleZ = wallSurfaceZ + supportPoleThickness / 2;
+  const hangerPoleBottomY =
+    supportPoleY - SIMPLE_VERTICAL_HANGER_POLE_HEIGHT / 2;
+  const hangerShelfTopY =
+    hangerPoleBottomY - SIMPLE_VERTICAL_HANGER_SHELF_CLEARANCE;
+  const hangerShelfYs = [
+    hangerShelfTopY - shelfThickness / 2,
+    hangerShelfTopY -
+      SIMPLE_VERTICAL_HANGER_SHELF_SPACING -
+      shelfThickness / 2,
+  ];
   const hangerPoleBackZ = wallSurfaceZ + supportPoleThickness;
   const hangerPoleCenterZ = hangerPoleBackZ + hangerPoleLength / 2;
   const hangerPoleTipZ = hangerPoleBackZ + hangerPoleLength;
@@ -136,6 +149,20 @@ export function SideShelf({
 
       {variant === "single-side-hanger" ? (
         <group>
+          {hangerShelfYs.map((shelfY, index) => (
+            <mesh
+              key={`simple-vertical-hanger-shelf-${index}`}
+              castShadow
+              receiveShadow
+              position={[hangerCenterX, shelfY, shelfCenterZ]}
+            >
+              <boxGeometry
+                args={[supportPoleWidth, shelfThickness, shelfDepth]}
+              />
+              <meshStandardMaterial map={shelfTexture} roughness={0.76} />
+            </mesh>
+          ))}
+
           <mesh
             castShadow
             receiveShadow

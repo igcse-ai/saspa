@@ -16,20 +16,22 @@ import {
 import { CabinetMeasurementGuide } from "../VerticalWallBed";
 import { ClothesHanger } from "./CabinetOne";
 
+const SIMPLE_WALL_SHELF_PROJECTION = 0.35;
+
 export const SIMPLE_OVERBED_SHELF_DESIGN = {
   shelfClearanceAboveBed: 0.3,
   shelfClearGap: 0.35,
   shelfCount: 3,
-  shelfDepth: 0.35,
+  shelfDepth: SIMPLE_WALL_SHELF_PROJECTION,
   shelfThickness: 0.02,
   shelfWidthReduction: 0.1,
   supportPoleBevelRadius: 0.004,
   supportPoleHeight: 0.025,
   supportPoleThickness: 0.012,
-  supportPoleWidthRatioOfHalfBed: 0.8,
+  supportPoleWidth: 0.4,
   hangerPoleWidth: 0.022,
   hangerPoleHeight: 0.009,
-  hangerPoleLength: 0.338,
+  hangerPoleLength: SIMPLE_WALL_SHELF_PROJECTION,
   hangerPoleStopSize: 0.022,
   hangerPoleStopThickness: 0.002,
 } as const;
@@ -94,7 +96,7 @@ export function OverbedShelf({
     supportPoleBevelRadius,
     supportPoleHeight,
     supportPoleThickness,
-    supportPoleWidthRatioOfHalfBed,
+    supportPoleWidth,
   } = SIMPLE_OVERBED_SHELF_DESIGN;
   const bedWidth = dimensions.cabinet.width;
   const isSplit = variant === "split-wall-shelf";
@@ -112,8 +114,6 @@ export function OverbedShelf({
       shelfThickness / 2 +
       index * (shelfThickness + shelfClearGap),
   );
-  const supportPoleWidth =
-    (bedWidth / 2) * supportPoleWidthRatioOfHalfBed;
   const supportPoleX = bedWidth / 2 - supportPoleWidth / 2;
   const supportPoleY = shelfYs[shelfYs.length - 1];
   const supportPoleZ = wallSurfaceZ + supportPoleThickness / 2;

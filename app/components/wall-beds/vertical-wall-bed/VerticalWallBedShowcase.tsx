@@ -6176,14 +6176,12 @@ function SideCabinetHeightToggle({
 type SideCabinetPlacementToggleProps = {
   availability: SideCabinetPlacementAvailability;
   onChange: (placement: SideCabinetPlacement) => void;
-  rightFirst?: boolean;
   value: SideCabinetPlacement | null;
 };
 
 function SideCabinetPlacementToggle({
   availability,
   onChange,
-  rightFirst = false,
   value,
 }: SideCabinetPlacementToggleProps) {
   const options = [
@@ -6205,7 +6203,7 @@ function SideCabinetPlacementToggle({
     <PaletteSegmentedToggle
       ariaLabel="Side cabinet position"
       value={value}
-      options={rightFirst ? [...options].reverse() : options}
+      options={options}
       onChange={onChange}
     />
   );
@@ -6327,13 +6325,25 @@ function SimpleVerticalSideAccessoryIcon({
           />
         ))
       ) : (
-        <ThumbnailClothesHanger
-          drop={4.2}
-          left={6}
-          right={34}
-          scale={2}
-          top={3}
-        />
+        <>
+          <ThumbnailClothesHanger
+            drop={4.2}
+            left={6}
+            right={34}
+            scale={2}
+            top={3}
+          />
+          {[33, 41].map((y) => (
+            <rect
+              key={`simple-vertical-hanger-shelf-thumbnail-${y}`}
+              x="6"
+              y={y}
+              width="28"
+              height="2"
+              rx="0.5"
+            />
+          ))}
+        </>
       )}
     </svg>
   );
@@ -6883,7 +6893,6 @@ function AddCabinetDropdown({
               <div className="mt-3">
                 <SideCabinetPlacementToggle
                   availability={placementAvailability}
-                  rightFirst
                   value={cabinetPlacement}
                   onChange={setCabinetPlacement}
                 />
