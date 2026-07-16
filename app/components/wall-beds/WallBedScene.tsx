@@ -2140,9 +2140,9 @@ export function WallBedScene({
                 roomWidth={roomLayout.roomWidth}
                 showNames={showNames}
               />
-              {children}
               <SceneReadyMarker onReady={markSceneContentReady} />
             </Suspense>
+            <Suspense fallback={null}>{children}</Suspense>
           </group>
         </Canvas>
 
