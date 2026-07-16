@@ -3,11 +3,7 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import {
-  BeveledBoxGeometry,
-  LongEdgeBeveledBoxGeometry,
-  TopLongEdgeBeveledBoxGeometry,
-} from "../../geometry";
+import { BeveledBoxGeometry } from "../../geometry";
 import {
   CabinetMeasurementGuide,
   MeasurementLabel,
@@ -39,24 +35,19 @@ const CABINET_LABEL_SCALE = [0.54, 0.18, 1] as const;
 export const CABINET_ONE_HEIGHT = 2.14;
 
 const DEFAULT_CABINET_COMPARTMENT_COUNT = 5;
-export const POLE_HANGER_DROP_FROM_CABINET_CEILING = 0.05;
-const POLE_HANGER_BACK_BAR_HEIGHT = 0.024;
-const POLE_HANGER_BACK_BAR_DEPTH = 0.018;
-const POLE_HANGER_BACK_BAR_RADIUS = 0.006;
-const POLE_HANGER_FORWARD_OFFSET = 0.03;
-const POLE_HANGER_ARM_RADIUS = 0.007;
-const POLE_HANGER_TIP_HEIGHT = 0.026;
-const POLE_HANGER_TIP_DEPTH = 0.0035;
-const POLE_HANGER_TIP_RADIUS = POLE_HANGER_ARM_RADIUS;
-const POLE_HANGER_FRONT_CLEARANCE = 0.09;
+export const HANGING_RAIL_DROP_FROM_CABINET_CEILING = 0.05;
+const HANGING_RAIL_TUBE_RADIUS = 0.007;
+const HANGING_RAIL_END_INSET = 0.045;
+const HANGING_RAIL_SIDE_INSET = 0.025;
+const HANGING_RAIL_BASE_RADIUS = 0.016;
+const HANGING_RAIL_BASE_HEIGHT = 0.003;
 const WIDE_HANGER_X_OFFSET_RATIO = 0.225;
 const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
 const CLOTHES_HANGER_HEIGHT_SCALE = 0.19 / 0.17;
 const CLOTHES_HANGER_TUBE_RADIUS = 0.003;
-const CLOTHES_HANGER_DROP_BELOW_ARM =
+const CLOTHES_HANGER_DROP_BELOW_RAIL =
   0.027 * CLOTHES_HANGER_HEIGHT_SCALE;
-const CLOTHES_HANGER_POSITION_ALONG_ARM = 0.62;
-const CLOTHES_HANGER_STAGGERED_POSITIONS = [0.48, 0.76] as const;
+const CLOTHES_HANGER_ROTATION_Y = THREE.MathUtils.degToRad(300);
 const createClothesHangerPoint = (x: number, y: number) =>
   new THREE.Vector3(
     x * CLOTHES_HANGER_WIDTH_SCALE,
@@ -174,7 +165,7 @@ function CabinetClothesHanger({
   position,
 }: CabinetClothesHangerProps) {
   return (
-    <group position={position}>
+    <group position={position} rotation={[0, CLOTHES_HANGER_ROTATION_Y, 0]}>
       <mesh castShadow receiveShadow>
         <tubeGeometry
           args={[
@@ -211,46 +202,87 @@ function CabinetClothesHanger({
   );
 }
 
-type CabinetPoleHangerProps = {
-  armXs: readonly number[];
+type CabinetHangingRailProps = {
+  hangerXs: readonly number[];
   barWidth: number;
   cabinetDepth: number;
   position: readonly [number, number, number];
 };
 
-export function CabinetPoleHanger({
-  armXs,
+export function CabinetHangingRail({
+  hangerXs,
   barWidth,
   cabinetDepth,
   position,
-}: CabinetPoleHangerProps) {
-  const armLength = Math.max(
-    0.04,
-    cabinetDepth -
-      POLE_HANGER_BACK_BAR_DEPTH -
-      POLE_HANGER_FRONT_CLEARANCE,
+}: CabinetHangingRailProps) {
+  const railHalfWidth = Math.max(
+    HANGING_RAIL_TUBE_RADIUS * 2,
+    barWidth / 2 - HANGING_RAIL_TUBE_RADIUS - HANGING_RAIL_SIDE_INSET,
   );
-  const armEndZ = POLE_HANGER_BACK_BAR_DEPTH + armLength;
-  const forwardPosition = [
+  const railCurve = useMemo(() => {
+    const curve = new THREE.CurvePath<THREE.Vector3>();
+    const endInset = Math.min(
+      HANGING_RAIL_END_INSET,
+      railHalfWidth * 0.3,
+    );
+    const leftTop = new THREE.Vector3(
+      -railHalfWidth,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      0,
+    );
+    const leftRail = new THREE.Vector3(-railHalfWidth + endInset, 0, 0);
+    const rightRail = new THREE.Vector3(railHalfWidth - endInset, 0, 0);
+    const rightTop = new THREE.Vector3(
+      railHalfWidth,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      0,
+    );
+
+    curve.add(
+      new THREE.CubicBezierCurve3(
+        leftTop,
+        new THREE.Vector3(
+          -railHalfWidth,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          0,
+        ),
+        new THREE.Vector3(-railHalfWidth + endInset * 0.32, 0, 0),
+        leftRail,
+      ),
+    );
+    curve.add(new THREE.LineCurve3(leftRail, rightRail));
+    curve.add(
+      new THREE.CubicBezierCurve3(
+        rightRail,
+        new THREE.Vector3(railHalfWidth - endInset * 0.32, 0, 0),
+        new THREE.Vector3(
+          railHalfWidth,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          0,
+        ),
+        rightTop,
+      ),
+    );
+
+    return curve;
+  }, [railHalfWidth]);
+  const centeredPosition = [
     position[0],
     position[1],
-    position[2] + POLE_HANGER_FORWARD_OFFSET,
+    position[2] + cabinetDepth / 2,
   ] as const;
 
   return (
-    <group position={forwardPosition}>
-      <mesh
-        castShadow
-        receiveShadow
-        position={[0, 0, POLE_HANGER_BACK_BAR_DEPTH / 2]}
-      >
-        <LongEdgeBeveledBoxGeometry
+    <group position={centeredPosition}>
+      <mesh castShadow receiveShadow>
+        <tubeGeometry
           args={[
-            barWidth,
-            POLE_HANGER_BACK_BAR_HEIGHT,
-            POLE_HANGER_BACK_BAR_DEPTH,
+            railCurve,
+            128,
+            HANGING_RAIL_TUBE_RADIUS,
+            16,
+            false,
           ]}
-          radius={POLE_HANGER_BACK_BAR_RADIUS}
         />
         <meshStandardMaterial
           color={VERTICAL_WALL_BED_COLORS.handle}
@@ -259,64 +291,41 @@ export function CabinetPoleHanger({
         />
       </mesh>
 
-      {armXs.map((armX, index) => (
-        <group key={`pole-hanger-arm-${index}`}>
-          <mesh
-            castShadow
-            receiveShadow
-            position={[
-              armX,
-              0,
-              POLE_HANGER_BACK_BAR_DEPTH + armLength / 2,
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`hanging-rail-base-${side}`}
+          castShadow
+          receiveShadow
+          position={[
+            side * railHalfWidth,
+            HANGING_RAIL_DROP_FROM_CABINET_CEILING -
+              HANGING_RAIL_BASE_HEIGHT / 2,
+            0,
+          ]}
+        >
+          <cylinderGeometry
+            args={[
+              HANGING_RAIL_BASE_RADIUS,
+              HANGING_RAIL_BASE_RADIUS,
+              HANGING_RAIL_BASE_HEIGHT,
+              32,
             ]}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry
-              args={[
-                POLE_HANGER_ARM_RADIUS,
-                POLE_HANGER_ARM_RADIUS,
-                armLength,
-                24,
-              ]}
-            />
-            <meshStandardMaterial
-              color={VERTICAL_WALL_BED_COLORS.handle}
-              metalness={0.72}
-              roughness={0.24}
-            />
-          </mesh>
-          <mesh
-            castShadow
-            receiveShadow
-            position={[
-              armX,
-              -POLE_HANGER_ARM_RADIUS + POLE_HANGER_TIP_HEIGHT / 2,
-              armEndZ,
-            ]}
-          >
-            <TopLongEdgeBeveledBoxGeometry
-              args={[
-                POLE_HANGER_ARM_RADIUS * 2,
-                POLE_HANGER_TIP_HEIGHT,
-                POLE_HANGER_TIP_DEPTH,
-              ]}
-              radius={POLE_HANGER_TIP_RADIUS}
-            />
-            <meshStandardMaterial
-              color={VERTICAL_WALL_BED_COLORS.handle}
-              metalness={0.72}
-              roughness={0.24}
-            />
-          </mesh>
+          />
+          <meshStandardMaterial
+            color={VERTICAL_WALL_BED_COLORS.handle}
+            metalness={0.72}
+            roughness={0.24}
+          />
+        </mesh>
+      ))}
+
+      {hangerXs.map((hangerX, index) => (
+        <group key={`hanging-rail-clothes-hanger-${index}`}>
           <CabinetClothesHanger
             position={[
-              armX,
-              -CLOTHES_HANGER_DROP_BELOW_ARM,
-              POLE_HANGER_BACK_BAR_DEPTH +
-                armLength *
-                  (armXs.length === 1
-                    ? CLOTHES_HANGER_POSITION_ALONG_ARM
-                    : CLOTHES_HANGER_STAGGERED_POSITIONS[index]),
+              hangerX,
+              -CLOTHES_HANGER_DROP_BELOW_RAIL,
+              0,
             ]}
           />
         </group>
@@ -393,7 +402,7 @@ export function Cabinet({
           ]
         : [0];
   const hangerY =
-    interiorTop - POLE_HANGER_DROP_FROM_CABINET_CEILING;
+    interiorTop - HANGING_RAIL_DROP_FROM_CABINET_CEILING;
   const hangerBackZ = -cabinet.depth / 2 + backThickness;
   const footerPanelInset = 0.04;
   const footerPanelZ =
@@ -478,8 +487,8 @@ export function Cabinet({
       ))}
 
       {hangerXs.length > 0 ? (
-        <CabinetPoleHanger
-          armXs={hangerXs}
+        <CabinetHangingRail
+          hangerXs={hangerXs}
           barWidth={shelfWidth}
           cabinetDepth={cabinet.depth - backThickness}
           position={[0, hangerY, hangerBackZ]}

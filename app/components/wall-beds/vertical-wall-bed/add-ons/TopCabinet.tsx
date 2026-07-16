@@ -19,8 +19,8 @@ import {
   CabinetDoorPivot,
 } from "./CabinetDoorHandle";
 import {
-  CabinetPoleHanger,
-  POLE_HANGER_DROP_FROM_CABINET_CEILING,
+  CabinetHangingRail,
+  HANGING_RAIL_DROP_FROM_CABINET_CEILING,
 } from "./CabinetOne";
 
 export const VERTICAL_TOP_CABINET_HEIGHT = 0.5;
@@ -127,7 +127,7 @@ export function TopCabinet({
   const splitLeftSectionCenterX = -width / 4 + panelThickness / 4;
   const splitRightSectionCenterX = width / 4 - panelThickness / 4;
   const splitHangerY =
-    height - panelThickness - POLE_HANGER_DROP_FROM_CABINET_CEILING;
+    height - panelThickness - HANGING_RAIL_DROP_FROM_CABINET_CEILING;
   const bridgeUpperHeight = height - BRIDGE_SHELF_ROW_HEIGHT;
   const bridgeUpperInteriorHeight = Math.max(
     0.04,
@@ -287,8 +287,8 @@ export function TopCabinet({
               />
             ),
           )}
-          <CabinetPoleHanger
-            armXs={[
+          <CabinetHangingRail
+            hangerXs={[
               -splitSectionInteriorWidth * 0.23,
               splitSectionInteriorWidth * 0.23,
             ]}

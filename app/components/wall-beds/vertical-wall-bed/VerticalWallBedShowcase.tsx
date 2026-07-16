@@ -5679,6 +5679,49 @@ function SwapIcon() {
   );
 }
 
+type ThumbnailHangingRailProps = {
+  baseRadius: number;
+  drop: number;
+  left: number;
+  right: number;
+  top: number;
+};
+
+function ThumbnailHangingRail({
+  baseRadius,
+  drop,
+  left,
+  right,
+  top,
+}: ThumbnailHangingRailProps) {
+  const bendWidth = Math.min((right - left) * 0.14, drop * 0.6);
+  const centerX = (left + right) / 2;
+  const hangerHalfWidth = Math.min((right - left) * 0.36, 5.6);
+  const railY = top + drop;
+  const hangerRailY = railY + 0.9;
+  const hangerNeckY = railY + 2.65;
+  const hangerBottomY = hangerNeckY + 4;
+
+  return (
+    <>
+      <path
+        d={`M${left} ${top}C${left} ${top + drop * 0.72} ${left + bendWidth * 0.28} ${railY} ${left + bendWidth} ${railY}H${right - bendWidth}C${right - bendWidth * 0.28} ${railY} ${right} ${top + drop * 0.72} ${right} ${top}`}
+        strokeWidth="0.9"
+      />
+      <circle cx={left} cy={top} r={baseRadius} fill="currentColor" stroke="none" />
+      <circle cx={right} cy={top} r={baseRadius} fill="currentColor" stroke="none" />
+      <path
+        d={`M${centerX} ${hangerNeckY}C${centerX + 0.12} ${hangerNeckY - 0.58} ${centerX + 1.4} ${hangerRailY + 0.32} ${centerX + 1.4} ${hangerRailY - 0.55}C${centerX + 1.4} ${hangerRailY - 1.5} ${centerX + 0.66} ${hangerRailY - 2} ${centerX - 0.14} ${hangerRailY - 2}C${centerX - 0.94} ${hangerRailY - 2} ${centerX - 1.42} ${hangerRailY - 1.45} ${centerX - 1.42} ${hangerRailY - 0.78}V${hangerRailY + 0.55}`}
+        strokeWidth="0.65"
+      />
+      <path
+        d={`M${centerX} ${hangerNeckY}L${centerX - hangerHalfWidth} ${hangerBottomY}H${centerX + hangerHalfWidth}L${centerX} ${hangerNeckY}`}
+        strokeWidth="0.65"
+      />
+    </>
+  );
+}
+
 function SideCabinetOptionIcon({ type }: { type: CabinetOptionId }) {
   return (
     <svg
@@ -5696,12 +5739,12 @@ function SideCabinetOptionIcon({ type }: { type: CabinetOptionId }) {
         <path d="M8 11.8h24M8 20.6h24M8 29.4h24M8 38.2h24" />
       ) : (
         <>
-          <circle
-            cx="20"
-            cy="9"
-            r="1.1"
-            fill="currentColor"
-            stroke="none"
+          <ThumbnailHangingRail
+            baseRadius={0.65}
+            drop={3.4}
+            left={12.5}
+            right={27.5}
+            top={3}
           />
           {type === "cabinet-3" ? (
             <path d="M8 29.4h24M8 38.2h24" />
@@ -5802,19 +5845,12 @@ function OverbedOptionIcon({
         <>
           {verticalDividers(2)}
           {horizontalDividers(3, frameX, frameX + frameWidth / 2)}
-          <circle
-            cx={frameX + frameWidth * 0.65}
-            cy={frameY + frameHeight * 0.27}
-            r="1.1"
-            fill="currentColor"
-            stroke="none"
-          />
-          <circle
-            cx={frameX + frameWidth * 0.85}
-            cy={frameY + frameHeight * 0.27}
-            r="1.1"
-            fill="currentColor"
-            stroke="none"
+          <ThumbnailHangingRail
+            baseRadius={Math.min(0.65, frameHeight * 0.045)}
+            drop={Math.min(3.4, frameHeight * 0.2)}
+            left={frameX + frameWidth * 0.57}
+            right={frameX + frameWidth * 0.93}
+            top={frameY}
           />
         </>
       ) : (
