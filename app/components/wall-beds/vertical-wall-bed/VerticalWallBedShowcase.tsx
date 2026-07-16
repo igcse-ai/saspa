@@ -1235,7 +1235,7 @@ function getOverbedLabel(
     bed.standaloneCabinet &&
     overbedType === TOP_WALL_BED_CABINET_OPTION.id
   ) {
-    return TOP_WALL_BED_CABINET_OPTION.label;
+    return VERTICAL_TOP_WALL_BED_CABINET_LABEL;
   }
 
   if (
@@ -1825,6 +1825,7 @@ function createCabinetAddOns(
                 label={showNames ? cabinet.name : undefined}
                 positionX={positionX}
                 showMeasurements={showMeasurements}
+                standalone={Boolean(bed.standaloneCabinet)}
                 variant={cabinet.type}
                 width={width}
                 woodTextureUrl={woodTextureUrl}
@@ -6989,7 +6990,7 @@ function StandaloneCabinetAddDropdown({
           }
         }}
       >
-        <span>Add cabinet</span>
+        <span>Add wardrobe</span>
         <span className="text-[#6d7d6f]">
           <ChevronIcon isOpen={isOpen} />
         </span>
@@ -11692,6 +11693,7 @@ export function VerticalWallBedShowcase() {
                     label={showNames ? bed.name : undefined}
                     positionX={0}
                     showMeasurements={showMeasurements}
+                    standalone
                     variant={mainCabinet.type}
                     width={standaloneDimensions.cabinet.width}
                     woodTextureUrl={selectedBedTextureUrl}

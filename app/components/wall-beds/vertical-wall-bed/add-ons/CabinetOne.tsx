@@ -49,12 +49,16 @@ const CLOTHES_HANGER_DROP_BELOW_RAIL =
   0.0306 * CLOTHES_HANGER_HEIGHT_SCALE;
 const CLOTHES_HANGER_BASE_ROTATION_Y = THREE.MathUtils.degToRad(180);
 const CLOTHES_HANGER_ROTATION_VARIATION_DEGREES = 3;
-const getClothesHangerRotationY = (seed: number) => {
+const WARDROBE_HANGER_ROTATION_VARIATION_DEGREES = 14;
+const getClothesHangerRotationY = (
+  seed: number,
+  variationDegrees = CLOTHES_HANGER_ROTATION_VARIATION_DEGREES,
+) => {
   const randomValue = Math.sin(seed) * 43758.5453;
   const normalizedValue = randomValue - Math.floor(randomValue);
   const rotationVariation = THREE.MathUtils.lerp(
-    -CLOTHES_HANGER_ROTATION_VARIATION_DEGREES,
-    CLOTHES_HANGER_ROTATION_VARIATION_DEGREES,
+    -variationDegrees,
+    variationDegrees,
     normalizedValue,
   );
 
@@ -143,6 +147,7 @@ type CabinetProps = {
   label?: string;
   positionX: number;
   showMeasurements: boolean;
+  standalone?: boolean;
   variant: CabinetVariant;
   width: number;
   woodTextureUrl: string;
@@ -356,6 +361,134 @@ export function CabinetHangingRail({
   );
 }
 
+type WardrobeHangingRailProps = {
+  hangerXs: readonly number[];
+  interiorWidth: number;
+  position: readonly [number, number, number];
+};
+
+function WardrobeHangingRail({
+  hangerXs,
+  interiorWidth,
+  position,
+}: WardrobeHangingRailProps) {
+  const railHalfWidth = Math.max(
+    HANGING_RAIL_TUBE_RADIUS * 2,
+    interiorWidth / 2 -
+      HANGING_RAIL_TUBE_RADIUS -
+      HANGING_RAIL_SIDE_INSET,
+  );
+  const railCurve = useMemo(() => {
+    const curve = new THREE.CurvePath<THREE.Vector3>();
+    const endInset = Math.min(
+      HANGING_RAIL_END_INSET,
+      railHalfWidth * 0.3,
+    );
+    const leftTop = new THREE.Vector3(
+      -railHalfWidth,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      0,
+    );
+    const leftRail = new THREE.Vector3(-railHalfWidth + endInset, 0, 0);
+    const rightRail = new THREE.Vector3(railHalfWidth - endInset, 0, 0);
+    const rightTop = new THREE.Vector3(
+      railHalfWidth,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      0,
+    );
+
+    curve.add(
+      new THREE.CubicBezierCurve3(
+        leftTop,
+        new THREE.Vector3(
+          -railHalfWidth,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          0,
+        ),
+        new THREE.Vector3(-railHalfWidth + endInset * 0.32, 0, 0),
+        leftRail,
+      ),
+    );
+    curve.add(new THREE.LineCurve3(leftRail, rightRail));
+    curve.add(
+      new THREE.CubicBezierCurve3(
+        rightRail,
+        new THREE.Vector3(railHalfWidth - endInset * 0.32, 0, 0),
+        new THREE.Vector3(
+          railHalfWidth,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          0,
+        ),
+        rightTop,
+      ),
+    );
+
+    return curve;
+  }, [railHalfWidth]);
+
+  return (
+    <group position={position}>
+      <mesh castShadow receiveShadow>
+        <tubeGeometry
+          args={[
+            railCurve,
+            128,
+            HANGING_RAIL_TUBE_RADIUS,
+            16,
+            false,
+          ]}
+        />
+        <meshStandardMaterial
+          color={VERTICAL_WALL_BED_COLORS.handle}
+          metalness={0.72}
+          roughness={0.24}
+        />
+      </mesh>
+
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`wardrobe-hanging-rail-base-${side}`}
+          castShadow
+          receiveShadow
+          position={[
+            side * railHalfWidth,
+            HANGING_RAIL_DROP_FROM_CABINET_CEILING -
+              HANGING_RAIL_BASE_HEIGHT / 2,
+            0,
+          ]}
+        >
+          <cylinderGeometry
+            args={[
+              HANGING_RAIL_BASE_RADIUS,
+              HANGING_RAIL_BASE_RADIUS,
+              HANGING_RAIL_BASE_HEIGHT,
+              32,
+            ]}
+          />
+          <meshStandardMaterial
+            color={VERTICAL_WALL_BED_COLORS.handle}
+            metalness={0.72}
+            roughness={0.24}
+          />
+        </mesh>
+      ))}
+
+      {hangerXs.map((hangerX, index) => (
+        <ClothesHanger
+          key={`wardrobe-rail-clothes-hanger-${index}`}
+          position={[hangerX, -CLOTHES_HANGER_DROP_BELOW_RAIL, 0]}
+          rotationY={
+            getClothesHangerRotationY(
+              (index + 1) * 12.9898 + (position[0] + hangerX) * 78.233,
+              WARDROBE_HANGER_ROTATION_VARIATION_DEGREES,
+            ) + THREE.MathUtils.degToRad(90)
+          }
+        />
+      ))}
+    </group>
+  );
+}
+
 export function Cabinet({
   compartmentCount = DEFAULT_CABINET_COMPARTMENT_COUNT,
   dimensions,
@@ -366,6 +499,7 @@ export function Cabinet({
   label,
   positionX,
   showMeasurements,
+  standalone = false,
   variant,
   width,
   woodTextureUrl,
@@ -426,6 +560,8 @@ export function Cabinet({
   const hangerY =
     interiorTop - HANGING_RAIL_DROP_FROM_CABINET_CEILING;
   const hangerBackZ = -cabinet.depth / 2 + backThickness;
+  const hangerCenterZ =
+    hangerBackZ + (cabinet.depth - backThickness) / 2;
   const footerPanelInset = 0.04;
   const footerPanelZ =
     cabinet.depth / 2 - footerPanelInset - panelThickness / 2;
@@ -509,11 +645,19 @@ export function Cabinet({
       ))}
 
       {hangerXs.length > 0 ? (
-        <CabinetHangingRail
-          hangerXs={hangerXs}
-          cabinetDepth={cabinet.depth - backThickness}
-          position={[0, hangerY, hangerBackZ]}
-        />
+        standalone ? (
+          <WardrobeHangingRail
+            hangerXs={hangerXs}
+            interiorWidth={shelfWidth}
+            position={[0, hangerY, hangerCenterZ]}
+          />
+        ) : (
+          <CabinetHangingRail
+            hangerXs={hangerXs}
+            cabinetDepth={cabinet.depth - backThickness}
+            position={[0, hangerY, hangerBackZ]}
+          />
+        )
       ) : null}
 
       <mesh
@@ -569,16 +713,42 @@ export function Cabinet({
       })}
 
       {showMeasurements ? (
-        <CabinetMeasurementGuide
-          axis="x"
-          length={width}
-          linePosition={[0, cabinetHeight, cabinet.depth / 2]}
-          labelPosition={[
-            0,
-            cabinetHeight - 0.11,
-            cabinet.depth / 2 + 0.026,
-          ]}
-        />
+        <>
+          <CabinetMeasurementGuide
+            axis="x"
+            length={width}
+            linePosition={[0, cabinetHeight, cabinet.depth / 2]}
+            labelPosition={[
+              0,
+              cabinetHeight - 0.11,
+              cabinet.depth / 2 + 0.026,
+            ]}
+          />
+          {standalone ? (
+            <>
+              <CabinetMeasurementGuide
+                axis="y"
+                length={cabinetHeight}
+                linePosition={[-width / 2, cabinetHeight / 2, cabinet.depth / 2]}
+                labelPosition={[
+                  -width / 2 + 0.15,
+                  cabinetHeight / 2,
+                  cabinet.depth / 2 + 0.026,
+                ]}
+              />
+              <CabinetMeasurementGuide
+                axis="z"
+                length={cabinet.depth}
+                linePosition={[width / 2, cabinetHeight / 2, 0]}
+                labelPosition={[
+                  width / 2 - 0.18,
+                  cabinetHeight / 2 + 0.1,
+                  0,
+                ]}
+              />
+            </>
+          ) : null}
+        </>
       ) : null}
 
       {label ? (

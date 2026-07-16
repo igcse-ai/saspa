@@ -452,7 +452,7 @@ function BedFrame({
 }
 
 type CabinetMeasurementGuideProps = {
-  axis: Extract<MeasurementAxis, "x" | "y">;
+  axis: MeasurementAxis;
   length: number;
   linePosition: readonly [number, number, number];
   labelPosition: readonly [number, number, number];
@@ -464,10 +464,12 @@ export function CabinetMeasurementGuide({
   linePosition,
   labelPosition,
 }: CabinetMeasurementGuideProps) {
-  const isWidth = axis === "x";
-  const color = isWidth
-    ? MEASUREMENT_COLORS.width
-    : MEASUREMENT_COLORS.height;
+  const color =
+    axis === "x"
+      ? MEASUREMENT_COLORS.width
+      : axis === "y"
+        ? MEASUREMENT_COLORS.height
+        : MEASUREMENT_COLORS.depth;
 
   return (
     <>
