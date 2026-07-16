@@ -1189,7 +1189,10 @@ function isOverbedTypeAvailableForBed(
     return false;
   }
 
-  return bed.size === "single";
+  return (
+    bed.size === "single" ||
+    (overbedType === "bookshelf-overbed" && bed.size === "twin")
+  );
 }
 
 function getDefaultTopCabinetCompartmentCount(
@@ -1580,10 +1583,9 @@ function createCabinetAddOns(
         isStandardOverbed &&
         bed.orientation === "horizontal" &&
         bed.size === "single";
-      const isHorizontalSingleBookshelf =
+      const isHorizontalBookshelf =
         topCabinet.type === "bookshelf-overbed" &&
-        bed.orientation === "horizontal" &&
-        bed.size === "single";
+        bed.orientation === "horizontal";
       const isHorizontalQueenStandard =
         isStandardOverbed &&
         bed.orientation === "horizontal" &&
@@ -1638,7 +1640,7 @@ function createCabinetAddOns(
               hasDoor={topCabinet.doorStyle === "full"}
               height={topCabinetHeight}
               horizontalSeparatorCount={
-                isHorizontalSingleStandard || isHorizontalSingleBookshelf
+                isHorizontalSingleStandard || isHorizontalBookshelf
                   ? 2
                   : undefined
               }
@@ -1655,7 +1657,7 @@ function createCabinetAddOns(
               positionX={span.positionX}
               preferredDoorHinge={span.preferredDoorHinge}
               separatorCount={
-                isHorizontalSingleBookshelf
+                isHorizontalBookshelf
                   ? 2
                   : isHorizontalSingleStandard
                     ? 1
