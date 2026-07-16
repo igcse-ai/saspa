@@ -257,10 +257,7 @@ type CenterRange = {
   max: number;
   min: number;
 };
-type BedTypeUnavailabilityReason =
-  | "cabinets"
-  | "not-implemented"
-  | "space";
+type BedTypeUnavailabilityReason = "not-implemented" | "space";
 type BedTypeAvailability = {
   available: boolean;
   unavailableReason: BedTypeUnavailabilityReason | null;
@@ -2884,7 +2881,7 @@ function getCabinetWidthPlacement(
 function getCabinetsForBedTypeChange(
   bed: WallBedConfig,
   bedType: BedType,
-): WallBedCabinetConfig[] | null {
+): WallBedCabinetConfig[] {
   if (
     bed.size === "simple" &&
     bedType.size === "simple" &&
@@ -2894,15 +2891,15 @@ function getCabinetsForBedTypeChange(
       return [];
     }
 
-    if (bed.cabinets.length !== 1) {
-      return null;
-    }
-
-    const [cabinet] = bed.cabinets;
-
     if (bedType.orientation === "vertical") {
-      if (!isTopCabinet(cabinet) || cabinet.type !== "wall-shelf") {
-        return null;
+      const cabinet = bed.cabinets.find(
+        (candidateCabinet) =>
+          isTopCabinet(candidateCabinet) &&
+          candidateCabinet.type === "wall-shelf",
+      );
+
+      if (!cabinet || !isTopCabinet(cabinet)) {
+        return [];
       }
 
       const wallShelf = createSimpleVerticalSideAccessoryConfig(
@@ -2911,55 +2908,43 @@ function getCabinetsForBedTypeChange(
         "left",
       );
 
-      return wallShelf ? [wallShelf] : null;
+      return wallShelf ? [wallShelf] : [];
     }
 
-    if (
-      !isSimpleVerticalSideAccessory(cabinet) ||
-      cabinet.simpleAccessory !== "three-side-shelves"
-    ) {
-      return null;
+    const cabinet = bed.cabinets.find(
+      (candidateCabinet) =>
+        isSimpleVerticalSideAccessory(candidateCabinet) &&
+        candidateCabinet.simpleAccessory === "three-side-shelves",
+    );
+
+    if (!cabinet) {
+      return [];
     }
 
-    return [
-      createTopCabinetConfig(cabinet.id, bedType, "wall-shelf"),
-    ];
+    return [createTopCabinetConfig(cabinet.id, bedType, "wall-shelf")];
   }
 
   if (bedType.size === "simple") {
     if (bedType.orientation === "vertical") {
-      return bed.cabinets.every(isSimpleVerticalSideAccessory)
-        ? bed.cabinets
-        : null;
+      return bed.cabinets.filter(isSimpleVerticalSideAccessory);
     }
 
-    return bed.cabinets.every(
-      (cabinet) =>
+    return bed.cabinets.filter(
+      (cabinet): cabinet is WallBedTopCabinetConfig =>
         isTopCabinet(cabinet) &&
         isSimpleHorizontalOverbedShelfType(cabinet.type),
-    )
-      ? bed.cabinets
-      : null;
+    );
   }
 
-  if (bed.size === "simple" && bed.cabinets.length > 0) {
-    return null;
+  if (bed.size === "simple") {
+    return [];
   }
 
-  return bed.cabinets.some(
+  return bed.cabinets.filter(
     (cabinet) =>
-      isTopCabinet(cabinet) &&
-      !isOverbedTypeAvailableForBed(bedType, cabinet.type),
-  )
-    ? null
-    : bed.cabinets;
-}
-
-function hasCabinetsIncompatibleWithBedType(
-  bed: WallBedConfig,
-  bedType: BedType,
-) {
-  return getCabinetsForBedTypeChange(bed, bedType) === null;
+      !isTopCabinet(cabinet) ||
+      isOverbedTypeAvailableForBed(bedType, cabinet.type),
+  );
 }
 
 function getCabinetSidePlacement(
@@ -3280,10 +3265,6 @@ function findBedTypeChangePlacement(
     targetBed,
     bedType,
   );
-
-  if (!compatibleCabinets) {
-    return null;
-  }
 
   const nextBedType = {
     ...targetBed,
@@ -4055,13 +4036,6 @@ function getBedTypeAvailability(
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ): BedTypeAvailability {
-  if (hasCabinetsIncompatibleWithBedType(targetBed, bedType)) {
-    return {
-      available: false,
-      unavailableReason: "cabinets",
-    };
-  }
-
   const available = canBedFitType(
     beds,
     targetBed,
@@ -5746,10 +5720,6 @@ type WallBedTypeDropdownProps = {
 function getBedTypeUnavailableMessage(
   reason: BedTypeUnavailabilityReason | null,
 ) {
-  if (reason === "cabinets") {
-    return "Delete cabinets first";
-  }
-
   if (reason === "not-implemented") {
     return "Not available yet";
   }
@@ -5800,7 +5770,6 @@ function WallBedTypeDropdown({
     : lastUnavailableSizeIndex;
   const unavailabilityMessages = ([
     "not-implemented",
-    "cabinets",
     "space",
   ] as const).flatMap(
     (reason) => {
