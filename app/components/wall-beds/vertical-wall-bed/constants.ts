@@ -147,10 +147,13 @@ type StandardVerticalWallBedDimensions = ReturnType<
 
 export type VerticalWallBedDimensions = Omit<
   StandardVerticalWallBedDimensions,
-  "cabinet"
+  "cabinet" | "leg"
 > & {
   cabinet: StandardVerticalWallBedDimensions["cabinet"] & {
     wallOffset?: number;
+  };
+  leg: StandardVerticalWallBedDimensions["leg"] & {
+    additionalMountYs?: readonly number[];
   };
 };
 
@@ -159,7 +162,7 @@ export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
     width: scaled(0.9),
     height: scaled(0.15),
     thickness: scaled(0.02),
-    wallGap: scaled(0.35),
+    wallGap: scaled(0.27),
   },
   bedBoard: {
     width: scaled(0.9),
@@ -171,7 +174,7 @@ export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
     width: scaled(0.85),
     length: scaled(0.15),
     thickness: scaled(0.02),
-    insetFromBedEnd: scaled(0.3),
+    insetFromBedEnd: scaled(0.15),
   },
   mattressThickness: scaled(0.2),
 } as const;
@@ -181,6 +184,8 @@ function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
     SIMPLE_VERTICAL_WALL_BED_DESIGN;
   const pivotAxisY = pivotBoard.height;
   const pivotAxisZ = -pivotBoard.thickness / 2;
+  const topLegMountY =
+    bedBoard.length - bedBoard.overlapBelowPivot - footLeg.insetFromBedEnd;
 
   return {
     cabinet: {
@@ -219,6 +224,7 @@ function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
       length: footLeg.length,
       frameEdgeInset: footLeg.insetFromBedEnd,
       mountOffsetZ: footLeg.length / 2,
+      additionalMountYs: [topLegMountY / 2],
     },
     handle: {
       width: 0,

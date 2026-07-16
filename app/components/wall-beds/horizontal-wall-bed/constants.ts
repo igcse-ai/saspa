@@ -102,7 +102,7 @@ export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
     width: scaled(1.9),
     height: scaled(0.15),
     thickness: scaled(0.02),
-    wallGap: scaled(0.35),
+    wallGap: scaled(0.27),
   },
   bedBoard: {
     width: scaled(1.9),

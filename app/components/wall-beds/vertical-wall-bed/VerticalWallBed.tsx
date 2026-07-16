@@ -936,6 +936,7 @@ export function VerticalWallBed({
     (showExtendedMeasurements === false ? "width" : "full");
   const bedFrameEndY = bed.length - bed.pivotOffsetY;
   const legMountY = bedFrameEndY - leg.frameEdgeInset;
+  const simpleLegMountYs = [legMountY, ...(leg.additionalMountYs ?? [])];
 
   if (size === "simple") {
     return (
@@ -974,23 +975,22 @@ export function VerticalWallBed({
           <Mattress dimensions={dimensions} />
           {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
 
-          <mesh
-            castShadow
-            receiveShadow
-            position={[
-              0,
-              bedFrameEndY - leg.frameEdgeInset,
-              leg.length / 2,
-            ]}
-          >
-            <BeveledBoxGeometry
-              args={[leg.width, leg.depth, leg.length]}
-            />
-            <WhiteWoodMaterial
-              roughness={0.66}
-              textureUrl={woodTextureUrl}
-            />
-          </mesh>
+          {simpleLegMountYs.map((mountY) => (
+            <mesh
+              key={`simple-leg-${mountY}`}
+              castShadow
+              receiveShadow
+              position={[0, mountY, leg.length / 2]}
+            >
+              <BeveledBoxGeometry
+                args={[leg.width, leg.depth, leg.length]}
+              />
+              <WhiteWoodMaterial
+                roughness={0.66}
+                textureUrl={woodTextureUrl}
+              />
+            </mesh>
+          ))}
         </group>
       </group>
     );
