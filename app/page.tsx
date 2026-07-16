@@ -32,12 +32,12 @@ const WALL_BED_PRODUCTS = [
   },
   {
     name: "Vertical Simple",
-    price: "60 KWD",
+    price: "70 KWD",
     thumbnailSrc: "/products/vertical-simple/thumbnail.svg",
   },
   {
     name: "Horizontal Simple",
-    price: "60 KWD",
+    price: "70 KWD",
     thumbnailSrc: "/products/horizontal-simple/thumbnail.svg",
   },
 ] as const;

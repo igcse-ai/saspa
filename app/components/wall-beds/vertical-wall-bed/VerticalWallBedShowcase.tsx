@@ -135,7 +135,7 @@ const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
   single: 225,
   twin: 275,
   queen: 330,
-  simple: 275,
+  simple: 70,
 } satisfies Record<VerticalWallBedSize, number>;
 
 type BedOrientation = WallBedOrientation;
@@ -1166,6 +1166,10 @@ function isOverbedTypeAvailableForBed(
   bed: Pick<WallBedConfig, "orientation" | "size">,
   overbedType: HorizontalOverbedCabinetType,
 ) {
+  if (bed.size === "simple") {
+    return false;
+  }
+
   if (overbedType === TOP_WALL_BED_CABINET_OPTION.id) {
     return true;
   }
@@ -1304,9 +1308,23 @@ function removeRecordEntry<TValue>(
 function getWallBedZ(dimensions: WallBedDimensions) {
   return (
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ +
-    dimensions.cabinet.depth / 2 +
-    CABINET_BACK_WALL_GAP
+    getCabinetCenterWallOffset(dimensions)
   );
+}
+
+function getCabinetCenterWallOffset(dimensions: WallBedDimensions) {
+  return (
+    dimensions.cabinet.wallOffset ??
+    dimensions.cabinet.depth / 2 + CABINET_BACK_WALL_GAP
+  );
+}
+
+function getCabinetBackProjection(dimensions: WallBedDimensions) {
+  return getCabinetCenterWallOffset(dimensions) - dimensions.cabinet.depth / 2;
+}
+
+function getCabinetFrontProjection(dimensions: WallBedDimensions) {
+  return getCabinetCenterWallOffset(dimensions) + dimensions.cabinet.depth / 2;
 }
 
 function getOpenBedForegroundZ(
@@ -1325,11 +1343,10 @@ function getOpenBedForegroundZ(
 }
 
 function getBedFootprintProjection(dimensions: WallBedDimensions) {
-  const { bed, cabinet, hinge } = dimensions;
+  const { bed, hinge } = dimensions;
 
   return (
-    cabinet.depth / 2 +
-    CABINET_BACK_WALL_GAP +
+    getCabinetCenterWallOffset(dimensions) +
     hinge.z +
     bed.length -
     bed.pivotOffsetY
@@ -1340,13 +1357,13 @@ function getBedRequiredProjection(dimensions: WallBedDimensions) {
   return getBedFootprintProjection(dimensions) + BED_ROOM_PROJECTION_CLEARANCE;
 }
 
-function getBedTypeDimensions(bedType: BedType) {
+function getBedTypeDimensions(bedType: BedType): WallBedDimensions {
   return bedType.orientation === "horizontal"
     ? HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bedType.size]
     : VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bedType.size];
 }
 
-function getBedDimensions(bed: WallBedConfig) {
+function getBedDimensions(bed: WallBedConfig): WallBedDimensions {
   return getBedTypeDimensions(bed);
 }
 
@@ -1508,6 +1525,10 @@ function createCabinetAddOns(
   showNames: boolean,
   woodTextureUrl: string,
 ): VerticalWallBedAddOn[] {
+  if (bed.size === "simple") {
+    return [];
+  }
+
   const sideCabinetAddOns: VerticalWallBedAddOn[] = getPositionedCabinets(
     bed,
   ).map(
@@ -1684,7 +1705,7 @@ function getWallBedTransform(
   dimensions: WallBedDimensions,
   roomDimensions: WallBedRoomDimensions,
 ): WallBedTransform {
-  const cabinetWallOffset = dimensions.cabinet.depth / 2 + CABINET_BACK_WALL_GAP;
+  const cabinetWallOffset = getCabinetCenterWallOffset(dimensions);
   const wallOffset = getPhysicalBedCenter(bed);
   const roomCenterZ =
     WALL_BED_SCENE_LAYOUT.wallSurfaceZ + roomDimensions.depth / 2;
@@ -2326,6 +2347,10 @@ function getCabinetAdditionPlacement(
   overbedType: HorizontalOverbedCabinetType =
     TOP_WALL_BED_CABINET_OPTION.id,
 ) {
+  if (targetBed.size === "simple") {
+    return null;
+  }
+
   if (
     placement === "top" &&
     (targetBed.cabinets.some(isTopCabinet) ||
@@ -2439,6 +2464,10 @@ function hasCabinetsIncompatibleWithBedType(
   bed: WallBedConfig,
   bedType: BedType,
 ) {
+  if (bedType.size === "simple") {
+    return bed.cabinets.length > 0;
+  }
+
   return bed.cabinets.some(
     (cabinet) =>
       isTopCabinet(cabinet) &&
@@ -2732,10 +2761,7 @@ function findBedTypeChangePlacement(
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  if (
-    bedType.size === "simple" ||
-    hasCabinetsIncompatibleWithBedType(targetBed, bedType)
-  ) {
+  if (hasCabinetsIncompatibleWithBedType(targetBed, bedType)) {
     return null;
   }
 
@@ -3509,13 +3535,6 @@ function getBedTypeAvailability(
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ): BedTypeAvailability {
-  if (bedType.size === "simple") {
-    return {
-      available: false,
-      unavailableReason: "not-implemented",
-    };
-  }
-
   if (hasCabinetsIncompatibleWithBedType(targetBed, bedType)) {
     return {
       available: false,
@@ -5228,7 +5247,11 @@ function WallBedTypeDropdown({
   const unavailableMessageEndIndex = hasSeparatedUnavailableSizes
     ? VERTICAL_WALL_BED_SIZE_OPTIONS.length - 1
     : lastUnavailableSizeIndex;
-  const unavailabilityMessages = (["cabinets", "space"] as const).flatMap(
+  const unavailabilityMessages = ([
+    "not-implemented",
+    "cabinets",
+    "space",
+  ] as const).flatMap(
     (reason) => {
       const hasUnavailableSize = VERTICAL_WALL_BED_SIZE_OPTIONS.some(
         (option) =>
@@ -7127,17 +7150,19 @@ function BedControlCard({
         />
       ) : null}
 
-      <AddCabinetDropdown
-        bed={bed}
-        bedName={bed.name}
-        onAddCabinet={(cabinetType, placement, overbedType) =>
-          onAddCabinet(bed.id, cabinetType, placement, overbedType)
-        }
-        onOpenChange={setIsCabinetDropdownOpen}
-        overbedAvailability={overbedAdditionAvailability}
-        placementAvailabilityByType={cabinetPlacementAvailabilityByType}
-        thumbnails={thumbnails.cabinets}
-      />
+      {bed.size === "simple" ? null : (
+        <AddCabinetDropdown
+          bed={bed}
+          bedName={bed.name}
+          onAddCabinet={(cabinetType, placement, overbedType) =>
+            onAddCabinet(bed.id, cabinetType, placement, overbedType)
+          }
+          onOpenChange={setIsCabinetDropdownOpen}
+          overbedAvailability={overbedAdditionAvailability}
+          placementAvailabilityByType={cabinetPlacementAvailabilityByType}
+          thumbnails={thumbnails.cabinets}
+        />
+      )}
     </article>
   );
 }
@@ -7557,6 +7582,15 @@ function getBuildReceiptBedTint(
 function getBedMeasurementProjection(dimensions: WallBedDimensions) {
   const { bed, cabinet, hinge } = dimensions;
 
+  if (cabinet.wallOffset !== undefined) {
+    return (
+      cabinet.wallOffset +
+      hinge.z +
+      bed.length -
+      bed.pivotOffsetY
+    );
+  }
+
   return hinge.z + bed.length - bed.pivotOffsetY + cabinet.depth / 2;
 }
 
@@ -7715,9 +7749,14 @@ function createBuildReceiptPlanRects(
 
   beds.forEach((bed, index) => {
     const dimensions = getBedDimensions(bed);
-    const cabinetDepth = dimensions.cabinet.depth;
-    const cabinetFrontProjection =
-      CABINET_BACK_WALL_GAP + cabinetDepth;
+    const cabinetBackProjection = getCabinetBackProjection(dimensions);
+    const cabinetFrontProjection = getCabinetFrontProjection(dimensions);
+    const openBedBackProjection =
+      dimensions.cabinet.wallOffset === undefined
+        ? cabinetFrontProjection
+        : getCabinetCenterWallOffset(dimensions) +
+          dimensions.hinge.z -
+          dimensions.bed.pivotOffsetY;
     const bedCabinetHalfWidth = dimensions.cabinet.width / 2;
     const bedHalfWidth = dimensions.bed.width / 2;
     const projection = getBedFootprintProjection(dimensions);
@@ -7735,7 +7774,7 @@ function createBuildReceiptPlanRects(
         `${bed.id}-cabinet`,
         roomRight - cabinetFrontProjection,
         bedCenterZ - bedCabinetHalfWidth,
-        roomRight - CABINET_BACK_WALL_GAP,
+        roomRight - cabinetBackProjection,
         bedCenterZ + bedCabinetHalfWidth,
         {
           fill: cabinetFill,
@@ -7751,7 +7790,7 @@ function createBuildReceiptPlanRects(
             `cabinet-${cabinet.id}`,
             roomRight - cabinetFrontProjection,
             cabinetCenterZ - width / 2,
-            roomRight - CABINET_BACK_WALL_GAP,
+            roomRight - cabinetBackProjection,
             cabinetCenterZ + width / 2,
             { fill: cabinetFill, fitLabel: true, label: cabinet.name },
           );
@@ -7769,7 +7808,7 @@ function createBuildReceiptPlanRects(
         `${bed.id}-bed`,
         roomRight - projection,
         bedCenterZ - bedHalfWidth,
-        roomRight - cabinetFrontProjection,
+        roomRight - openBedBackProjection,
         bedCenterZ + bedHalfWidth,
         { fill: "transparent" },
       );
@@ -7790,7 +7829,7 @@ function createBuildReceiptPlanRects(
       const bedCenterZ = roomCenterZ - physicalBedOffset;
       const bedCabinetRect = createPlanRect(
         `${bed.id}-cabinet`,
-        roomLeft + CABINET_BACK_WALL_GAP,
+        roomLeft + cabinetBackProjection,
         bedCenterZ - bedCabinetHalfWidth,
         roomLeft + cabinetFrontProjection,
         bedCenterZ + bedCabinetHalfWidth,
@@ -7806,7 +7845,7 @@ function createBuildReceiptPlanRects(
 
           return createPlanRect(
             `cabinet-${cabinet.id}`,
-            roomLeft + CABINET_BACK_WALL_GAP,
+            roomLeft + cabinetBackProjection,
             cabinetCenterZ - width / 2,
             roomLeft + cabinetFrontProjection,
             cabinetCenterZ + width / 2,
@@ -7824,7 +7863,7 @@ function createBuildReceiptPlanRects(
 
       const bedRect = createPlanRect(
         `${bed.id}-bed`,
-        roomLeft + cabinetFrontProjection,
+        roomLeft + openBedBackProjection,
         bedCenterZ - bedHalfWidth,
         roomLeft + projection,
         bedCenterZ + bedHalfWidth,
@@ -7847,7 +7886,7 @@ function createBuildReceiptPlanRects(
     const bedCabinetRect = createPlanRect(
       `${bed.id}-cabinet`,
       bedCenterX - bedCabinetHalfWidth,
-      WALL_BED_SCENE_LAYOUT.wallSurfaceZ + CABINET_BACK_WALL_GAP,
+      WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetBackProjection,
       bedCenterX + bedCabinetHalfWidth,
       WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetFrontProjection,
       {
@@ -7863,7 +7902,7 @@ function createBuildReceiptPlanRects(
         return createPlanRect(
           `cabinet-${cabinet.id}`,
           cabinetCenterX - width / 2,
-          WALL_BED_SCENE_LAYOUT.wallSurfaceZ + CABINET_BACK_WALL_GAP,
+          WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetBackProjection,
           cabinetCenterX + width / 2,
           WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetFrontProjection,
           { fill: cabinetFill, fitLabel: true, label: cabinet.name },
@@ -7881,7 +7920,7 @@ function createBuildReceiptPlanRects(
     const bedRect = createPlanRect(
       `${bed.id}-bed`,
       bedCenterX - bedHalfWidth,
-      WALL_BED_SCENE_LAYOUT.wallSurfaceZ + cabinetFrontProjection,
+      WALL_BED_SCENE_LAYOUT.wallSurfaceZ + openBedBackProjection,
       bedCenterX + bedHalfWidth,
       WALL_BED_SCENE_LAYOUT.wallSurfaceZ + projection,
       { fill: "transparent" },

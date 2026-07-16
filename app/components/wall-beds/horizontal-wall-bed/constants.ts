@@ -97,13 +97,94 @@ function createHorizontalWallBedDimensions(
   };
 }
 
+export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
+  pivotBoard: {
+    width: scaled(1.9),
+    height: scaled(0.15),
+    thickness: scaled(0.02),
+    wallGap: scaled(0.35),
+  },
+  bedBoard: {
+    width: scaled(1.9),
+    length: scaled(0.9),
+    thickness: scaled(0.02),
+    overlapBelowPivot: scaled(0.05),
+  },
+  footLeg: {
+    width: scaled(1.8),
+    length: scaled(0.15),
+    thickness: scaled(0.02),
+    insetFromBedEnd: scaled(0.15),
+  },
+  mattressThickness: scaled(0.2),
+} as const;
+
+function createSimpleHorizontalWallBedDimensions(): HorizontalWallBedDimensions {
+  const { bedBoard, footLeg, mattressThickness, pivotBoard } =
+    SIMPLE_HORIZONTAL_WALL_BED_DESIGN;
+  const pivotAxisY = pivotBoard.height;
+  const pivotAxisZ = -pivotBoard.thickness / 2;
+
+  return {
+    cabinet: {
+      width: pivotBoard.width,
+      height:
+        pivotAxisY + bedBoard.length - bedBoard.overlapBelowPivot,
+      depth: pivotBoard.thickness,
+      rail: pivotBoard.thickness,
+      baseHeight: pivotBoard.height,
+      backPlankHeight: pivotBoard.height,
+      backPlankDepth: pivotBoard.thickness,
+      backPlankOrientation: "horizontal",
+      backPlankY: pivotBoard.height / 2,
+      wallOffset: pivotBoard.wallGap + pivotBoard.thickness / 2,
+    },
+    hinge: {
+      y: pivotAxisY,
+      z: pivotAxisZ,
+    },
+    bed: {
+      width: bedBoard.width,
+      length: bedBoard.length,
+      pivotOffsetY: bedBoard.overlapBelowPivot,
+      panelThickness: bedBoard.thickness,
+      panelCenterZ: -bedBoard.thickness / 2,
+      supportThickness: footLeg.thickness,
+      sideRailWidth: 0,
+      footRailHeight: 0,
+      mattressGap: 0,
+      mattressThickness,
+      mattressDrop: 0,
+    },
+    leg: {
+      width: footLeg.width,
+      depth: footLeg.thickness,
+      length: footLeg.length,
+      frameEdgeInset: footLeg.insetFromBedEnd,
+      mountOffsetZ: footLeg.length / 2,
+    },
+    handle: {
+      width: 0,
+      height: 0,
+      depth: 0,
+      barRadius: 0,
+      postRadius: 0,
+      postInsetX: 0,
+      yFromBedEnd: 0,
+    },
+  };
+}
+
+export const SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS =
+  createSimpleHorizontalWallBedDimensions();
+
 export const DEFAULT_HORIZONTAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
 
 export const HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE = {
   single: createHorizontalWallBedDimensions(104, 109),
   twin: createHorizontalWallBedDimensions(134, 139),
   queen: createHorizontalWallBedDimensions(174, 179),
-  simple: createHorizontalWallBedDimensions(134, 139),
+  simple: SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS,
 } satisfies Record<VerticalWallBedSize, HorizontalWallBedDimensions>;
 
 export const HORIZONTAL_WALL_BED_DIMENSIONS =

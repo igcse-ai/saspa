@@ -837,6 +837,73 @@ function MeasurementGuides({
   );
 }
 
+function SimpleMeasurementGuides({
+  dimensions,
+  measurementMode,
+}: MeasurementGuidesProps) {
+  const { bed, cabinet, hinge } = dimensions;
+  const wallOffset = cabinet.wallOffset ?? 0;
+  const wallZ = -wallOffset;
+  const bedExtensionFromPivot = bed.length - bed.pivotOffsetY;
+  const totalProjection = wallOffset + hinge.z + bedExtensionFromPivot;
+  const guideZ = cabinet.depth / 2 + 0.012;
+  const showHeightMeasurement =
+    measurementMode === "full" || measurementMode === "height";
+  const showProjectionMeasurement = measurementMode === "full";
+  const showWidthMeasurement =
+    measurementMode === "full" || measurementMode === "width";
+
+  return (
+    <group>
+      {showWidthMeasurement ? (
+        <CabinetMeasurementGuide
+          axis="x"
+          length={cabinet.width}
+          linePosition={[0, cabinet.height, guideZ]}
+          labelPosition={[0, cabinet.height - 0.11, guideZ + 0.026]}
+        />
+      ) : null}
+
+      {showHeightMeasurement ? (
+        <CabinetMeasurementGuide
+          axis="y"
+          length={cabinet.height}
+          linePosition={[-cabinet.width / 2, cabinet.height / 2, guideZ]}
+          labelPosition={[
+            -cabinet.width / 2 + 0.15,
+            cabinet.height / 2,
+            guideZ + 0.026,
+          ]}
+        />
+      ) : null}
+
+      {showProjectionMeasurement ? (
+        <>
+          <MeasurementLine
+            axis="z"
+            color={MEASUREMENT_COLORS.projection}
+            length={totalProjection}
+            position={[
+              cabinet.width / 2,
+              0.012,
+              wallZ + totalProjection / 2,
+            ]}
+          />
+          <MeasurementLabel
+            color={MEASUREMENT_COLORS.projection}
+            position={[
+              cabinet.width / 2 - 0.24,
+              0.13,
+              wallZ + totalProjection / 2,
+            ]}
+            text={formatMeasurementCentimeters(totalProjection)}
+          />
+        </>
+      ) : null}
+    </group>
+  );
+}
+
 export function VerticalWallBed({
   isOpen,
   dimensions = VERTICAL_WALL_BED_DIMENSIONS,
@@ -869,6 +936,65 @@ export function VerticalWallBed({
     (showExtendedMeasurements === false ? "width" : "full");
   const bedFrameEndY = bed.length - bed.pivotOffsetY;
   const legMountY = bedFrameEndY - leg.frameEdgeInset;
+
+  if (size === "simple") {
+    return (
+      <group>
+        <mesh
+          castShadow
+          receiveShadow
+          position={[0, dimensions.cabinet.baseHeight / 2, 0]}
+        >
+          <BeveledBoxGeometry
+            args={[
+              dimensions.cabinet.width,
+              dimensions.cabinet.baseHeight,
+              dimensions.cabinet.depth,
+            ]}
+          />
+          <WhiteWoodMaterial
+            roughness={0.7}
+            textureUrl={woodTextureUrl}
+          />
+        </mesh>
+
+        {showMeasurements ? (
+          <SimpleMeasurementGuides
+            dimensions={dimensions}
+            measurementMode={resolvedMeasurementMode}
+          />
+        ) : null}
+
+        <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
+          <BedFrame
+            dimensions={dimensions}
+            size={size}
+            woodTextureUrl={woodTextureUrl}
+          />
+          <Mattress dimensions={dimensions} />
+          {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
+
+          <mesh
+            castShadow
+            receiveShadow
+            position={[
+              0,
+              bedFrameEndY - leg.frameEdgeInset,
+              leg.length / 2,
+            ]}
+          >
+            <BeveledBoxGeometry
+              args={[leg.width, leg.depth, leg.length]}
+            />
+            <WhiteWoodMaterial
+              roughness={0.66}
+              textureUrl={woodTextureUrl}
+            />
+          </mesh>
+        </group>
+      </group>
+    );
+  }
 
   return (
     <group>
