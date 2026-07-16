@@ -1692,11 +1692,17 @@ function getBedMeasurementMode(
   bed: WallBedConfig,
   beds: WallBedConfig[],
 ): BedMeasurementMode {
-  const firstBedOfType = beds.find(
-    (candidateBed) => candidateBed.orientation === bed.orientation,
+  if (bed.size === "simple") {
+    return "full";
+  }
+
+  const firstStandardBedOfOrientation = beds.find(
+    (candidateBed) =>
+      candidateBed.orientation === bed.orientation &&
+      candidateBed.size !== "simple",
   );
 
-  if (firstBedOfType?.id === bed.id) {
+  if (firstStandardBedOfOrientation?.id === bed.id) {
     return "full";
   }
 
@@ -5681,22 +5687,19 @@ function SwapIcon() {
   );
 }
 
-type ThumbnailHangingRailProps = {
-  baseRadius: number;
+type ThumbnailClothesHangerProps = {
   drop: number;
   left: number;
   right: number;
   top: number;
 };
 
-function ThumbnailHangingRail({
-  baseRadius,
+function ThumbnailClothesHanger({
   drop,
   left,
   right,
   top,
-}: ThumbnailHangingRailProps) {
-  const bendWidth = Math.min((right - left) * 0.14, drop * 0.6);
+}: ThumbnailClothesHangerProps) {
   const centerX = (left + right) / 2;
   const hangerHalfWidth = Math.min((right - left) * 0.36, 5.6);
   const railY = top + drop;
@@ -5706,12 +5709,6 @@ function ThumbnailHangingRail({
 
   return (
     <>
-      <path
-        d={`M${left} ${top}C${left} ${top + drop * 0.72} ${left + bendWidth * 0.28} ${railY} ${left + bendWidth} ${railY}H${right - bendWidth}C${right - bendWidth * 0.28} ${railY} ${right} ${top + drop * 0.72} ${right} ${top}`}
-        strokeWidth="0.9"
-      />
-      <circle cx={left} cy={top} r={baseRadius} fill="currentColor" stroke="none" />
-      <circle cx={right} cy={top} r={baseRadius} fill="currentColor" stroke="none" />
       <path
         d={`M${centerX} ${hangerNeckY}C${centerX + 0.12} ${hangerNeckY - 0.58} ${centerX + 1.4} ${hangerRailY + 0.32} ${centerX + 1.4} ${hangerRailY - 0.55}C${centerX + 1.4} ${hangerRailY - 1.5} ${centerX + 0.66} ${hangerRailY - 2} ${centerX - 0.14} ${hangerRailY - 2}C${centerX - 0.94} ${hangerRailY - 2} ${centerX - 1.42} ${hangerRailY - 1.45} ${centerX - 1.42} ${hangerRailY - 0.78}V${hangerRailY + 0.55}`}
         strokeWidth="0.65"
@@ -5741,8 +5738,7 @@ function SideCabinetOptionIcon({ type }: { type: CabinetOptionId }) {
         <path d="M8 11.8h24M8 20.6h24M8 29.4h24M8 38.2h24" />
       ) : (
         <>
-          <ThumbnailHangingRail
-            baseRadius={0.65}
+          <ThumbnailClothesHanger
             drop={3.4}
             left={12.5}
             right={27.5}
@@ -5847,8 +5843,7 @@ function OverbedOptionIcon({
         <>
           {verticalDividers(2)}
           {horizontalDividers(3, frameX, frameX + frameWidth / 2)}
-          <ThumbnailHangingRail
-            baseRadius={Math.min(0.65, frameHeight * 0.045)}
+          <ThumbnailClothesHanger
             drop={Math.min(3.4, frameHeight * 0.2)}
             left={frameX + frameWidth * 0.57}
             right={frameX + frameWidth * 0.93}

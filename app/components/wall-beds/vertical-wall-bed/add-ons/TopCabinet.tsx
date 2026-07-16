@@ -292,7 +292,6 @@ export function TopCabinet({
               -splitSectionInteriorWidth * 0.23,
               splitSectionInteriorWidth * 0.23,
             ]}
-            barWidth={splitSectionInteriorWidth}
             cabinetDepth={cabinet.depth - backThickness}
             position={[
               splitRightSectionCenterX,

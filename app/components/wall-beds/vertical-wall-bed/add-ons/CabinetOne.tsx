@@ -39,15 +39,30 @@ export const HANGING_RAIL_DROP_FROM_CABINET_CEILING = 0.05;
 const HANGING_RAIL_TUBE_RADIUS = 0.007;
 const HANGING_RAIL_END_INSET = 0.045;
 const HANGING_RAIL_SIDE_INSET = 0.025;
-const HANGING_RAIL_BASE_RADIUS = 0.016;
+const HANGING_RAIL_BASE_RADIUS = 0.014;
 const HANGING_RAIL_BASE_HEIGHT = 0.003;
 const WIDE_HANGER_X_OFFSET_RATIO = 0.225;
 const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
 const CLOTHES_HANGER_HEIGHT_SCALE = 0.19 / 0.17;
 const CLOTHES_HANGER_TUBE_RADIUS = 0.003;
 const CLOTHES_HANGER_DROP_BELOW_RAIL =
-  0.027 * CLOTHES_HANGER_HEIGHT_SCALE;
-const CLOTHES_HANGER_ROTATION_Y = THREE.MathUtils.degToRad(300);
+  0.0306 * CLOTHES_HANGER_HEIGHT_SCALE;
+const CLOTHES_HANGER_BASE_ROTATION_Y = THREE.MathUtils.degToRad(180);
+const CLOTHES_HANGER_ROTATION_VARIATION_DEGREES = 3;
+const getClothesHangerRotationY = (seed: number) => {
+  const randomValue = Math.sin(seed) * 43758.5453;
+  const normalizedValue = randomValue - Math.floor(randomValue);
+  const rotationVariation = THREE.MathUtils.lerp(
+    -CLOTHES_HANGER_ROTATION_VARIATION_DEGREES,
+    CLOTHES_HANGER_ROTATION_VARIATION_DEGREES,
+    normalizedValue,
+  );
+
+  return (
+    CLOTHES_HANGER_BASE_ROTATION_Y +
+    THREE.MathUtils.degToRad(rotationVariation)
+  );
+};
 const createClothesHangerPoint = (x: number, y: number) =>
   new THREE.Vector3(
     x * CLOTHES_HANGER_WIDTH_SCALE,
@@ -159,13 +174,15 @@ function CabinetPanel({
 
 type CabinetClothesHangerProps = {
   position: readonly [number, number, number];
+  rotationY: number;
 };
 
 function CabinetClothesHanger({
   position,
+  rotationY,
 }: CabinetClothesHangerProps) {
   return (
-    <group position={position} rotation={[0, CLOTHES_HANGER_ROTATION_Y, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]}>
       <mesh castShadow receiveShadow>
         <tubeGeometry
           args={[
@@ -204,68 +221,66 @@ function CabinetClothesHanger({
 
 type CabinetHangingRailProps = {
   hangerXs: readonly number[];
-  barWidth: number;
   cabinetDepth: number;
   position: readonly [number, number, number];
 };
 
 export function CabinetHangingRail({
   hangerXs,
-  barWidth,
   cabinetDepth,
   position,
 }: CabinetHangingRailProps) {
-  const railHalfWidth = Math.max(
+  const railHalfDepth = Math.max(
     HANGING_RAIL_TUBE_RADIUS * 2,
-    barWidth / 2 - HANGING_RAIL_TUBE_RADIUS - HANGING_RAIL_SIDE_INSET,
+    cabinetDepth / 2 - HANGING_RAIL_TUBE_RADIUS - HANGING_RAIL_SIDE_INSET,
   );
   const railCurve = useMemo(() => {
     const curve = new THREE.CurvePath<THREE.Vector3>();
     const endInset = Math.min(
       HANGING_RAIL_END_INSET,
-      railHalfWidth * 0.3,
+      railHalfDepth * 0.3,
     );
-    const leftTop = new THREE.Vector3(
-      -railHalfWidth,
-      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+    const backTop = new THREE.Vector3(
       0,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      -railHalfDepth,
     );
-    const leftRail = new THREE.Vector3(-railHalfWidth + endInset, 0, 0);
-    const rightRail = new THREE.Vector3(railHalfWidth - endInset, 0, 0);
-    const rightTop = new THREE.Vector3(
-      railHalfWidth,
-      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+    const backRail = new THREE.Vector3(0, 0, -railHalfDepth + endInset);
+    const frontRail = new THREE.Vector3(0, 0, railHalfDepth - endInset);
+    const frontTop = new THREE.Vector3(
       0,
+      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
+      railHalfDepth,
     );
 
     curve.add(
       new THREE.CubicBezierCurve3(
-        leftTop,
+        backTop,
         new THREE.Vector3(
-          -railHalfWidth,
-          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
           0,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          -railHalfDepth,
         ),
-        new THREE.Vector3(-railHalfWidth + endInset * 0.32, 0, 0),
-        leftRail,
+        new THREE.Vector3(0, 0, -railHalfDepth + endInset * 0.32),
+        backRail,
       ),
     );
-    curve.add(new THREE.LineCurve3(leftRail, rightRail));
+    curve.add(new THREE.LineCurve3(backRail, frontRail));
     curve.add(
       new THREE.CubicBezierCurve3(
-        rightRail,
-        new THREE.Vector3(railHalfWidth - endInset * 0.32, 0, 0),
+        frontRail,
+        new THREE.Vector3(0, 0, railHalfDepth - endInset * 0.32),
         new THREE.Vector3(
-          railHalfWidth,
-          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
           0,
+          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
+          railHalfDepth,
         ),
-        rightTop,
+        frontTop,
       ),
     );
 
     return curve;
-  }, [railHalfWidth]);
+  }, [railHalfDepth]);
   const centeredPosition = [
     position[0],
     position[1],
@@ -274,59 +289,66 @@ export function CabinetHangingRail({
 
   return (
     <group position={centeredPosition}>
-      <mesh castShadow receiveShadow>
-        <tubeGeometry
-          args={[
-            railCurve,
-            128,
-            HANGING_RAIL_TUBE_RADIUS,
-            16,
-            false,
-          ]}
-        />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.handle}
-          metalness={0.72}
-          roughness={0.24}
-        />
-      </mesh>
-
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`hanging-rail-base-${side}`}
-          castShadow
-          receiveShadow
-          position={[
-            side * railHalfWidth,
-            HANGING_RAIL_DROP_FROM_CABINET_CEILING -
-              HANGING_RAIL_BASE_HEIGHT / 2,
-            0,
-          ]}
-        >
-          <cylinderGeometry
-            args={[
-              HANGING_RAIL_BASE_RADIUS,
-              HANGING_RAIL_BASE_RADIUS,
-              HANGING_RAIL_BASE_HEIGHT,
-              32,
-            ]}
-          />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.handle}
-            metalness={0.72}
-            roughness={0.24}
-          />
-        </mesh>
-      ))}
-
       {hangerXs.map((hangerX, index) => (
-        <group key={`hanging-rail-clothes-hanger-${index}`}>
+        <group
+          key={`hanging-rail-clothes-hanger-${index}`}
+          position={[hangerX, 0, 0]}
+        >
+          <mesh castShadow receiveShadow>
+            <tubeGeometry
+              args={[
+                railCurve,
+                128,
+                HANGING_RAIL_TUBE_RADIUS,
+                16,
+                false,
+              ]}
+            />
+            <meshStandardMaterial
+              color={VERTICAL_WALL_BED_COLORS.handle}
+              metalness={0.72}
+              roughness={0.24}
+            />
+          </mesh>
+
+          {[-1, 1].map((side) => (
+            <mesh
+              key={`hanging-rail-base-${side}`}
+              castShadow
+              receiveShadow
+              position={[
+                0,
+                HANGING_RAIL_DROP_FROM_CABINET_CEILING -
+                  HANGING_RAIL_BASE_HEIGHT / 2,
+                side * railHalfDepth,
+              ]}
+            >
+              <cylinderGeometry
+                args={[
+                  HANGING_RAIL_BASE_RADIUS,
+                  HANGING_RAIL_BASE_RADIUS,
+                  HANGING_RAIL_BASE_HEIGHT,
+                  32,
+                ]}
+              />
+              <meshStandardMaterial
+                color={VERTICAL_WALL_BED_COLORS.handle}
+                metalness={0.72}
+                roughness={0.24}
+              />
+            </mesh>
+          ))}
+
           <CabinetClothesHanger
             position={[
-              hangerX,
+              0,
               -CLOTHES_HANGER_DROP_BELOW_RAIL,
               0,
             ]}
+            rotationY={getClothesHangerRotationY(
+              (index + 1) * 12.9898 +
+                (position[0] + hangerX) * 78.233,
+            )}
           />
         </group>
       ))}
@@ -489,7 +511,6 @@ export function Cabinet({
       {hangerXs.length > 0 ? (
         <CabinetHangingRail
           hangerXs={hangerXs}
-          barWidth={shelfWidth}
           cabinetDepth={cabinet.depth - backThickness}
           position={[0, hangerY, hangerBackZ]}
         />
