@@ -32,6 +32,7 @@ import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE,
   VERTICAL_WALL_BED_SIZE_OPTIONS,
+  VERTICAL_TOP_WALL_BED_CABINET_LABEL,
   WALL_BED_CABINET_OPTIONS,
   WALL_BED_ORIENTATION_OPTIONS,
   type WallBedCabinetPlacement,
@@ -1149,7 +1150,17 @@ function getOverbedOption(overbedType: HorizontalOverbedCabinetType) {
   );
 }
 
-function getOverbedLabel(overbedType: HorizontalOverbedCabinetType) {
+function getOverbedLabel(
+  overbedType: HorizontalOverbedCabinetType,
+  bed: Pick<WallBedConfig, "orientation">,
+) {
+  if (
+    overbedType === TOP_WALL_BED_CABINET_OPTION.id &&
+    bed.orientation === "vertical"
+  ) {
+    return VERTICAL_TOP_WALL_BED_CABINET_LABEL;
+  }
+
   return getOverbedOption(overbedType)?.label ??
     TOP_WALL_BED_CABINET_OPTION.label;
 }
@@ -1251,17 +1262,18 @@ function renameCabinets(beds: WallBedConfig[]) {
   });
 
   beds
-    .flatMap((bed) => bed.cabinets)
-    .filter(isTopCabinet)
+    .flatMap((bed) =>
+      bed.cabinets.filter(isTopCabinet).map((cabinet) => ({ bed, cabinet })),
+    )
     .slice()
-    .sort((first, second) => first.id - second.id)
-    .forEach((cabinet) => {
+    .sort((first, second) => first.cabinet.id - second.cabinet.id)
+    .forEach(({ bed, cabinet }) => {
       const count = (overbedCountByType.get(cabinet.type) ?? 0) + 1;
 
       overbedCountByType.set(cabinet.type, count);
       overbedNameById.set(
         cabinet.id,
-        `${getOverbedLabel(cabinet.type)} ${count}`,
+        `${getOverbedLabel(cabinet.type, bed)} ${count}`,
       );
     });
 
@@ -1273,7 +1285,7 @@ function renameCabinets(beds: WallBedConfig[]) {
           ...cabinet,
           name:
             overbedNameById.get(cabinet.id) ??
-            getOverbedLabel(cabinet.type),
+            getOverbedLabel(cabinet.type, bed),
         };
       }
 
@@ -2331,7 +2343,7 @@ function createTopCabinetConfig(
     ),
     doorStyle: "none",
     id,
-    name: getOverbedLabel(overbedType),
+    name: getOverbedLabel(overbedType, bed),
     placement: "top",
     type: overbedType,
   };
@@ -2617,7 +2629,7 @@ function getOverbedSwapPlacement(
               overbedType === "bookshelf-overbed"
                 ? "none"
                 : candidateCabinet.doorStyle,
-            name: getOverbedLabel(overbedType),
+            name: getOverbedLabel(overbedType, targetBed),
             type: overbedType,
           }
         : candidateCabinet,
@@ -5891,6 +5903,10 @@ function AddCabinetDropdown({
     placementAvailabilityByType,
   ).some((availability) => availability.left || availability.right);
   const overbedOptions = getOverbedOptions(bed);
+  const overbedCategoryLabel = getOverbedLabel(
+    TOP_WALL_BED_CABINET_OPTION.id,
+    bed,
+  );
   const overbedCabinetAvailable = overbedOptions.some(
     (option) => overbedAvailability[option.id],
   );
@@ -5913,7 +5929,7 @@ function AddCabinetDropdown({
         ? `Add ${selectedCabinetLabel}`
         : "Insufficient space"
       : selectedOverbedType && canAddSelectedCabinet
-        ? `Add ${getOverbedLabel(selectedOverbedType)}`
+        ? `Add ${getOverbedLabel(selectedOverbedType, bed)}`
         : selectedOverbedType
           ? "Insufficient ceiling height"
           : "Add cabinet";
@@ -6031,10 +6047,10 @@ function AddCabinetDropdown({
                 },
                 {
                   id: "overbed",
-                  label: "Overbed cabinet",
+                  label: overbedCategoryLabel,
                   disabled: !overbedCabinetAvailable,
                   disabledDescription:
-                    "Overbed cabinet already added or insufficient ceiling height",
+                    `${overbedCategoryLabel} already added or insufficient ceiling height`,
                 },
               ]}
               onChange={(category) => {
@@ -6073,7 +6089,9 @@ function AddCabinetDropdown({
                           disabled={!isAvailable}
                           onClick={() => {
                             setSelectedCabinetId(option.id);
-                            setCabinetPlacement("left");
+                            setCabinetPlacement(
+                              (currentPlacement) => currentPlacement ?? "left",
+                            );
                           }}
                         >
                           <span
@@ -6097,6 +6115,7 @@ function AddCabinetDropdown({
                   : overbedOptions.map((option) => {
                       const isSelected = option.id === selectedOverbedType;
                       const isAvailable = overbedAvailability[option.id];
+                      const optionLabel = getOverbedLabel(option.id, bed);
                       const unavailableDescription =
                         "Insufficient ceiling height";
                       return (
@@ -6113,7 +6132,7 @@ function AddCabinetDropdown({
                               : undefined
                           }
                           type="button"
-                          aria-label={`${option.label}${
+                          aria-label={`${optionLabel}${
                             isAvailable ? "" : `. ${unavailableDescription}`
                           }`}
                           aria-pressed={isSelected}
@@ -6126,7 +6145,7 @@ function AddCabinetDropdown({
                             <OverbedOptionIcon bed={bed} type={option.id} />
                           </span>
                           <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
-                            {option.label}
+                            {optionLabel}
                           </span>
                           {!isAvailable ? (
                             <span className="mt-1 block text-center font-sans text-[0.56rem] font-semibold leading-tight text-[#8a655d]">
@@ -8987,7 +9006,7 @@ export function VerticalWallBedShowcase() {
       return false;
     }
 
-    setBeds(placement.beds);
+    setBeds(renameCabinets(placement.beds));
     setCameraZoomResetKey((currentKey) => currentKey + 1);
     setOffsetInputErrors((currentErrors) =>
       removeRecordEntry(currentErrors, bedId),
