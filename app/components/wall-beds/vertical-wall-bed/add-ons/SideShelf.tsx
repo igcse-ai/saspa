@@ -22,6 +22,7 @@ type SideShelfPlacement = Exclude<WallBedCabinetPlacement, "top">;
 
 export const SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO = 1;
 export const SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP = 0.1;
+export const SIMPLE_VERTICAL_WALL_HANGER_BED_GAP = 0.15;
 export const SIMPLE_VERTICAL_WALL_HANGER_WIDTH = 0.45;
 const SIMPLE_VERTICAL_HANGER_POLE_WIDTH = 0.022;
 const SIMPLE_VERTICAL_HANGER_POLE_HEIGHT = 0.009;
@@ -62,7 +63,6 @@ export function SideShelf({
   const {
     hangerPoleLength,
     shelfClearGap,
-    shelfCount,
     shelfDepth,
     shelfThickness,
     supportPoleBevelRadius,
@@ -80,16 +80,18 @@ export function SideShelf({
   const hangerCenterX =
     side *
     (bedWidth / 2 +
-      SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP +
+      SIMPLE_VERTICAL_WALL_HANGER_BED_GAP +
       SIMPLE_VERTICAL_WALL_HANGER_WIDTH / 2);
   const wallSurfaceZ = -(dimensions.cabinet.wallOffset ?? 0);
   const shelfCenterZ = wallSurfaceZ + shelfDepth / 2;
+  const shelfInterval = shelfThickness + shelfClearGap;
   const shelfYs = Array.from(
-    { length: shelfCount },
+    { length: 4 },
     (_, index) =>
       dimensions.cabinet.height -
+      shelfInterval -
       shelfThickness / 2 -
-      index * (shelfThickness + shelfClearGap),
+      index * shelfInterval,
   );
   const supportPoleWidth = SIMPLE_VERTICAL_WALL_HANGER_WIDTH;
   const supportPoleY = shelfYs[0];
@@ -109,7 +111,7 @@ export function SideShelf({
     variant === "three-side-shelves" ? shelfCenterX : hangerCenterX;
   const measurementY =
     variant === "three-side-shelves"
-      ? dimensions.cabinet.height
+      ? shelfYs[0] + shelfThickness / 2
       : supportPoleY + supportPoleHeight / 2;
   const measurementZ =
     variant === "three-side-shelves"

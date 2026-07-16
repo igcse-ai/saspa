@@ -56,6 +56,7 @@ import {
   SideShelf,
   SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP,
   SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO,
+  SIMPLE_VERTICAL_WALL_HANGER_BED_GAP,
   SIMPLE_VERTICAL_WALL_HANGER_WIDTH,
   TopCabinet,
   VERTICAL_TOP_CABINET_HEIGHT,
@@ -1182,6 +1183,19 @@ function isSimpleVerticalSideAccessory(
   );
 }
 
+function hasSimpleVerticalSideAccessoryAtPlacement(
+  bed: WallBedConfig,
+  placement: SideCabinetPlacement,
+  excludedCabinetId?: number,
+) {
+  return bed.cabinets.some(
+    (cabinet) =>
+      isSimpleVerticalSideAccessory(cabinet) &&
+      cabinet.id !== excludedCabinetId &&
+      cabinet.placement === placement,
+  );
+}
+
 function getOverbedOption(overbedType: HorizontalOverbedCabinetType) {
   return HORIZONTAL_OVERBED_CABINET_OPTIONS.find(
     (option) => option.id === overbedType,
@@ -1616,24 +1630,20 @@ function createCabinetAddOns(
   woodTextureUrl: string,
 ): VerticalWallBedAddOn[] {
   if (bed.size === "simple" && bed.orientation === "vertical") {
-    const sideAccessory = bed.cabinets.find(isSimpleVerticalSideAccessory);
-
-    return sideAccessory
-      ? [
-          {
-            id: `cabinet-${sideAccessory.id}`,
-            render: ({ dimensions }) => (
-              <SideShelf
-                dimensions={dimensions}
-                placement={sideAccessory.placement}
-                showMeasurements={showMeasurements}
-                variant={sideAccessory.simpleAccessory}
-                woodTextureUrl={woodTextureUrl}
-              />
-            ),
-          },
-        ]
-      : [];
+    return bed.cabinets
+      .filter(isSimpleVerticalSideAccessory)
+      .map((sideAccessory) => ({
+        id: `cabinet-${sideAccessory.id}`,
+        render: ({ dimensions }) => (
+          <SideShelf
+            dimensions={dimensions}
+            placement={sideAccessory.placement}
+            showMeasurements={showMeasurements}
+            variant={sideAccessory.simpleAccessory}
+            woodTextureUrl={woodTextureUrl}
+          />
+        ),
+      }));
   }
 
   const sideCabinetAddOns: VerticalWallBedAddOn[] =
@@ -1677,6 +1687,7 @@ function createCabinetAddOns(
         render: ({ dimensions }) => (
           <OverbedShelf
             dimensions={dimensions}
+            showMeasurements={showMeasurements}
             variant={shelfType}
             woodTextureUrl={woodTextureUrl}
           />
@@ -2467,13 +2478,17 @@ function createSimpleVerticalSideAccessoryConfig(
       ? VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE.simple.cabinet.width *
         SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO
       : SIMPLE_VERTICAL_WALL_HANGER_WIDTH;
+  const accessoryGap =
+    option.id === "three-side-shelves"
+      ? SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP
+      : SIMPLE_VERTICAL_WALL_HANGER_BED_GAP;
 
   return {
     ...createCabinetConfig(
       id,
       cabinetType,
       placement,
-      (accessoryWidth + SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP) * 100,
+      (accessoryWidth + accessoryGap) * 100,
     ),
     name: option.label,
     simpleAccessory: option.id,
@@ -2512,7 +2527,7 @@ function getCabinetAdditionPlacement(
     targetBed.size === "simple" &&
     targetBed.orientation === "vertical" &&
     placement !== "top" &&
-    targetBed.cabinets.length === 0
+    !hasSimpleVerticalSideAccessoryAtPlacement(targetBed, placement)
       ? createSimpleVerticalSideAccessoryConfig(
           cabinetId,
           cabinetType,
@@ -2642,33 +2657,85 @@ function getCabinetWidthPlacement(
   );
 }
 
-function hasCabinetsIncompatibleWithBedType(
+function getCabinetsForBedTypeChange(
   bed: WallBedConfig,
   bedType: BedType,
-) {
-  if (bedType.size === "simple") {
-    if (bedType.orientation === "vertical") {
-      return bed.cabinets.some(
-        (cabinet) => !isSimpleVerticalSideAccessory(cabinet),
-      );
+): WallBedCabinetConfig[] | null {
+  if (
+    bed.size === "simple" &&
+    bedType.size === "simple" &&
+    bed.orientation !== bedType.orientation
+  ) {
+    if (bed.cabinets.length === 0) {
+      return [];
     }
 
-    return bed.cabinets.some(
+    if (bed.cabinets.length !== 1) {
+      return null;
+    }
+
+    const [cabinet] = bed.cabinets;
+
+    if (bedType.orientation === "vertical") {
+      if (!isTopCabinet(cabinet) || cabinet.type !== "wall-shelf") {
+        return null;
+      }
+
+      const wallShelf = createSimpleVerticalSideAccessoryConfig(
+        cabinet.id,
+        "cabinet-1",
+        "left",
+      );
+
+      return wallShelf ? [wallShelf] : null;
+    }
+
+    if (
+      !isSimpleVerticalSideAccessory(cabinet) ||
+      cabinet.simpleAccessory !== "three-side-shelves"
+    ) {
+      return null;
+    }
+
+    return [
+      createTopCabinetConfig(cabinet.id, bedType, "wall-shelf"),
+    ];
+  }
+
+  if (bedType.size === "simple") {
+    if (bedType.orientation === "vertical") {
+      return bed.cabinets.every(isSimpleVerticalSideAccessory)
+        ? bed.cabinets
+        : null;
+    }
+
+    return bed.cabinets.every(
       (cabinet) =>
-        !isTopCabinet(cabinet) ||
-        !isSimpleHorizontalOverbedShelfType(cabinet.type),
-    );
+        isTopCabinet(cabinet) &&
+        isSimpleHorizontalOverbedShelfType(cabinet.type),
+    )
+      ? bed.cabinets
+      : null;
   }
 
   if (bed.size === "simple" && bed.cabinets.length > 0) {
-    return true;
+    return null;
   }
 
   return bed.cabinets.some(
     (cabinet) =>
       isTopCabinet(cabinet) &&
       !isOverbedTypeAvailableForBed(bedType, cabinet.type),
-  );
+  )
+    ? null
+    : bed.cabinets;
+}
+
+function hasCabinetsIncompatibleWithBedType(
+  bed: WallBedConfig,
+  bedType: BedType,
+) {
+  return getCabinetsForBedTypeChange(bed, bedType) === null;
 }
 
 function getCabinetSidePlacement(
@@ -2678,6 +2745,17 @@ function getCabinetSidePlacement(
   placement: SideCabinetPlacement,
   roomDimensions: WallBedRoomDimensions,
 ) {
+  if (
+    cabinet.simpleAccessory &&
+    hasSimpleVerticalSideAccessoryAtPlacement(
+      targetBed,
+      placement,
+      cabinet.id,
+    )
+  ) {
+    return null;
+  }
+
   const candidateBed = {
     ...targetBed,
     cabinets: targetBed.cabinets.map((candidateCabinet) =>
@@ -2734,11 +2812,23 @@ function getCabinetSwapPlacement(
   cabinetType: CabinetOptionId,
   roomDimensions: WallBedRoomDimensions,
 ) {
+  const simpleVerticalSideAccessory = cabinet.simpleAccessory
+    ? createSimpleVerticalSideAccessoryConfig(
+        cabinet.id,
+        cabinetType,
+        cabinet.placement,
+      )
+    : null;
+
+  if (cabinet.simpleAccessory && !simpleVerticalSideAccessory) {
+    return null;
+  }
+
   const candidateBed = {
     ...targetBed,
     cabinets: targetBed.cabinets.map((candidateCabinet) =>
       isSideCabinet(candidateCabinet) && candidateCabinet.id === cabinet.id
-        ? {
+        ? simpleVerticalSideAccessory ?? {
             ...candidateCabinet,
             doorStyle:
               candidateCabinet.doorStyle === "half" &&
@@ -2958,7 +3048,12 @@ function findBedTypeChangePlacement(
   bedType: BedType,
   roomDimensions: WallBedRoomDimensions,
 ) {
-  if (hasCabinetsIncompatibleWithBedType(targetBed, bedType)) {
+  const compatibleCabinets = getCabinetsForBedTypeChange(
+    targetBed,
+    bedType,
+  );
+
+  if (!compatibleCabinets) {
     return null;
   }
 
@@ -2969,7 +3064,7 @@ function findBedTypeChangePlacement(
   };
   const nextBed = {
     ...nextBedType,
-    cabinets: targetBed.cabinets.map((cabinet) => {
+    cabinets: compatibleCabinets.map((cabinet) => {
       if (isSideCabinet(cabinet)) {
         return cabinet.doorStyle === "half" &&
           !isSideCabinetSplitDoorAvailable(nextBedType, cabinet)
@@ -5949,7 +6044,7 @@ function SimpleVerticalSideAccessoryIcon({
       aria-hidden="true"
     >
       {type === "three-side-shelves" ? (
-        [4, 20, 36].map((y) => (
+        [3, 16, 29, 42].map((y) => (
           <rect
             key={`simple-vertical-side-shelf-thumbnail-${y}`}
             x="5"
@@ -6426,9 +6521,20 @@ function AddCabinetDropdown({
                           disabled={!isAvailable}
                           onClick={() => {
                             setSelectedCabinetId(option.id);
-                            setCabinetPlacement(
-                              (currentPlacement) => currentPlacement ?? "left",
-                            );
+                            setCabinetPlacement((currentPlacement) => {
+                              if (
+                                currentPlacement &&
+                                optionAvailability[currentPlacement]
+                              ) {
+                                return currentPlacement;
+                              }
+
+                              return optionAvailability.left
+                                ? "left"
+                                : optionAvailability.right
+                                  ? "right"
+                                  : null;
+                            });
                           }}
                         >
                           <span
@@ -6746,23 +6852,174 @@ function CabinetSwapControl({
   );
 }
 
-type SimpleVerticalSideAccessoryControlSectionProps = {
+type SimpleVerticalSideAccessorySwapControlProps = {
+  availability: CabinetSwapAvailability;
   cabinet: WallBedSideCabinetConfig & {
     simpleAccessory: SimpleVerticalSideAccessoryType;
   };
+  onOpenChange?: (isOpen: boolean) => void;
+  onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
+};
+
+function SimpleVerticalSideAccessorySwapControl({
+  availability,
+  cabinet,
+  onOpenChange,
+  onSwap,
+}: SimpleVerticalSideAccessorySwapControlProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const swapOptions = SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS.filter(
+    (option) => option.id !== cabinet.simpleAccessory,
+  );
+  const closeSwapOptions = useCallback(() => {
+    setIsOpen(false);
+    onOpenChange?.(false);
+  }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    scrollOpenDropdownIntoView(paletteRef.current);
+
+    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
+      const target = event.target;
+
+      if (target instanceof Node && rootRef.current?.contains(target)) {
+        return;
+      }
+
+      closeSwapOptions();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeSwapOptions();
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [closeSwapOptions, isOpen]);
+
+  return (
+    <div
+      ref={rootRef}
+      className={`absolute left-0 top-2 ${isOpen ? "z-[1200]" : "z-10"}`}
+    >
+      <button
+        ref={buttonRef}
+        className="flex h-7 items-center gap-1 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.65rem] font-bold leading-none text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={`Change ${cabinet.name} style`}
+        onClick={() => {
+          const nextIsOpen = !isOpen;
+
+          setIsOpen(nextIsOpen);
+          onOpenChange?.(nextIsOpen);
+        }}
+      >
+        <SwapIcon />
+        <span>Change</span>
+      </button>
+
+      {isOpen ? (
+        <div
+          ref={paletteRef}
+          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-32 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          role="listbox"
+          aria-label={`Swap ${cabinet.name} style options`}
+        >
+          {swapOptions.map((option) => {
+            const isAvailable = availability[option.cabinetType];
+
+            return (
+              <button
+                key={option.id}
+                className={`w-full rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                  isAvailable
+                    ? "text-[#30483b] hover:bg-[#eef3eb]"
+                    : "cursor-not-allowed text-[#9aa394] opacity-55"
+                }`}
+                type="button"
+                role="option"
+                aria-disabled={!isAvailable}
+                aria-selected={false}
+                disabled={!isAvailable}
+                title={isAvailable ? undefined : "Insufficient space"}
+                onClick={() => {
+                  if (
+                    !isAvailable ||
+                    !onSwap(cabinet.id, option.cabinetType)
+                  ) {
+                    return;
+                  }
+
+                  closeSwapOptions();
+                  buttonRef.current?.focus();
+                }}
+              >
+                <span
+                  className="mx-auto block w-full rounded-lg border border-[#c4d0bc] bg-white"
+                  style={{ aspectRatio: "4 / 5" }}
+                  aria-hidden="true"
+                >
+                  <SimpleVerticalSideAccessoryIcon type={option.id} />
+                </span>
+                <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
+                  {option.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type SimpleVerticalSideAccessoryControlSectionProps = {
+  availability: CabinetSwapAvailability;
+  cabinet: WallBedSideCabinetConfig & {
+    simpleAccessory: SimpleVerticalSideAccessoryType;
+  };
+  onOpenChange?: (isOpen: boolean) => void;
   onPlacementChange: (placement: SideCabinetPlacement) => boolean;
   onRemove: () => void;
+  onSwap: (cabinetId: number, cabinetType: CabinetOptionId) => boolean;
   placementAvailability: SideCabinetPlacementAvailability;
 };
 
 function SimpleVerticalSideAccessoryControlSection({
+  availability,
   cabinet,
+  onOpenChange,
   onPlacementChange,
   onRemove,
+  onSwap,
   placementAvailability,
 }: SimpleVerticalSideAccessoryControlSectionProps) {
   return (
     <section className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
+      <SimpleVerticalSideAccessorySwapControl
+        availability={availability}
+        cabinet={cabinet}
+        onOpenChange={onOpenChange}
+        onSwap={onSwap}
+      />
       <div
         className={`relative flex min-h-7 min-w-0 items-center justify-center px-12 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`}
       >
@@ -7514,11 +7771,22 @@ function BedControlCard({
         ) : isSimpleVerticalSideAccessory(cabinet) ? (
           <SimpleVerticalSideAccessoryControlSection
             key={cabinet.id}
+            availability={
+              cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
+                "cabinet-1": cabinet.type === "cabinet-1",
+                "cabinet-2": cabinet.type === "cabinet-2",
+                "cabinet-3": false,
+              }
+            }
             cabinet={cabinet}
+            onOpenChange={setIsCabinetSwapOpen}
             onPlacementChange={(placement) =>
               onCabinetPlacementChange(bed.id, cabinet.id, placement)
             }
             onRemove={() => onCabinetRemove(bed.id, cabinet.id)}
+            onSwap={(cabinetId, cabinetType) =>
+              onCabinetSwap(bed.id, cabinetId, cabinetType)
+            }
             placementAvailability={
               cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
                 left: cabinet.placement === "left",

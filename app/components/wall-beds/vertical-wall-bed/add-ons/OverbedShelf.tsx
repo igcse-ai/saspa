@@ -3,28 +3,35 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { LongEdgeBeveledBoxGeometry } from "../../geometry";
+import {
+  LongEdgeBeveledBoxGeometry,
+  TopLongEdgeBeveledBoxGeometry,
+} from "../../geometry";
 import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
   type SimpleHorizontalOverbedShelfType,
   type VerticalWallBedDimensions,
 } from "../constants";
+import { CabinetMeasurementGuide } from "../VerticalWallBed";
 import { ClothesHanger } from "./CabinetOne";
 
 export const SIMPLE_OVERBED_SHELF_DESIGN = {
   shelfClearanceAboveBed: 0.3,
-  shelfClearGap: 0.3,
+  shelfClearGap: 0.35,
   shelfCount: 3,
-  shelfDepth: 0.3,
+  shelfDepth: 0.35,
   shelfThickness: 0.02,
+  shelfWidthReduction: 0.1,
   supportPoleBevelRadius: 0.004,
   supportPoleHeight: 0.025,
   supportPoleThickness: 0.012,
   supportPoleWidthRatioOfHalfBed: 0.8,
-  hangerPoleHeight: 0.014,
-  hangerPoleLength: 0.288,
-  hangerPoleStopRadius: 0.0065,
+  hangerPoleWidth: 0.022,
+  hangerPoleHeight: 0.009,
+  hangerPoleLength: 0.338,
+  hangerPoleStopSize: 0.022,
+  hangerPoleStopThickness: 0.002,
 } as const;
 
 export function getSimpleOverbedShelfTopY(bedTopY: number) {
@@ -45,12 +52,14 @@ export function getSimpleOverbedShelfTopY(bedTopY: number) {
 
 type OverbedShelfProps = {
   dimensions: VerticalWallBedDimensions;
+  showMeasurements: boolean;
   variant: SimpleHorizontalOverbedShelfType;
   woodTextureUrl: string;
 };
 
 export function OverbedShelf({
   dimensions,
+  showMeasurements,
   variant,
   woodTextureUrl,
 }: OverbedShelfProps) {
@@ -73,12 +82,15 @@ export function OverbedShelf({
   const {
     hangerPoleHeight,
     hangerPoleLength,
-    hangerPoleStopRadius,
+    hangerPoleStopSize,
+    hangerPoleStopThickness,
+    hangerPoleWidth,
     shelfClearanceAboveBed,
     shelfClearGap,
     shelfCount,
     shelfDepth,
     shelfThickness,
+    shelfWidthReduction,
     supportPoleBevelRadius,
     supportPoleHeight,
     supportPoleThickness,
@@ -86,7 +98,9 @@ export function OverbedShelf({
   } = SIMPLE_OVERBED_SHELF_DESIGN;
   const bedWidth = dimensions.cabinet.width;
   const isSplit = variant === "split-wall-shelf";
-  const shelfWidth = isSplit ? bedWidth / 2 : bedWidth;
+  const shelfWidth = isSplit
+    ? bedWidth / 2
+    : bedWidth - shelfWidthReduction;
   const shelfCenterX = isSplit ? -bedWidth / 4 : 0;
   const wallSurfaceZ = -(dimensions.cabinet.wallOffset ?? 0);
   const shelfCenterZ = wallSurfaceZ + shelfDepth / 2;
@@ -107,8 +121,8 @@ export function OverbedShelf({
   const hangerPoleCenterZ = hangerPoleBackZ + hangerPoleLength / 2;
   const hangerPoleTipZ = hangerPoleBackZ + hangerPoleLength;
   const hangerPoleStopY =
-    supportPoleY + hangerPoleHeight / 2 + hangerPoleStopRadius * 0.55;
-  const hangerPoleStopZ = hangerPoleTipZ - hangerPoleStopRadius * 1.35;
+    supportPoleY + hangerPoleHeight / 2 + hangerPoleStopSize / 2;
+  const hangerPoleStopZ = hangerPoleTipZ - hangerPoleStopThickness / 2;
 
   return (
     <group>
@@ -156,7 +170,7 @@ export function OverbedShelf({
               args={[
                 hangerPoleLength,
                 hangerPoleHeight,
-                supportPoleThickness,
+                hangerPoleWidth,
               ]}
               radius={supportPoleBevelRadius}
             />
@@ -172,7 +186,14 @@ export function OverbedShelf({
             receiveShadow
             position={[supportPoleX, hangerPoleStopY, hangerPoleStopZ]}
           >
-            <sphereGeometry args={[hangerPoleStopRadius, 24, 16]} />
+            <TopLongEdgeBeveledBoxGeometry
+              args={[
+                hangerPoleStopSize,
+                hangerPoleStopSize,
+                hangerPoleStopThickness,
+              ]}
+              radius={hangerPoleStopSize / 2}
+            />
             <meshStandardMaterial
               color={VERTICAL_WALL_BED_COLORS.handle}
               metalness={0.78}
@@ -189,6 +210,41 @@ export function OverbedShelf({
             rotationY={0}
           />
         </group>
+      ) : null}
+
+      {showMeasurements ? (
+        <>
+          <CabinetMeasurementGuide
+            axis="x"
+            length={shelfWidth}
+            linePosition={[
+              shelfCenterX,
+              shelfYs[shelfYs.length - 1] + shelfThickness / 2,
+              wallSurfaceZ + shelfDepth,
+            ]}
+            labelPosition={[
+              shelfCenterX,
+              shelfYs[shelfYs.length - 1] - 0.1,
+              wallSurfaceZ + shelfDepth + 0.026,
+            ]}
+          />
+          {isSplit ? (
+            <CabinetMeasurementGuide
+              axis="x"
+              length={supportPoleWidth}
+              linePosition={[
+                supportPoleX,
+                supportPoleY + supportPoleHeight / 2,
+                wallSurfaceZ + supportPoleThickness,
+              ]}
+              labelPosition={[
+                supportPoleX,
+                supportPoleY - 0.1,
+                wallSurfaceZ + supportPoleThickness + 0.026,
+              ]}
+            />
+          ) : null}
+        </>
       ) : null}
     </group>
   );

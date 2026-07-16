@@ -20,6 +20,7 @@ export {
   SideShelf,
   SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP,
   SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO,
+  SIMPLE_VERTICAL_WALL_HANGER_BED_GAP,
   SIMPLE_VERTICAL_WALL_HANGER_WIDTH,
 } from "./SideShelf";
 export type { VerticalWallBedAddOn, VerticalWallBedAddOnContext } from "./types";
