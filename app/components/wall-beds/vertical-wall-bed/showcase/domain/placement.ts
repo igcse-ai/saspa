@@ -258,11 +258,11 @@ export function getBedPositionBoundsCentimeters(
 }
 
 export function createOffsetMinimumMessage(value: number) {
-  return `At least ${formatOffsetCentimeters(value)}cm`;
+  return `At least ${formatOffsetCentimeters(value)} cm`;
 }
 
 export function createOffsetMaximumMessage(value: number) {
-  return `Max ${formatOffsetCentimeters(value)}cm`;
+  return `Max ${formatOffsetCentimeters(value)} cm`;
 }
 
 export function getWallUsableBounds(wallLength: number) {

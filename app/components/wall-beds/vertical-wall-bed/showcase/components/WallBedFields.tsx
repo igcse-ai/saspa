@@ -115,12 +115,12 @@ export function WallSelectorDropdown({
             return (
               <button
                 key={option.id}
-                className={`flex h-9 w-full items-center justify-between rounded-[0.7rem] px-2.5 font-sans text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
+                className={`flex h-9 w-full items-center justify-between gap-1 whitespace-nowrap rounded-[0.7rem] px-2.5 font-sans font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
                   !isAvailable
-                    ? "cursor-not-allowed text-[#9aa394] opacity-60"
+                    ? "cursor-not-allowed text-[0.65rem] text-[#9aa394] opacity-60"
                     : isSelected
-                      ? "bg-[#dfe8dc] text-[#22352b]"
-                      : "text-[#30483b] hover:bg-[#eef3eb]"
+                      ? "bg-[#dfe8dc] text-xs text-[#22352b]"
+                      : "text-xs text-[#30483b] hover:bg-[#eef3eb]"
                 }`}
                 type="button"
                 role="option"
@@ -138,7 +138,7 @@ export function WallSelectorDropdown({
               >
                 <span>{option.label}</span>
                 {!isAvailable ? (
-                  <span className="ml-2 text-[0.65rem] font-semibold">
+                  <span className="text-[0.6rem] font-semibold">
                     No space
                   </span>
                 ) : null}
