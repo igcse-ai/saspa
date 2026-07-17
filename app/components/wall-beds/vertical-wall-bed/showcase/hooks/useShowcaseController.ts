@@ -1,7 +1,7 @@
 import { createInitialBuildSceneState } from "../domain/scene-state";
 import { findNextBedPlacement } from "../domain/transitions";
 import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParameterDragScroll } from "./useParameterDragScroll";
 import { useSceneUrlSync } from "./useSceneUrlSync";
 import { useShowcaseAssetLoading, useShowcaseAssetState } from "./useShowcaseAssets";
@@ -25,6 +25,10 @@ export function useShowcaseController(initialSceneCode?: string) {
           } = useParameterDragScroll();
 
   const [beds, setBeds] = useState<WallBedConfig[]>(initialScene.beds);
+  const [isFirstFurnitureReady, setIsFirstFurnitureReady] = useState(false);
+  const markFirstFurnitureReady = useCallback(() => {
+    setIsFirstFurnitureReady(true);
+  }, []);
 
   const {
     areCabinetDoorsOpen,
@@ -83,9 +87,16 @@ export function useShowcaseController(initialSceneCode?: string) {
   useSceneUrlSync({
             beds,
             configurationMode,
+            enabled: beds.length === 0 || isFirstFurnitureReady,
             roomDimensions,
             selectedBedTextureId,
           });
+
+  useEffect(() => {
+    if (beds.length === 0) {
+      setIsFirstFurnitureReady(false);
+    }
+  }, [beds.length]);
 
   useEffect(() => {
               if (!hasCabinetDoors) {
@@ -93,7 +104,11 @@ export function useShowcaseController(initialSceneCode?: string) {
               }
             }, [hasCabinetDoors, setAreCabinetDoorsOpen]);
 
-  useShowcaseAssetLoading({ setBedTextures, setWallBedThumbnails });
+  useShowcaseAssetLoading({
+    selectedBedTextureUrl,
+    setBedTextures,
+    setWallBedThumbnails,
+  });
 
   const nextBedPlacement = useMemo(
               () => findNextBedPlacement(beds, safeRoomDimensions),
@@ -178,9 +193,11 @@ export function useShowcaseController(initialSceneCode?: string) {
             getOffsetInputValue,
             hasCabinetDoors,
             isOpen,
+            isFirstFurnitureReady,
             isParameterDragScrolling,
             isTopCornerViewActive,
             mobileCanvasHeightPercent,
+            markFirstFurnitureReady,
             moveParameterDragScroll,
             nextBedPlacement,
             occupiedWalls,

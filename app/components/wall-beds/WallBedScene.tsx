@@ -54,6 +54,7 @@ type WallBedSceneProps = {
   occupiedWalls?: WallBedSceneOccupiedWalls;
   primaryLightWall?: WallBedSceneWall;
   cameraZoomResetKey?: number;
+  onContentReady?: () => void;
   roomDimensions?: WallBedRoomDimensions;
   showNames?: boolean;
 };
@@ -67,6 +68,7 @@ export function WallBedScene({
   fitBounds,
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
+  onContentReady,
   primaryLightWall,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   showNames = true,
@@ -182,7 +184,12 @@ export function WallBedScene({
               />
               <SceneReadyMarker onReady={markSceneContentReady} />
             </Suspense>
-            <Suspense fallback={null}>{children}</Suspense>
+            <Suspense fallback={null}>
+              {children}
+              {onContentReady ? (
+                <SceneReadyMarker onReady={onContentReady} />
+              ) : null}
+            </Suspense>
           </group>
         </Canvas>
 

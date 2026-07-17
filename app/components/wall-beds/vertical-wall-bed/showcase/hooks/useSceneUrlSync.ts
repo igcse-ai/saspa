@@ -7,11 +7,10 @@ import type { WallBedRoomDimensions } from "../../../WallBedScene";
 type SceneUrlSyncOptions = {
   beds: WallBedConfig[];
   configurationMode: ConfigurationMode;
+  enabled: boolean;
   roomDimensions: WallBedRoomDimensions;
   selectedBedTextureId: string;
 };
-
-const SCENE_URL_SYNC_DELAY_MS = 100;
 
 export function getScenePathname(bedCount: number, sceneCode: string) {
   return bedCount === 0 ? "/build" : `/build/${sceneCode}`;
@@ -20,10 +19,15 @@ export function getScenePathname(bedCount: number, sceneCode: string) {
 export function useSceneUrlSync({
   beds,
   configurationMode,
+  enabled,
   roomDimensions,
   selectedBedTextureId,
 }: SceneUrlSyncOptions) {
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const syncUrl = () => {
       const sceneCode =
         beds.length === 0
@@ -48,8 +52,17 @@ export function useSceneUrlSync({
         `${nextPathname}${window.location.search}${window.location.hash}`,
       );
     };
-    const timeoutId = window.setTimeout(syncUrl, SCENE_URL_SYNC_DELAY_MS);
+    let timeoutId: number | undefined;
+    const frameId = window.requestAnimationFrame(() => {
+      timeoutId = window.setTimeout(syncUrl, 0);
+    });
 
-    return () => window.clearTimeout(timeoutId);
-  }, [beds, configurationMode, roomDimensions, selectedBedTextureId]);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [beds, configurationMode, enabled, roomDimensions, selectedBedTextureId]);
 }

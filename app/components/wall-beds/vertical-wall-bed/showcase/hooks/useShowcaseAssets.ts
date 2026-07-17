@@ -5,6 +5,9 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useLoader } from "@react-three/fiber";
+import * as THREE from "three";
+import { VERTICAL_WALL_BED_ASSETS } from "../../constants";
 import {
   createBedTextureUrl,
   createEmptyWallBedThumbnailGroups,
@@ -54,14 +57,24 @@ export function useShowcaseAssetState(initialTextureId: string) {
 }
 
 type ShowcaseAssetLoadingOptions = {
+  selectedBedTextureUrl: string;
   setBedTextures: Dispatch<SetStateAction<BedTextureOption[]>>;
   setWallBedThumbnails: Dispatch<SetStateAction<WallBedThumbnailGroups>>;
 };
 
 export function useShowcaseAssetLoading({
+  selectedBedTextureUrl,
   setBedTextures,
   setWallBedThumbnails,
 }: ShowcaseAssetLoadingOptions) {
+  useEffect(() => {
+    useLoader.preload(THREE.TextureLoader, selectedBedTextureUrl);
+    useLoader.preload(
+      THREE.TextureLoader,
+      VERTICAL_WALL_BED_ASSETS.mattressTextureUrl,
+    );
+  }, [selectedBedTextureUrl]);
+
   useEffect(() => {
     let isMounted = true;
 

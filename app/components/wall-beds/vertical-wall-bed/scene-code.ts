@@ -112,7 +112,7 @@ const SIMPLE_VERTICAL_ACCESSORY_VALUES = [
   "three-side-shelves",
   "single-side-hanger",
 ] as const satisfies readonly SimpleVerticalSideAccessoryType[];
-const KNOWN_TEXTURE_IDS_V1 = ["White wood.png"] as const;
+const KNOWN_TEXTURE_IDS_V1 = ["White wood.webp"] as const;
 
 class SceneCodeError extends Error {}
 

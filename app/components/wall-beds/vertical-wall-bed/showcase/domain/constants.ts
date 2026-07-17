@@ -194,8 +194,8 @@ export const BED_TEXTURES_ENDPOINT = "/api/bed-textures";
 export const WALL_BED_THUMBNAILS_ENDPOINT = "/api/wall-bed-thumbnails";
 
 export const DEFAULT_BED_TEXTURE_OPTION = {
-  id: "White wood.png",
-  name: "White wood.png",
+  id: "White wood.webp",
+  name: "White wood.webp",
   url: VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 } as const satisfies BedTextureOption;
 

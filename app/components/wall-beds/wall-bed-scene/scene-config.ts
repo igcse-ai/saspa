@@ -111,8 +111,8 @@ export const WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO = 0.45;
 export const WALL_LIGHT_SHADOW_NORMAL_BIAS = 0.006;
 export const SIDE_WALL_LIGHT_TARGET_INSET = -WALL_SURFACE_Z;
 export const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
-export const FLOOR_TEXTURE_URL = "/textures/wood%20floor.jpg";
-export const PLASTER_TEXTURE_URL = "/textures/plaster.png";
+export const FLOOR_TEXTURE_URL = "/textures/wood%20floor.webp";
+export const PLASTER_TEXTURE_URL = "/textures/plaster.webp";
 
 export const WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS = {
   wallA: false,

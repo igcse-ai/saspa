@@ -23,7 +23,9 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
     configurationMode,
     hasCabinetDoors,
     isOpen,
+    isFirstFurnitureReady,
     isTopCornerViewActive,
+    markFirstFurnitureReady,
     mobileCanvasHeightPercent,
     occupiedWalls,
     open,
@@ -57,6 +59,11 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
                 fitBounds={wallBedFitBounds}
                 isTopCornerViewActive={isTopCornerViewActive}
                 occupiedWalls={occupiedWalls}
+                onContentReady={
+                  beds.length > 0 && !isFirstFurnitureReady
+                    ? markFirstFurnitureReady
+                    : undefined
+                }
                 primaryLightWall={beds[0]?.wallId}
                 roomDimensions={safeRoomDimensions}
                 showNames={showNames}
