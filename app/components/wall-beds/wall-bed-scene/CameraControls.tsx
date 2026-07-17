@@ -335,20 +335,27 @@ export function CameraControls({
       nextTopCornerCameraTarget,
       topCornerFocusWallRef.current,
     );
+    const nextNormalViewPosition = new THREE.Vector3(
+      ...cameraInitialPosition,
+    );
+    const nextNormalViewTarget = new THREE.Vector3(...cameraTarget);
     const shouldPreserveDistanceForZoomReset =
       cameraZoomResetKeyRef.current !== cameraZoomResetKey;
     const hasNormalViewFocusChanged =
       normalViewFocusWallRef.current !== normalViewFocusWall;
     const hasCameraDefaultDistanceRatioChanged =
       cameraDefaultDistanceRatioRef.current !== cameraDefaultDistanceRatio;
+    const hasNormalViewChanged =
+      !normalView.position.equals(nextNormalViewPosition) ||
+      !normalView.target.equals(nextNormalViewTarget);
     const hasTopCornerViewChanged =
       !topCornerView.position.equals(nextTopCornerCameraPosition) ||
       !topCornerView.target.equals(nextTopCornerCameraTarget);
 
     normalViewFocusWallRef.current = normalViewFocusWall;
     cameraDefaultDistanceRatioRef.current = cameraDefaultDistanceRatio;
-    normalView.position.set(...cameraInitialPosition);
-    normalView.target.set(...cameraTarget);
+    normalView.position.copy(nextNormalViewPosition);
+    normalView.target.copy(nextNormalViewTarget);
     normalView.minDistance = cameraMinDistance;
     normalView.maxDistance = cameraMaxDistance;
     topCornerView.position.copy(nextTopCornerCameraPosition);
@@ -364,6 +371,11 @@ export function CameraControls({
       if (isTopCornerViewActiveRef.current && hasTopCornerViewChanged) {
         transitionEndPosition.current.copy(topCornerView.position);
         transitionEndTarget.current.copy(topCornerView.target);
+      } else if (
+        !isTopCornerViewActiveRef.current &&
+        hasNormalViewChanged
+      ) {
+        startViewTransition(normalView.position, normalView.target);
       }
 
       return;
