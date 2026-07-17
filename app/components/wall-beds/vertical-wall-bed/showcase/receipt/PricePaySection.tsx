@@ -1,17 +1,22 @@
 import { AdaptivePillLabel } from "../components/ControlPrimitives";
 import { MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX } from "../domain/constants";
 import { createOrderReviewSummary, formatKwdPrice } from "../domain/pricing";
-import { type WallBedConfig } from "../domain/types";
+import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
 import { BuildReceiptOverlay, ReceiptIcon } from "./BuildReceiptOverlay";
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export type PricePaySectionProps = {
   beds: WallBedConfig[];
+  configurationMode: ConfigurationMode;
   roomDimensions: WallBedRoomDimensions;
 };
 
-export function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
+export function PricePaySection({
+  beds,
+  configurationMode,
+  roomDimensions,
+}: PricePaySectionProps) {
   const reviewRootRef = useRef<HTMLDivElement>(null);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
@@ -175,6 +180,7 @@ export function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) 
       {isReceiptOpen ? (
         <BuildReceiptOverlay
           beds={beds}
+          configurationMode={configurationMode}
           roomDimensions={roomDimensions}
           onClose={() => setIsReceiptOpen(false)}
         />
@@ -182,4 +188,3 @@ export function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) 
     </>
   );
 }
-

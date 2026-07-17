@@ -1,4 +1,4 @@
-import { type WallBedConfig } from "../domain/types";
+import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
 import { BUILD_RECEIPT_BEVEL_STYLE, BUILD_RECEIPT_EXPORT_SCALE, type BuildReceiptSvg, createBuildReceiptSvg } from "./receipt-model";
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
 import { type CSSProperties, useEffect, useMemo } from "react";
@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 export type BuildReceiptOverlayProps = {
   beds: WallBedConfig[];
+  configurationMode: ConfigurationMode;
   onClose: () => void;
   roomDimensions: WallBedRoomDimensions;
 };
@@ -94,25 +95,51 @@ export function downloadBuildReceiptImage(receipt: BuildReceiptSvg, filename: st
 
 export function BuildReceiptOverlay({
   beds,
+  configurationMode,
   onClose,
   roomDimensions,
 }: BuildReceiptOverlayProps) {
   const receipts = useMemo(
-    () => [
-      {
-        alt: "Open wall bed room blueprint with room dimensions and bed cabinet table",
-        filename: "wall-bed-blueprint-open.png",
-        label: "open",
-        receipt: createBuildReceiptSvg(beds, roomDimensions, "open"),
-      },
-      {
-        alt: "Closed wall bed room blueprint with room dimensions and bed cabinet table",
-        filename: "wall-bed-blueprint-closed.png",
-        label: "closed",
-        receipt: createBuildReceiptSvg(beds, roomDimensions, "closed"),
-      },
-    ],
-    [beds, roomDimensions],
+    () =>
+      configurationMode === "cabinets"
+        ? [
+            {
+              alt: "Wardrobe room blueprint with room dimensions and furniture table",
+              filename: "wardrobe-blueprint.png",
+              label: "wardrobe",
+              receipt: createBuildReceiptSvg(
+                beds,
+                roomDimensions,
+                "closed",
+                configurationMode,
+              ),
+            },
+          ]
+        : [
+            {
+              alt: "Open wall bed room blueprint with room dimensions and bed cabinet table",
+              filename: "wall-bed-blueprint-open.png",
+              label: "open",
+              receipt: createBuildReceiptSvg(
+                beds,
+                roomDimensions,
+                "open",
+                configurationMode,
+              ),
+            },
+            {
+              alt: "Closed wall bed room blueprint with room dimensions and bed cabinet table",
+              filename: "wall-bed-blueprint-closed.png",
+              label: "closed",
+              receipt: createBuildReceiptSvg(
+                beds,
+                roomDimensions,
+                "closed",
+                configurationMode,
+              ),
+            },
+          ],
+    [beds, configurationMode, roomDimensions],
   );
   const panelStyle = {
     ...BUILD_RECEIPT_BEVEL_STYLE,
@@ -146,7 +173,13 @@ export function BuildReceiptOverlay({
       <div
         className="relative z-10 flex min-h-[calc(100svh-3rem)] w-full flex-col items-center justify-center gap-4 py-12"
       >
-        <div className="grid w-full max-w-[34rem] grid-cols-1 items-start gap-x-4 gap-y-20 wide-desktop-landscape:max-w-[70rem] wide-desktop-landscape:grid-cols-2 wide-desktop-landscape:gap-y-4">
+        <div
+          className={`grid w-full grid-cols-1 items-start gap-x-4 gap-y-20 ${
+            receipts.length === 1
+              ? "max-w-[34rem]"
+              : "max-w-[34rem] wide-desktop-landscape:max-w-[70rem] wide-desktop-landscape:grid-cols-2 wide-desktop-landscape:gap-y-4"
+          }`}
+        >
           {receipts.map((receiptItem) => (
             <div
               key={`receipt-${receiptItem.label}`}
@@ -186,4 +219,3 @@ export function BuildReceiptOverlay({
     document.body,
   );
 }
-

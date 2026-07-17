@@ -143,6 +143,7 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
 
                 <PricePaySection
                   beds={beds}
+                  configurationMode={configurationMode}
                   roomDimensions={safeRoomDimensions}
                 />
               </div>

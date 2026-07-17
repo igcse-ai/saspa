@@ -1,7 +1,7 @@
 import { getBedAssemblyMetrics, getBedDimensions, getBedFootprintProjection, getCabinetBackProjection, getCabinetCenterWallOffset, getCabinetFrontProjection, getPhysicalBedCenter, getPositionedCabinets, getSideCabinetHeight, getWallLength } from "../domain/geometry";
 import { getCabinetLabel, getOrientationLabel, getSizeLabel, getWallLabel, isTopCabinet } from "../domain/model";
 import { getBedPositionCentimeters } from "../domain/placement";
-import { type WallBedConfig, type WallBedDimensions } from "../domain/types";
+import { type ConfigurationMode, type WallBedConfig, type WallBedDimensions } from "../domain/types";
 import { CABINET_TOP_LEVEL, VERTICAL_TOP_CABINET_HEIGHT } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
 import { WALL_BED_SCENE_LAYOUT, type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
 import { type CSSProperties } from "react";
@@ -518,6 +518,7 @@ export function createBuildReceiptSvg(
   beds: WallBedConfig[],
   roomDimensions: WallBedRoomDimensions,
   bedPosition: BuildReceiptBedPosition,
+  configurationMode: ConfigurationMode = "beds",
 ): BuildReceiptSvg {
   const imageWidth = BUILD_RECEIPT_IMAGE_WIDTH;
   const contentX = BUILD_RECEIPT_IMAGE_PADDING;
@@ -562,6 +563,12 @@ export function createBuildReceiptSvg(
   );
   const bedTitleNoun = beds.length === 1 ? "bed" : "beds";
   const bedPositionTitle = bedPosition === "open" ? "opened" : "closed";
+  const blueprintTitleSubject =
+    configurationMode === "cabinets"
+      ? beds.length === 1
+        ? "Wardrobe"
+        : "Wardrobes"
+      : `${bedTitleNoun} ${bedPositionTitle}`;
   const blueprintTitleY = blueprintY - 34;
   const gridSquareSize = blueprintScale * BUILD_RECEIPT_GRID_SQUARE_METERS;
   const gridLegendSquareSize = Math.min(Math.max(gridSquareSize, 22), 32);
@@ -787,7 +794,7 @@ export function createBuildReceiptSvg(
       <rect x="${blueprintX}" y="${blueprintY}" width="${blueprintWidth}" height="${blueprintHeight}" fill="#f7fbfc" stroke="#111111" stroke-width="3" />
       ${gridLines}
       <rect x="${blueprintX}" y="${blueprintY}" width="${blueprintWidth}" height="${blueprintHeight}" fill="none" stroke="#111111" stroke-width="3" />
-      <text x="${contentX + contentWidth / 2}" y="${blueprintTitleY}" class="table-title" text-anchor="middle">Room blueprint - ${bedTitleNoun} ${bedPositionTitle}</text>
+      <text x="${contentX + contentWidth / 2}" y="${blueprintTitleY}" class="table-title" text-anchor="middle">Room blueprint - ${blueprintTitleSubject}</text>
       ${gridLegend}
       <text x="${blueprintX + blueprintWidth / 2}" y="${blueprintY - 8}" class="table-head" text-anchor="middle">Wall A</text>
       ${rectMarkup}
@@ -807,4 +814,3 @@ export function createBuildReceiptSvg(
     width: imageWidth,
   };
 }
-
