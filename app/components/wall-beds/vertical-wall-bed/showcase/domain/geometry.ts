@@ -5,7 +5,7 @@ import { HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-be
 import { isSimpleHorizontalOverbedShelfType, VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 
 function getCabinetDoorCount(width: number) {
-  return width > 0.7 ? 2 : 1;
+  return width >= 0.7 ? 2 : 1;
 }
 
 function getSimpleOverbedShelfTopY(bedTopY: number) {

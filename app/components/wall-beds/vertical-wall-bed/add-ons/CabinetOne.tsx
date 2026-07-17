@@ -134,7 +134,7 @@ export type CabinetVariant = "cabinet-1" | "cabinet-2" | "cabinet-3";
 export type CabinetDoorStyle = "none" | "half" | "full";
 
 export function getCabinetDoorCount(width: number) {
-  return width > 0.7 ? 2 : 1;
+  return width >= 0.7 ? 2 : 1;
 }
 
 type CabinetProps = {
