@@ -1,7 +1,5 @@
 const MODEL_SCALE = 1;
-const PREVIOUS_MODEL_SCALE = 0.6;
 const scaled = (value: number) => value * MODEL_SCALE;
-const previousScaled = (value: number) => value * PREVIOUS_MODEL_SCALE;
 
 const CABINET_HEIGHT = scaled(2.14);
 const CABINET_DEPTH = scaled(0.38);
@@ -17,19 +15,20 @@ export const WALL_BED_LEG_FRAME_EDGE_INSET = scaled(0.09);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const ORIGINAL_HINGE_Z = scaled(0.13);
-const ORIGINAL_BED_PANEL_THICKNESS = previousScaled(0.16);
+const HINGE_LAYOUT_PANEL_THICKNESS = scaled(0.096);
 const BED_PANEL_THICKNESS = scaled(0.04);
-const ORIGINAL_BED_PANEL_CENTER_Z =
-  (ORIGINAL_BED_PANEL_THICKNESS - BED_PANEL_THICKNESS) / 2;
+const BED_SUPPORT_THICKNESS = scaled(0.024);
+const HINGE_LAYOUT_PANEL_CENTER_Z =
+  (HINGE_LAYOUT_PANEL_THICKNESS - BED_PANEL_THICKNESS) / 2;
 const OPEN_FRAME_FLOOR_CLEARANCE = scaled(0.15);
 const OPEN_FRAME_CLEARANCE_ADJUSTMENT =
   ORIGINAL_HINGE_Y -
-  (ORIGINAL_BED_PANEL_CENTER_Z + BED_PANEL_THICKNESS / 2) -
+  (HINGE_LAYOUT_PANEL_CENTER_Z + BED_PANEL_THICKNESS / 2) -
   OPEN_FRAME_FLOOR_CLEARANCE;
 const HINGE_Y = ORIGINAL_HINGE_Y - OPEN_FRAME_CLEARANCE_ADJUSTMENT / 2;
 const HINGE_Z = ORIGINAL_HINGE_Z - OPEN_FRAME_CLEARANCE_ADJUSTMENT / 2;
 const BED_PANEL_CENTER_Z =
-  ORIGINAL_BED_PANEL_CENTER_Z + OPEN_FRAME_CLEARANCE_ADJUSTMENT / 2;
+  HINGE_LAYOUT_PANEL_CENTER_Z + OPEN_FRAME_CLEARANCE_ADJUSTMENT / 2;
 const BED_PIVOT_OFFSET_Y = HINGE_Y - BASE_HEIGHT;
 const BED_LENGTH =
   WALL_PROJECTION - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
@@ -140,7 +139,7 @@ function createVerticalWallBedDimensions(widthCm: number) {
       pivotOffsetY: BED_PIVOT_OFFSET_Y,
       panelThickness: BED_PANEL_THICKNESS,
       panelCenterZ: BED_PANEL_CENTER_Z,
-      supportThickness: previousScaled(0.04),
+      supportThickness: BED_SUPPORT_THICKNESS,
       sideRailWidth: scaled(0.015),
       footRailHeight: scaled(0.015),
       mattressGap: scaled(0.01),

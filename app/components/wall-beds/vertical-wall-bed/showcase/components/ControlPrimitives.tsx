@@ -164,7 +164,7 @@ export function AdaptivePillLabel({
         ? null
         : new ResizeObserver(scheduleFontSizeUpdate);
 
-    scheduleFontSizeUpdate();
+    updateFontSize();
 
     if (container) {
       resizeObserver?.observe(container);
@@ -452,4 +452,3 @@ export function SwapIcon() {
     </svg>
   );
 }
-

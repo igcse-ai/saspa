@@ -15,7 +15,6 @@ import {
   ROOM_COLORS,
   ROOM_WIDTH,
   WALL_SURFACE_Z,
-  scaled,
 } from "./scene-config";
 
 function useCeilingRailsVisible(ceilingWorldY: number) {
@@ -221,9 +220,9 @@ export function RoomSurfaces({
   const floorRailHeightCenter = FLOOR_RAIL_HEIGHT / 2;
   const ceilingRailDepthCenter = CEILING_RAIL_DEPTH / 2;
   const ceilingRailHeightCenter = CEILING_RAIL_HEIGHT / 2;
-  const labelInset = CEILING_RAIL_DEPTH + scaled(0.035);
+  const labelInset = CEILING_RAIL_DEPTH + 0.021;
   const labelY =
-    Math.max(roomHeight - scaled(0.42), roomHeight * 0.72) + scaled(0.14);
+    Math.max(roomHeight - 0.252, roomHeight * 0.72) + 0.084;
   const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
   return (

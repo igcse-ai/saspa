@@ -19,7 +19,6 @@ import {
   WALL_LIGHT_SPOT_PENUMBRA,
   WALL_LIGHT_SPOT_SHADOW_RADIUS,
   WALL_SURFACE_Z,
-  scaled,
   type WallBedSceneWall,
 } from "./scene-config";
 
@@ -60,7 +59,7 @@ function WallALightRig({
             castShadow
             color={WALL_LIGHT_DIRECTIONAL_COLOR}
             intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
-            position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+            position={[0, roomHeight + 0.72, roomCenterZ]}
             shadow-mapSize={[512, 512]}
             shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
             shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
@@ -71,7 +70,7 @@ function WallALightRig({
             intensity={WALL_LIGHT_SPOT_INTENSITY}
             angle={WALL_LIGHT_SPOT_ANGLE}
             penumbra={WALL_LIGHT_SPOT_PENUMBRA}
-            position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+            position={[0, roomHeight - 0.048, roomCenterZ]}
             target-position={[0, 0.95, 0.75]}
             shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
             shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
@@ -159,7 +158,7 @@ function SideWallLightRig({
             castShadow
             color={WALL_LIGHT_DIRECTIONAL_COLOR}
             intensity={WALL_LIGHT_DIRECTIONAL_INTENSITY}
-            position={[0, roomHeight + scaled(1.2), roomCenterZ]}
+            position={[0, roomHeight + 0.72, roomCenterZ]}
             shadow-mapSize={[512, 512]}
             shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
             shadow-radius={WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS}
@@ -171,7 +170,7 @@ function SideWallLightRig({
             intensity={WALL_LIGHT_SPOT_INTENSITY}
             angle={WALL_LIGHT_SPOT_ANGLE}
             penumbra={WALL_LIGHT_SPOT_PENUMBRA}
-            position={[0, roomHeight - scaled(0.08), roomCenterZ]}
+            position={[0, roomHeight - 0.048, roomCenterZ]}
             shadow-normalBias={WALL_LIGHT_SHADOW_NORMAL_BIAS}
             shadow-radius={WALL_LIGHT_SPOT_SHADOW_RADIUS}
             target={target}

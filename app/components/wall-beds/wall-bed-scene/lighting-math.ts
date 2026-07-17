@@ -1,7 +1,6 @@
 import {
   WALL_LIGHT_DEPTH_DISTANCE,
   WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO,
-  scaled,
   type WallBedSceneOccupiedWalls,
   type WallBedSceneWall,
 } from "./scene-config";
@@ -32,7 +31,7 @@ export function getAngledLightWallNormalOffset(
 ) {
   const heightOffset =
     roomHeight * (0.9 - WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO);
-  const minimumNormalOffset = scaled(0.4);
+  const minimumNormalOffset = 0.24;
   const remainingDistanceSquared =
     WALL_LIGHT_DEPTH_DISTANCE ** 2 -
     heightOffset ** 2 -
