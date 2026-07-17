@@ -98,19 +98,19 @@ function createHorizontalWallBedDimensions(
 
 export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
   pivotBoard: {
-    width: scaled(1.9),
+    width: scaled(1.8),
     height: scaled(0.15),
     thickness: scaled(0.02),
     wallGap: scaled(0.27),
   },
   bedBoard: {
-    width: scaled(1.9),
-    length: scaled(0.9),
+    width: scaled(1.8),
+    length: scaled(0.8),
     thickness: scaled(0.02),
     overlapBelowPivot: scaled(0.05),
   },
   footLeg: {
-    width: scaled(1.8),
+    width: scaled(1.7),
     length: scaled(0.15),
     thickness: scaled(0.02),
     insetFromBedEnd: scaled(0.15),
