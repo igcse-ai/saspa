@@ -1,7 +1,6 @@
-import { ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX } from "../domain/constants";
+import { ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX } from "../domain/constants";
 import { PricePaySection } from "../receipt/PricePaySection";
 import { BedControls } from "./BedControls";
-import { AdaptivePillLabel } from "./ControlPrimitives";
 import { RoomDimensionControls } from "./RoomDimensionControls";
 import { SceneVisibilityControls } from "./ViewerControls";
 import type { ShowcaseController } from "../hooks/useShowcaseController";
@@ -76,19 +75,21 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
                   <section className="flex w-full max-w-[32rem] flex-col gap-7 desktop-landscape:max-w-[36rem]">
                     <div className="flex items-start gap-2 px-1">
                       <h2 className="mt-[1.625rem] flex h-6 w-[5.5rem] min-w-0 shrink-0 items-center font-sans font-bold text-[#22352b] sm:mt-[1.6875rem] sm:h-[1.65rem] desktop-landscape:mt-7 desktop-landscape:h-7 desktop-landscape:w-[clamp(8.5rem,30%,10rem)]">
-                        <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
-                          <AdaptivePillLabel
-                            align="left"
-                            maxFontSize={16}
-                            text="Room size:"
-                          />
+                        <span
+                          className="block min-w-0 flex-1 truncate whitespace-nowrap text-left leading-[1.2] desktop-landscape:hidden"
+                          style={{
+                            fontSize: `${ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX}px`,
+                          }}
+                        >
+                          Room size:
                         </span>
-                        <span className="hidden min-w-0 flex-1 desktop-landscape:flex">
-                          <AdaptivePillLabel
-                            align="left"
-                            maxFontSize={ROOM_DIMENSIONS_TITLE_MAX_FONT_SIZE_PX}
-                            text="Room dimensions:"
-                          />
+                        <span
+                          className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-left leading-[1.2] desktop-landscape:block"
+                          style={{
+                            fontSize: `${ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX}px`,
+                          }}
+                        >
+                          Room dimensions:
                         </span>
                       </h2>
                       <RoomDimensionControls
@@ -153,4 +154,3 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
             </aside>
   );
 }
-
