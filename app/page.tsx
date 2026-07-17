@@ -1,6 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import Image from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
 import { LandingNav } from "./components/LandingNav";
 
@@ -13,6 +15,27 @@ const LANDING_IMAGE_EXTENSIONS = new Set([
   ".webp",
 ]);
 const LOGO_IMAGE_SRC = "/logo/logo-new.png";
+
+function getVersionedLogoImageSrc() {
+  try {
+    const logoImagePath = join(
+      process.cwd(),
+      "public",
+      "logo",
+      "logo-new.png",
+    );
+    const version = createHash("sha256")
+      .update(readFileSync(logoImagePath))
+      .digest("hex")
+      .slice(0, 12);
+
+    return `${LOGO_IMAGE_SRC}?v=${version}`;
+  } catch {
+    return LOGO_IMAGE_SRC;
+  }
+}
+
+const VERSIONED_LOGO_IMAGE_SRC = getVersionedLogoImageSrc();
 
 const WALL_BED_PRODUCTS = [
   {
@@ -124,7 +147,6 @@ function ProductCard({
 export default async function Home() {
   await connection();
   const landingImageSrc = getLandingImageSrc();
-  const logoImageSrc = `${LOGO_IMAGE_SRC}?v=${Date.now()}`;
 
   return (
     <main className="relative flex-1 bg-background text-[#163328]">
@@ -138,7 +160,7 @@ export default async function Home() {
               className="absolute left-[3.9px] flex shrink-0 items-center sm:left-[4.9px] md:left-[5.9px] lg:left-[6.9px]"
             >
               <Image
-                src={logoImageSrc}
+                src={VERSIONED_LOGO_IMAGE_SRC}
                 alt="wallbeds.kw logo"
                 width={28}
                 height={28}
@@ -168,12 +190,12 @@ For rooms where a regular bed fills the floor.           </p>
               />
 
               <div className="mx-auto mt-6 flex w-full max-w-[22rem] flex-wrap items-center justify-center gap-3 sm:mt-8 sm:max-w-[29rem] md:max-w-[34rem] lg:mt-10 lg:max-w-[38rem] xl:mx-0 xl:max-w-none xl:justify-start">
-                <a
+                <Link
                   href="/build"
                   className="rounded-full bg-[#163328] px-5 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
                 >
                   Build your wall bed
-                </a>
+                </Link>
               </div>
             </div>
 
