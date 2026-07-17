@@ -112,6 +112,17 @@ export const SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS = [
 export type SimpleVerticalSideAccessoryType =
   (typeof SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS)[number]["id"];
 
+export const SIMPLE_WALL_BED_SIZE_OPTIONS = [
+  { id: "70x170", widthCm: 70, lengthCm: 170 },
+  { id: "80x180", widthCm: 80, lengthCm: 180 },
+  { id: "90x190", widthCm: 90, lengthCm: 190 },
+] as const;
+
+export type SimpleWallBedSize =
+  (typeof SIMPLE_WALL_BED_SIZE_OPTIONS)[number]["id"];
+
+export const DEFAULT_SIMPLE_WALL_BED_SIZE: SimpleWallBedSize = "80x180";
+
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);
   const bedWidth =
@@ -183,19 +194,15 @@ export type VerticalWallBedDimensions = Omit<
 
 export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
   pivotBoard: {
-    width: scaled(0.8),
     height: scaled(0.15),
     thickness: scaled(0.02),
     wallGap: scaled(0.27),
   },
   bedBoard: {
-    width: scaled(0.8),
-    length: scaled(1.8),
     thickness: scaled(0.02),
     overlapBelowPivot: scaled(0.05),
   },
   footLeg: {
-    width: scaled(0.75),
     length: scaled(0.15),
     thickness: scaled(0.02),
     insetFromBedEnd: scaled(0.15),
@@ -203,19 +210,26 @@ export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
   mattressThickness: scaled(0.2),
 } as const;
 
-function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
+export function createSimpleVerticalWallBedDimensions(
+  simpleSize: SimpleWallBedSize = DEFAULT_SIMPLE_WALL_BED_SIZE,
+): VerticalWallBedDimensions {
   const { bedBoard, footLeg, mattressThickness, pivotBoard } =
     SIMPLE_VERTICAL_WALL_BED_DESIGN;
+  const size = SIMPLE_WALL_BED_SIZE_OPTIONS.find(
+    (option) => option.id === simpleSize,
+  )!;
+  const bedWidth = scaled(size.widthCm / 100);
+  const bedLength = scaled(size.lengthCm / 100);
   const pivotAxisY = pivotBoard.height;
   const pivotAxisZ = -pivotBoard.thickness / 2;
   const topLegMountY =
-    bedBoard.length - bedBoard.overlapBelowPivot - footLeg.insetFromBedEnd;
+    bedLength - bedBoard.overlapBelowPivot - footLeg.insetFromBedEnd;
 
   return {
     cabinet: {
-      width: pivotBoard.width,
+      width: bedWidth,
       height:
-        pivotAxisY + bedBoard.length - bedBoard.overlapBelowPivot,
+        pivotAxisY + bedLength - bedBoard.overlapBelowPivot,
       depth: pivotBoard.thickness,
       rail: pivotBoard.thickness,
       baseHeight: pivotBoard.height,
@@ -230,8 +244,8 @@ function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
       z: pivotAxisZ,
     },
     bed: {
-      width: bedBoard.width,
-      length: bedBoard.length,
+      width: bedWidth,
+      length: bedLength,
       pivotOffsetY: bedBoard.overlapBelowPivot,
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
@@ -243,7 +257,7 @@ function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
       mattressDrop: 0,
     },
     leg: {
-      width: footLeg.width,
+      width: bedWidth - scaled(0.1),
       depth: footLeg.thickness,
       length: footLeg.length,
       frameEdgeInset: footLeg.insetFromBedEnd,
@@ -262,8 +276,16 @@ function createSimpleVerticalWallBedDimensions(): VerticalWallBedDimensions {
   };
 }
 
+export const SIMPLE_VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE =
+  Object.fromEntries(
+    SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => [
+      option.id,
+      createSimpleVerticalWallBedDimensions(option.id),
+    ]),
+  ) as Record<SimpleWallBedSize, VerticalWallBedDimensions>;
+
 export const SIMPLE_VERTICAL_WALL_BED_DIMENSIONS =
-  createSimpleVerticalWallBedDimensions();
+  SIMPLE_VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[DEFAULT_SIMPLE_WALL_BED_SIZE];
 
 export const VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE = {
   single: createVerticalWallBedDimensions(104),

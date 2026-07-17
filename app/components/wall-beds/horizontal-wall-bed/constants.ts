@@ -1,9 +1,14 @@
 import type {
+  SimpleWallBedSize,
   WallBedBackPlankOrientation,
   VerticalWallBedDimensions,
   VerticalWallBedSize,
 } from "../vertical-wall-bed/constants";
-import { WALL_BED_LEG_FRAME_EDGE_INSET } from "../vertical-wall-bed/constants";
+import {
+  DEFAULT_SIMPLE_WALL_BED_SIZE,
+  SIMPLE_WALL_BED_SIZE_OPTIONS,
+  WALL_BED_LEG_FRAME_EDGE_INSET,
+} from "../vertical-wall-bed/constants";
 
 const MODEL_SCALE = 1;
 const scaled = (value: number) => value * MODEL_SCALE;
@@ -98,19 +103,15 @@ function createHorizontalWallBedDimensions(
 
 export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
   pivotBoard: {
-    width: scaled(1.8),
     height: scaled(0.15),
     thickness: scaled(0.02),
     wallGap: scaled(0.27),
   },
   bedBoard: {
-    width: scaled(1.8),
-    length: scaled(0.8),
     thickness: scaled(0.02),
     overlapBelowPivot: scaled(0.05),
   },
   footLeg: {
-    width: scaled(1.7),
     length: scaled(0.15),
     thickness: scaled(0.02),
     insetFromBedEnd: scaled(0.15),
@@ -118,17 +119,24 @@ export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
   mattressThickness: scaled(0.2),
 } as const;
 
-function createSimpleHorizontalWallBedDimensions(): HorizontalWallBedDimensions {
+export function createSimpleHorizontalWallBedDimensions(
+  simpleSize: SimpleWallBedSize = DEFAULT_SIMPLE_WALL_BED_SIZE,
+): HorizontalWallBedDimensions {
   const { bedBoard, footLeg, mattressThickness, pivotBoard } =
     SIMPLE_HORIZONTAL_WALL_BED_DESIGN;
+  const size = SIMPLE_WALL_BED_SIZE_OPTIONS.find(
+    (option) => option.id === simpleSize,
+  )!;
+  const bedWidth = scaled(size.lengthCm / 100);
+  const bedLength = scaled(size.widthCm / 100);
   const pivotAxisY = pivotBoard.height;
   const pivotAxisZ = -pivotBoard.thickness / 2;
 
   return {
     cabinet: {
-      width: pivotBoard.width,
+      width: bedWidth,
       height:
-        pivotAxisY + bedBoard.length - bedBoard.overlapBelowPivot,
+        pivotAxisY + bedLength - bedBoard.overlapBelowPivot,
       depth: pivotBoard.thickness,
       rail: pivotBoard.thickness,
       baseHeight: pivotBoard.height,
@@ -143,8 +151,8 @@ function createSimpleHorizontalWallBedDimensions(): HorizontalWallBedDimensions 
       z: pivotAxisZ,
     },
     bed: {
-      width: bedBoard.width,
-      length: bedBoard.length,
+      width: bedWidth,
+      length: bedLength,
       pivotOffsetY: bedBoard.overlapBelowPivot,
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
@@ -156,7 +164,7 @@ function createSimpleHorizontalWallBedDimensions(): HorizontalWallBedDimensions 
       mattressDrop: 0,
     },
     leg: {
-      width: footLeg.width,
+      width: bedWidth - scaled(0.1),
       depth: footLeg.thickness,
       length: footLeg.length,
       frameEdgeInset: footLeg.insetFromBedEnd,
@@ -174,8 +182,16 @@ function createSimpleHorizontalWallBedDimensions(): HorizontalWallBedDimensions 
   };
 }
 
+export const SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE =
+  Object.fromEntries(
+    SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => [
+      option.id,
+      createSimpleHorizontalWallBedDimensions(option.id),
+    ]),
+  ) as Record<SimpleWallBedSize, HorizontalWallBedDimensions>;
+
 export const SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS =
-  createSimpleHorizontalWallBedDimensions();
+  SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[DEFAULT_SIMPLE_WALL_BED_SIZE];
 
 export const DEFAULT_HORIZONTAL_WALL_BED_SIZE: VerticalWallBedSize = "twin";
 

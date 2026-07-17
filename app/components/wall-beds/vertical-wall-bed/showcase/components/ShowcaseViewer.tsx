@@ -176,13 +176,7 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
                   );
                 })}
               </WallBedScene>
-              <div
-                className={`absolute right-3 top-3 z-30 sm:right-4 sm:top-4 ${
-                  hasCabinetDoors
-                    ? "desktop-landscape:bottom-4 desktop-landscape:top-auto"
-                    : ""
-                }`}
-              >
+              <div className="absolute right-3 top-3 z-30 sm:right-4 sm:top-4">
                 <TopCornerCameraButton
                   isActive={isTopCornerViewActive}
                   small

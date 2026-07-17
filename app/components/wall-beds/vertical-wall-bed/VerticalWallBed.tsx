@@ -17,6 +17,8 @@ import {
   WALL_BED_CABINET_EDGE_RADIUS,
 } from "./constants";
 import { BeveledBoxGeometry } from "../geometry";
+import { useIsMobileCameraViewport } from "../wall-bed-scene/CameraControls";
+import { MOBILE_NAME_LABEL_SCALE_MULTIPLIER } from "../wall-bed-scene/scene-config";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 import { WallBedHandle } from "./WallBedHandle";
 
@@ -235,6 +237,7 @@ function useMeasurementLabelTexture(
 type MeasurementLabelProps = {
   color: string;
   fitText?: boolean;
+  mobileScaleMultiplier?: number;
   position: readonly [number, number, number];
   renderOrder?: number;
   scale?: readonly [number, number, number];
@@ -245,13 +248,18 @@ type MeasurementLabelProps = {
 export function MeasurementLabel({
   color,
   fitText = true,
+  mobileScaleMultiplier = 1,
   position,
   renderOrder = 30,
   scale = [0.54, 0.18, 1],
   style = MEASUREMENT_LABEL_TEXTURE_STYLE,
   text,
 }: MeasurementLabelProps) {
+  const isMobileViewport = useIsMobileCameraViewport();
   const labelTexture = useMeasurementLabelTexture(text, color, style, fitText);
+  const responsiveScaleMultiplier = isMobileViewport
+    ? mobileScaleMultiplier
+    : 1;
 
   if (!labelTexture) {
     return null;
@@ -259,11 +267,16 @@ export function MeasurementLabel({
 
   const resolvedScale = fitText
     ? ([
-        (scale[1] * labelTexture.width) / style.canvasHeight,
-        scale[1],
+        ((scale[1] * labelTexture.width) / style.canvasHeight) *
+          responsiveScaleMultiplier,
+        scale[1] * responsiveScaleMultiplier,
         scale[2],
       ] as const)
-    : scale;
+    : ([
+        scale[0] * responsiveScaleMultiplier,
+        scale[1] * responsiveScaleMultiplier,
+        scale[2],
+      ] as const);
 
   return (
     <sprite position={position} scale={resolvedScale} renderOrder={renderOrder}>
@@ -291,6 +304,7 @@ function BedNameLabel({ dimensions, label }: BedNameLabelProps) {
     <MeasurementLabel
       color="#8ca084"
       fitText
+      mobileScaleMultiplier={MOBILE_NAME_LABEL_SCALE_MULTIPLIER}
       position={[0, labelY, labelZ]}
       renderOrder={35}
       scale={[0.54, 0.18, 1]}

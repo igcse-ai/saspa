@@ -1,10 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { VerticalWallBedShowcase } from "../../components/wall-beds/vertical-wall-bed";
 
 export const metadata: Metadata = {
   title: "Build Your Wall Bed",
   description: "Interactive wall bed configurator",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 0.8,
 };
 
 type BuildScenePageProps = {

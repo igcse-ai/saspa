@@ -11,11 +11,13 @@ import {
   FLOOR_RAIL_HEIGHT,
   FLOOR_TEXTURE_REPEAT,
   FLOOR_TEXTURE_URL,
+  MOBILE_NAME_LABEL_SCALE_MULTIPLIER,
   PLASTER_TEXTURE_URL,
   ROOM_COLORS,
   ROOM_WIDTH,
   WALL_SURFACE_Z,
 } from "./scene-config";
+import { useIsMobileCameraViewport } from "./CameraControls";
 
 function useCeilingRailsVisible(ceilingWorldY: number) {
   const { camera } = useThree();
@@ -173,16 +175,20 @@ type WallLabelProps = {
 };
 
 function WallLabel({ position, text }: WallLabelProps) {
+  const isMobileViewport = useIsMobileCameraViewport();
   const labelTexture = useWallLabelTexture(text);
 
   if (!labelTexture) {
     return null;
   }
 
+  const labelHeight =
+    0.18 * (isMobileViewport ? MOBILE_NAME_LABEL_SCALE_MULTIPLIER : 1);
+
   return (
     <sprite
       position={position}
-      scale={[(0.18 * labelTexture.width) / 120, 0.18, 1]}
+      scale={[(labelHeight * labelTexture.width) / 120, labelHeight, 1]}
       renderOrder={45}
     >
       <spriteMaterial

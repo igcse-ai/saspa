@@ -2,9 +2,11 @@ import type {
   HorizontalOverbedCabinetType,
   SimpleHorizontalOverbedShelfType,
   SimpleVerticalSideAccessoryType,
+  SimpleWallBedSize,
   VerticalWallBedSize,
   WallBedOrientation,
 } from "./constants";
+import { DEFAULT_SIMPLE_WALL_BED_SIZE } from "./constants";
 import type { CabinetDoorStyle, CabinetVariant } from "./add-ons";
 
 export const SCENE_CODE_CABINET_WIDTHS_CM = [
@@ -49,6 +51,7 @@ export type SceneCodeBedGroup = {
   kind: "bed";
   offsetCm: number;
   orientation: WallBedOrientation;
+  simpleSize: SimpleWallBedSize;
   size: VerticalWallBedSize;
   wallId: SceneCodeWallId;
 };
@@ -82,7 +85,8 @@ export type SceneCodeState = {
 const SCENE_CODE_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const SCENE_CODE_MAGIC = 0x5742;
-const SCENE_CODE_VERSION = 1;
+const SCENE_CODE_VERSION = 2;
+const LEGACY_SCENE_CODE_VERSION = 1;
 const MAX_ROOM_DIMENSION_TENTHS_CM = 10_000;
 const OFFSET_BITS = 14;
 const OFFSET_BIAS = 1 << (OFFSET_BITS - 1);
@@ -93,6 +97,8 @@ const MODE_VALUES = ["empty", "beds", "cabinets"] as const;
 const WALL_VALUES = ["wall-a", "wall-b", "wall-c"] as const;
 const ORIENTATION_VALUES = ["vertical", "horizontal"] as const;
 const SIZE_VALUES = ["single", "twin", "queen", "simple"] as const;
+const SIMPLE_SIZE_VALUES = ["70x170", "80x180", "90x190"] as const satisfies
+  readonly SimpleWallBedSize[];
 const CABINET_TYPE_VALUES = [
   "cabinet-1",
   "cabinet-2",
@@ -820,6 +826,13 @@ export function encodeSceneCode(state: SceneCodeState) {
         "Bed orientation",
       );
       writeIndexedValue(writer, SIZE_VALUES, group.size, 2, "Bed size");
+      writeIndexedValue(
+        writer,
+        SIMPLE_SIZE_VALUES,
+        group.simpleSize,
+        2,
+        "Simple bed size",
+      );
     } else {
       writeIndexedValue(
         writer,
@@ -863,7 +876,12 @@ export function decodeSceneCode(code: string): SceneCodeState | null {
       throw new SceneCodeError("Scene header is invalid.");
     }
 
-    if (reader.read(4) !== SCENE_CODE_VERSION) {
+    const version = reader.read(4);
+
+    if (
+      version !== LEGACY_SCENE_CODE_VERSION &&
+      version !== SCENE_CODE_VERSION
+    ) {
       throw new SceneCodeError("Scene version is unsupported.");
     }
 
@@ -888,16 +906,28 @@ export function decodeSceneCode(code: string): SceneCodeState | null {
       let group: SceneCodeGroup;
 
       if (mode === "beds") {
+        const orientation = getIndexedValue(
+          ORIENTATION_VALUES,
+          reader.read(1),
+          "Bed orientation",
+        );
+        const size = getIndexedValue(SIZE_VALUES, reader.read(2), "Bed size");
+        const simpleSize =
+          version >= 2
+            ? getIndexedValue(
+                SIMPLE_SIZE_VALUES,
+                reader.read(2),
+                "Simple bed size",
+              )
+            : DEFAULT_SIMPLE_WALL_BED_SIZE;
+
         group = {
           attachments: [],
           kind: "bed",
           offsetCm,
-          orientation: getIndexedValue(
-            ORIENTATION_VALUES,
-            reader.read(1),
-            "Bed orientation",
-          ),
-          size: getIndexedValue(SIZE_VALUES, reader.read(2), "Bed size"),
+          orientation,
+          simpleSize,
+          size,
           wallId,
         };
       } else if (mode === "cabinets") {

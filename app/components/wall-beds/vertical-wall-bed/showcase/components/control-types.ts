@@ -1,6 +1,6 @@
-import { type BedOrientation, type BedSizeAvailabilityByOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type OverbedSwapAvailability, type SideCabinetHeight, type SideCabinetPlacement, type SideCabinetPlacementAvailability, type WallAvailability, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
+import { type BedOrientation, type BedSizeAvailabilityByOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type OverbedSwapAvailability, type SideCabinetHeight, type SideCabinetPlacement, type SideCabinetPlacementAvailability, type SimpleBedSizeAvailability, type WallAvailability, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
-import { type HorizontalOverbedCabinetType, type VerticalWallBedSize } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { type HorizontalOverbedCabinetType, type SimpleWallBedSize, type VerticalWallBedSize } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 
 export type BedControlCardProps = {
   bed: WallBedConfig;
@@ -62,6 +62,10 @@ export type BedControlCardProps = {
     overbedType: HorizontalOverbedCabinetType,
   ) => boolean;
   onRemove: (bedId: number) => void;
+  onSimpleSizeChange: (
+    bedId: number,
+    simpleSize: SimpleWallBedSize,
+  ) => boolean;
   onTypeChange: (
     bedId: number,
     orientation: BedOrientation,
@@ -71,8 +75,8 @@ export type BedControlCardProps = {
   onWallChange: (bedId: number, wallId: WallId) => void;
   selectedTextureUrl: string;
   sizeAvailabilityByOrientation: BedSizeAvailabilityByOrientation;
+  simpleSizeAvailability: SimpleBedSizeAvailability;
   thumbnails: WallBedThumbnailGroups;
   useStackedLayout: boolean;
   wallAvailability: WallAvailability;
 };
-

@@ -1,4 +1,4 @@
-import { DEFAULT_VERTICAL_WALL_BED_SIZE, HORIZONTAL_OVERBED_CABINET_OPTIONS, type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS, SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS, type SimpleVerticalSideAccessoryType, TOP_WALL_BED_CABINET_OPTION, VERTICAL_TOP_WALL_BED_CABINET_LABEL, VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE, VERTICAL_WALL_BED_SIZE_OPTIONS, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS, WALL_BED_ORIENTATION_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { DEFAULT_SIMPLE_WALL_BED_SIZE, DEFAULT_VERTICAL_WALL_BED_SIZE, HORIZONTAL_OVERBED_CABINET_OPTIONS, type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, SIMPLE_HORIZONTAL_OVERBED_SHELF_OPTIONS, SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS, type SimpleVerticalSideAccessoryType, TOP_WALL_BED_CABINET_OPTION, VERTICAL_TOP_WALL_BED_CABINET_LABEL, VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE, VERTICAL_WALL_BED_SIZE_OPTIONS, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS, WALL_BED_ORIENTATION_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 import { BED_ORIENTATION_OPTION_INDEX_BY_ORIENTATION, BED_SIZE_OPTION_INDEX_BY_SIZE, BED_SIZE_SCORE_BY_SIZE, CABINET_ONE_DEFAULT_WIDTH_CM, CABINET_ONE_WIDTH_OPTIONS_CM, HANGER_CABINET_DEFAULT_WIDTH_CM, HANGER_CABINET_WIDTH_OPTIONS_CM, SIMPLE_VERTICAL_SIDE_SHELF_BED_GAP, SIMPLE_VERTICAL_SIDE_SHELF_WIDTH_RATIO, SIMPLE_VERTICAL_WALL_HANGER_BED_GAP, SIMPLE_VERTICAL_WALL_HANGER_WIDTH, STANDALONE_CABINET_DEFAULT_WIDTH_CM, WALL_OPTIONS } from "./constants";
 import { roundOffsetCentimeters } from "./inputs";
 import { type BedOrientation, type BedType, type CabinetOptionId, type SideCabinetPlacement, type StandaloneCabinetDetails, type TopCabinetCompartmentCount, type WallBedCabinetConfig, type WallBedConfig, type WallBedSideCabinetConfig, type WallBedTopCabinetConfig, type WallId } from "./types";
@@ -32,6 +32,7 @@ export function createDefaultBed(
     id,
     name: `Bed ${id}`,
     orientation: "vertical",
+    simpleSize: DEFAULT_SIMPLE_WALL_BED_SIZE,
     size,
     offsetCm: roundOffsetCentimeters(offsetCm),
     wallId,

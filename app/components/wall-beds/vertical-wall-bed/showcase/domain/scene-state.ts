@@ -78,6 +78,7 @@ export function createSceneCodeState(
         kind: "bed",
         offsetCm: bed.offsetCm,
         orientation: bed.orientation,
+        simpleSize: bed.simpleSize,
         size: bed.size,
         wallId: bed.wallId,
       };
@@ -149,6 +150,7 @@ export function createBedsFromSceneCode(state: SceneCodeState) {
       bed = {
         ...createDefaultBed(id, group.offsetCm, group.size, group.wallId),
         orientation: group.orientation,
+        simpleSize: group.simpleSize,
       };
     } else {
       bed = {

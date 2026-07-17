@@ -1,4 +1,4 @@
-import { DEFAULT_VERTICAL_WALL_BED_SIZE, HORIZONTAL_OVERBED_CABINET_OPTIONS, type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, TOP_WALL_BED_CABINET_OPTION, VERTICAL_WALL_BED_SIZE_OPTIONS, WALL_BED_CABINET_OPTIONS, WALL_BED_ORIENTATION_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { DEFAULT_VERTICAL_WALL_BED_SIZE, HORIZONTAL_OVERBED_CABINET_OPTIONS, type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, SIMPLE_WALL_BED_SIZE_OPTIONS, type SimpleWallBedSize, TOP_WALL_BED_CABINET_OPTION, VERTICAL_WALL_BED_SIZE_OPTIONS, WALL_BED_CABINET_OPTIONS, WALL_BED_ORIENTATION_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 import { BED_INTERVAL_EPSILON, STANDALONE_CABINET_DEFAULT_WIDTH_CM, WALL_OPTIONS } from "./constants";
 import { getBedAssemblyMetrics, getBedInterval, getBedsForWall, getOccupiedBedWidth, getWallLength, isSideCabinetSplitDoorAvailable } from "./geometry";
 import { roundOffsetCentimeters } from "./inputs";
@@ -260,6 +260,45 @@ export function getCabinetWidthPlacement(
     candidateBed,
     roomDimensions,
   );
+}
+
+export function findSimpleBedSizeChangePlacement(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  simpleSize: SimpleWallBedSize,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  if (targetBed.size !== "simple") {
+    return null;
+  }
+
+  return findCabinetChangePlacement(
+    beds,
+    targetBed,
+    { ...targetBed, simpleSize },
+    roomDimensions,
+  );
+}
+
+export function getSimpleBedSizeAvailability(
+  beds: WallBedConfig[],
+  targetBed: WallBedConfig,
+  roomDimensions: WallBedRoomDimensions,
+) {
+  return Object.fromEntries(
+    SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => [
+      option.id,
+      option.id === targetBed.simpleSize ||
+        Boolean(
+          findSimpleBedSizeChangePlacement(
+            beds,
+            targetBed,
+            option.id,
+            roomDimensions,
+          ),
+        ),
+    ]),
+  ) as Record<SimpleWallBedSize, boolean>;
 }
 
 export function getCabinetsForBedTypeChange(

@@ -1,8 +1,8 @@
 import { BED_FOOTPRINT_CLEARANCE, BED_INTERVAL_EPSILON, BED_ROOM_CLEARANCE, BED_ROOM_PROJECTION_CLEARANCE, CABINET_BACK_WALL_GAP, CABINET_ONE_HEIGHT, CABINET_TOP_LEVEL, OPEN_BED_CAMERA_FOREGROUND_CLEARANCE, SHORT_SIDE_CABINET_COMPARTMENT_COUNT_BY_SIZE, SHOWCASE_SCENE_LAYOUT, SIDE_CABINET_DOOR_CLEARANCE, SIMPLE_OVERBED_SHELF_DESIGN, STANDALONE_CABINET_DEPTH_METERS, STANDALONE_CABINET_NORMAL_HEIGHT_METERS, STANDALONE_CABINET_TALL_HEIGHT_METERS, TALL_SIDE_CABINET_COMPARTMENT_COUNT, TOP_CABINET_CEILING_CLEARANCE, VERTICAL_TOP_CABINET_HEIGHT } from "./constants";
 import { isSideCabinet, isTopCabinet } from "./model";
 import { type BedFootprint, type BedFootprintPart, type BedInterval, type BedMeasurementMode, type BedType, type CenterRange, type SideCabinetPlacement, type WallBedConfig, type WallBedDimensions, type WallBedRoomDimensions, type WallBedSideCabinetConfig, type WallBedTransform, type WallId } from "./types";
-import { HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-beds/horizontal-wall-bed/constants";
-import { isSimpleHorizontalOverbedShelfType, VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE, SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-beds/horizontal-wall-bed/constants";
+import { isSimpleHorizontalOverbedShelfType, SIMPLE_VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE, VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 
 function getCabinetDoorCount(width: number) {
   return width >= 0.7 ? 2 : 1;
@@ -116,6 +116,12 @@ export function getBedDimensions(bed: WallBedConfig): WallBedDimensions {
         width: 0,
       },
     };
+  }
+
+  if (bed.size === "simple") {
+    return bed.orientation === "horizontal"
+      ? SIMPLE_HORIZONTAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.simpleSize]
+      : SIMPLE_VERTICAL_WALL_BED_DIMENSIONS_BY_SIZE[bed.simpleSize];
   }
 
   return getBedTypeDimensions(bed);

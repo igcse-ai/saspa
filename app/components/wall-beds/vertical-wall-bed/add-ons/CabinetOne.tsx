@@ -4,6 +4,7 @@ import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BeveledBoxGeometry } from "../../geometry";
+import { MOBILE_NAME_LABEL_SCALE_MULTIPLIER } from "../../wall-bed-scene/scene-config";
 import {
   CabinetMeasurementGuide,
   MeasurementLabel,
@@ -755,6 +756,7 @@ export function Cabinet({
         <MeasurementLabel
           color="#8ca084"
           fitText
+          mobileScaleMultiplier={MOBILE_NAME_LABEL_SCALE_MULTIPLIER}
           position={[
             0,
             cabinetHeight + CABINET_LABEL_SCALE[1] / 2,

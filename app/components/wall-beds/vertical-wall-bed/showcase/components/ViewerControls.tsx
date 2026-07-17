@@ -28,8 +28,8 @@ export function OpenCloseToggle({
         compact
           ? roomy
             ? "h-10 text-[0.78rem]"
-            : "h-9 text-[0.72rem]"
-          : "h-[clamp(2.15rem,6.5cqw,3.25rem)] text-[clamp(0.68rem,1.8cqw,0.95rem)]"
+            : "h-10 text-[0.76rem]"
+          : "h-[clamp(2.4rem,7cqw,3.5rem)] text-[clamp(0.72rem,2cqw,1rem)] desktop-landscape:h-[clamp(2.15rem,6.5cqw,3.25rem)] desktop-landscape:text-[clamp(0.68rem,1.8cqw,0.95rem)]"
       }`}
       role="group"
       aria-label={`${itemLabel === "bed" ? "Bed" : "Door"} position`}
@@ -61,7 +61,8 @@ export function OpenCloseToggle({
           <span className="flex min-w-0 flex-1">
             <AdaptivePillLabel
               maxFontSize={
-                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX + (roomy ? 1 : 0)
+                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
+                (roomy ? 1 : 0.5)
               }
               minFontSize={6.5}
               text={openLabel}
@@ -102,7 +103,8 @@ export function OpenCloseToggle({
           <span className="flex min-w-0 flex-1">
             <AdaptivePillLabel
               maxFontSize={
-                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX + (roomy ? 1 : 0)
+                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
+                (roomy ? 1 : 0.5)
               }
               minFontSize={6.5}
               text={closeLabel}
@@ -152,15 +154,17 @@ export function BedAndDoorControls({
   const hasMultipleControls = hasCabinetDoors && showBedControl;
   const toggleWidthClassName = hasMultipleControls
     ? desktop
-      ? "w-[48%] max-w-[10.5rem] shrink-0"
-      : "w-[48%] max-w-[9.5rem] shrink-0"
-    : "w-[clamp(9.75rem,27cqw,13.75rem)] shrink-0";
+      ? "w-[10.5rem] shrink-0"
+      : "w-[49%] max-w-[10rem] shrink-0"
+    : "w-[clamp(10.5rem,31cqw,14.5rem)] shrink-0 desktop-landscape:w-[clamp(9.75rem,27cqw,13.75rem)]";
 
   return (
     <div
       className={`flex items-center gap-1.5 sm:gap-2 ${
         hasMultipleControls
-          ? "w-full justify-between"
+          ? desktop
+            ? "w-auto justify-center gap-3"
+            : "w-full justify-between"
           : "w-auto justify-center"
       }`}
     >
@@ -483,4 +487,3 @@ export function TopCornerCameraButton({
     </button>
   );
 }
-

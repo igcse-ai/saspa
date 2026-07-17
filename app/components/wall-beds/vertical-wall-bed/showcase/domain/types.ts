@@ -1,6 +1,6 @@
 import { type HorizontalWallBedDimensions } from "@/app/components/wall-beds/horizontal-wall-bed/constants";
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/wall-bed-scene/scene-config";
-import { type HorizontalOverbedCabinetType, type SimpleVerticalSideAccessoryType, type VerticalWallBedDimensions, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS, type WallBedCabinetPlacement, type WallBedOrientation } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { type HorizontalOverbedCabinetType, type SimpleVerticalSideAccessoryType, type SimpleWallBedSize, type VerticalWallBedDimensions, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS, type WallBedCabinetPlacement, type WallBedOrientation } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 
 export type { WallBedRoomDimensions } from "@/app/components/wall-beds/wall-bed-scene/scene-config";
 
@@ -85,6 +85,7 @@ export type WallBedConfig = {
   id: number;
   name: string;
   orientation: BedOrientation;
+  simpleSize: SimpleWallBedSize;
   size: VerticalWallBedSize;
   standaloneCabinet?: StandaloneCabinetDetails;
   offsetCm: number;
@@ -157,6 +158,8 @@ export type BedSizeAvailabilityByOrientation = Record<
   BedOrientation,
   BedSizeAvailability
 >;
+
+export type SimpleBedSizeAvailability = Record<SimpleWallBedSize, boolean>;
 
 export type WallAvailability = Record<WallId, boolean>;
 

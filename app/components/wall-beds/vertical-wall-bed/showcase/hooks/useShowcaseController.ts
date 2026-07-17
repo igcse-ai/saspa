@@ -125,6 +125,7 @@ export function useShowcaseController(initialSceneCode?: string) {
       removeBed,
       updateBedType,
       updateBedWall,
+      updateSimpleBedSize,
     } = useBedActions({
       beds,
       configurationMode,
@@ -224,6 +225,7 @@ export function useShowcaseController(initialSceneCode?: string) {
             updateBedTexture,
             updateBedType,
             updateBedWall,
+            updateSimpleBedSize,
             updateCabinetDoorStyle,
             updateCabinetHeight,
             updateCabinetPlacement,

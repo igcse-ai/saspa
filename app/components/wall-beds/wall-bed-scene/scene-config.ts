@@ -85,6 +85,7 @@ export const CAMERA_MIN_DISTANCE_RATIO =
 export const MOBILE_CAMERA_MEDIA_QUERY =
   "(max-width: 63.999rem), (orientation: portrait)";
 export const MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO = 0.88;
+export const MOBILE_NAME_LABEL_SCALE_MULTIPLIER = 1.18;
 export const ROOM_COLORS = {
   wall: "#ddd8d0",
   floor: "#d0cac1",

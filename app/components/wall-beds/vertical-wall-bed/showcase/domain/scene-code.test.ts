@@ -11,6 +11,7 @@ const BED_SCENE: SceneCodeState = {
       kind: "bed",
       wallId: "wall-a",
       orientation: "vertical",
+      simpleSize: "80x180",
       size: "single",
       offsetCm: 12.5,
       attachments: [
@@ -60,10 +61,17 @@ describe("scene-code compatibility", () => {
   it.each([
     ["bed", BED_SCENE, "KgsTGqxhQVeDYKYWmOTLPtaoQNbV8mqZ5E8PJjtNsyy"],
     ["cabinet", CABINET_SCENE, "50hEkIMyvHlK4fYdTS12qqoN3svIALFsaCP2ASgQiJ"],
-  ])("preserves the %s golden code", (_name, scene, golden) => {
-    const code = encodeSceneCode(scene as SceneCodeState);
-    expect(code).toBe(golden);
-    expect(decodeSceneCode(code)).toEqual(scene);
+  ])("decodes the legacy %s golden code", (_name, scene, golden) => {
+    expect(decodeSceneCode(golden)).toEqual(scene);
+  });
+
+  it.each([
+    ["bed", BED_SCENE],
+    ["cabinet", CABINET_SCENE],
+  ])("round trips the current %s scene", (_name, scene) => {
+    expect(decodeSceneCode(encodeSceneCode(scene as SceneCodeState))).toEqual(
+      scene,
+    );
   });
 
   it.each(["", "not-a-scene", "0", "zzzzzzzzzzzzzzzz"])(

@@ -38,7 +38,7 @@ export const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export const ROOM_DIMENSION_LABEL_CLASS =
-  "row-start-1 mb-1 h-3.5 w-full whitespace-nowrap text-center font-sans text-[0.6rem] font-semibold leading-none text-[#596d60] desktop-landscape:h-4 desktop-landscape:text-[0.68rem]";
+  "row-start-1 mb-1 h-3.5 w-full whitespace-nowrap text-center font-sans text-[0.68rem] font-semibold leading-none text-[#596d60] desktop-landscape:h-4 desktop-landscape:text-[0.68rem]";
 
 export const BED_CONTROL_FIELD_CLASS =
   "flex h-11 min-w-0 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc] sm:px-3";
@@ -67,7 +67,7 @@ export const PILL_LABEL_MIN_FONT_SIZE_PX = 8.5;
 
 export const BED_TYPE_PILL_LABEL_MAX_FONT_SIZE_PX = 12;
 
-export const MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 10.88;
+export const MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 11.75;
 
 export const COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX = 11.5;
 
@@ -101,7 +101,7 @@ export const CABINET_ONE_DEFAULT_WIDTH_CM = 30;
 
 export const HANGER_CABINET_DEFAULT_WIDTH_CM = 50;
 
-export const STANDALONE_CABINET_DEFAULT_WIDTH_CM = 70;
+export const STANDALONE_CABINET_DEFAULT_WIDTH_CM = 100;
 
 export const DEFAULT_ROOM_WIDTH_METERS = 3.2;
 
