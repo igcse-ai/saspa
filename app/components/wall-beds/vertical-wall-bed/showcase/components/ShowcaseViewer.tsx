@@ -36,6 +36,8 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
     showNames,
     wallBedFitBounds,
   } = controller;
+  const showBedControl = configurationMode === "beds";
+  const showViewerControls = showBedControl || hasCabinetDoors;
 
   return (
     <>
@@ -59,7 +61,7 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
                 roomDimensions={safeRoomDimensions}
                 showNames={showNames}
                 controls={
-                  configurationMode === "cabinets" && !hasCabinetDoors ? null : (
+                  showViewerControls ? (
                   <div className="pointer-events-auto hidden w-full justify-center desktop-landscape:flex">
                     <BedAndDoorControls
                       areDoorsOpen={areCabinetDoorsOpen}
@@ -70,10 +72,10 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
                       isBedOpen={isOpen}
                       openBed={open}
                       openDoors={() => setAreCabinetDoorsOpen(true)}
-                      showBedControl={configurationMode !== "cabinets"}
+                      showBedControl={showBedControl}
                     />
                   </div>
-                  )
+                  ) : null
                 }
               >
                 {beds.map((bed) => {
@@ -184,7 +186,7 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
               </div>
             </section>
 
-    {configurationMode === "cabinets" && !hasCabinetDoors ? null : (
+    {showViewerControls ? (
             <div className="flex w-full shrink-0 justify-center py-1 desktop-landscape:hidden sm:py-1.5">
               <BedAndDoorControls
                 areDoorsOpen={areCabinetDoorsOpen}
@@ -194,10 +196,10 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
                 isBedOpen={isOpen}
                 openBed={open}
                 openDoors={() => setAreCabinetDoorsOpen(true)}
-                showBedControl={configurationMode !== "cabinets"}
+                showBedControl={showBedControl}
               />
             </div>
-            )}
+            ) : null}
 
     <MobileCanvasResizeHandle
               canvasHeightPercent={mobileCanvasHeightPercent}
@@ -206,4 +208,3 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
     </>
   );
 }
-

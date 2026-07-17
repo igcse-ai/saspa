@@ -1,5 +1,5 @@
 import { DEFAULT_VERTICAL_WALL_BED_SIZE, HORIZONTAL_OVERBED_CABINET_OPTIONS, type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, TOP_WALL_BED_CABINET_OPTION, VERTICAL_WALL_BED_SIZE_OPTIONS, WALL_BED_CABINET_OPTIONS, WALL_BED_ORIENTATION_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
-import { BED_INTERVAL_EPSILON, CABINET_ONE_DEFAULT_WIDTH_CM, WALL_OPTIONS } from "./constants";
+import { BED_INTERVAL_EPSILON, STANDALONE_CABINET_DEFAULT_WIDTH_CM, WALL_OPTIONS } from "./constants";
 import { getBedAssemblyMetrics, getBedInterval, getBedsForWall, getOccupiedBedWidth, getWallLength, isSideCabinetSplitDoorAvailable } from "./geometry";
 import { roundOffsetCentimeters } from "./inputs";
 import { createCabinetConfig, createSimpleVerticalSideAccessoryConfig, createStandaloneCabinetGroup, createTopCabinetConfig, getBedType, getBedTypeSearchOrder, getCabinetDefaultWidthCm, getCabinetSwapWidthCm, getDefaultTopCabinetCompartmentCount, getOverbedLabel, getStandaloneCabinetWidthOptionsCm, hasSimpleVerticalSideAccessoryAtPlacement, isOverbedTypeAvailableForBed, isSideCabinet, isSimpleVerticalSideAccessory, isTopCabinet } from "./model";
@@ -9,13 +9,12 @@ import { type BedSizeAvailability, type BedSizeAvailabilityByOrientation, type B
 
 export function getStandaloneCabinetTypeWidthCm(
   cabinet: StandaloneCabinetDetails,
-  cabinetType: CabinetOptionId,
 ) {
   const widthOptions = getStandaloneCabinetWidthOptionsCm();
 
   return widthOptions.some((widthCm) => widthCm === cabinet.widthCm)
     ? cabinet.widthCm
-    : CABINET_ONE_DEFAULT_WIDTH_CM;
+    : STANDALONE_CABINET_DEFAULT_WIDTH_CM;
 }
 
 export function getStandaloneCabinetTypePlacement(
@@ -30,7 +29,6 @@ export function getStandaloneCabinetTypePlacement(
 
   const widthCm = getStandaloneCabinetTypeWidthCm(
     targetCabinet.standaloneCabinet,
-    cabinetType,
   );
 
   const candidateCabinet = {
@@ -163,7 +161,7 @@ export function getCabinetAdditionPlacement(
               cabinetType,
               placement,
               targetBed.standaloneCabinet
-                ? CABINET_ONE_DEFAULT_WIDTH_CM
+                ? STANDALONE_CABINET_DEFAULT_WIDTH_CM
                 : getCabinetDefaultWidthCm(cabinetType),
             ),
             height: targetBed.standaloneCabinet
