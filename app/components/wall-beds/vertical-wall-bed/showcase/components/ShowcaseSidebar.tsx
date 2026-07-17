@@ -1,4 +1,3 @@
-import { ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX } from "../domain/constants";
 import { PricePaySection } from "../receipt/PricePaySection";
 import { BedControls } from "./BedControls";
 import { RoomDimensionControls } from "./RoomDimensionControls";
@@ -76,18 +75,12 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
                     <div className="flex items-start gap-2 px-1">
                       <h2 className="mt-[1.625rem] flex h-6 w-[5.5rem] min-w-0 shrink-0 items-center font-sans font-bold text-[#22352b] sm:mt-[1.6875rem] sm:h-[1.65rem] desktop-landscape:mt-7 desktop-landscape:h-7 desktop-landscape:w-[clamp(8.5rem,30%,10rem)]">
                         <span
-                          className="block min-w-0 flex-1 truncate whitespace-nowrap text-left leading-[1.2] desktop-landscape:hidden"
-                          style={{
-                            fontSize: `${ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX}px`,
-                          }}
+                          className="block min-w-0 flex-1 truncate whitespace-nowrap text-left text-base leading-[1.2] desktop-landscape:hidden"
                         >
                           Room size:
                         </span>
                         <span
-                          className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-left leading-[1.2] desktop-landscape:block"
-                          style={{
-                            fontSize: `${ROOM_DIMENSIONS_TITLE_FONT_SIZE_PX}px`,
-                          }}
+                          className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-left text-sm leading-[1.2] desktop-landscape:block"
                         >
                           Room dimensions:
                         </span>
