@@ -64,6 +64,15 @@ import {
   type CabinetVariant,
   type VerticalWallBedAddOn,
 } from "./add-ons";
+import {
+  decodeSceneCode,
+  encodeSceneCode,
+  type SceneCodeAttachment,
+  type SceneCodeBedGroup,
+  type SceneCodeMode,
+  type SceneCodeStandaloneCabinetGroup,
+  type SceneCodeState,
+} from "./scene-code";
 import { useVerticalWallBedControls } from "./use-vertical-wall-bed";
 import { VerticalWallBed } from "./VerticalWallBed";
 
@@ -777,6 +786,10 @@ function formatRoomDimensionInputValue(value: number) {
     : String(Number(centimeters.toFixed(1)));
 }
 
+function normalizeRoomDimensionMeters(value: number) {
+  return Math.round(value * 1_000) / 1_000;
+}
+
 function formatMinimumRoomDimension(value: number) {
   return `${formatRoomDimensionInputValue(value)} cm`;
 }
@@ -803,6 +816,12 @@ function formatOffsetCentimeters(value: number) {
 
 function formatTextureDisplayName(filename: string) {
   return filename.replace(/\.[^/.]+$/, "");
+}
+
+function createBedTextureUrl(textureId: string) {
+  return `${VERTICAL_WALL_BED_ASSETS.bedTextureFolderUrl}/${encodeURIComponent(
+    textureId,
+  )}`;
 }
 
 function formatKwdPrice(value: number) {
@@ -10247,20 +10266,276 @@ function PricePaySection({ beds, roomDimensions }: PricePaySectionProps) {
   );
 }
 
-export function VerticalWallBedShowcase() {
+function createSceneCodeAttachment(
+  cabinet: WallBedCabinetConfig,
+): SceneCodeAttachment {
+  if (isSimpleVerticalSideAccessory(cabinet)) {
+    return {
+      kind: "simple-vertical-accessory",
+      placement: cabinet.placement,
+      variant: cabinet.simpleAccessory,
+    };
+  }
+
+  if (isSideCabinet(cabinet)) {
+    return {
+      doorStyle: cabinet.doorStyle,
+      height: cabinet.height,
+      kind: "side-cabinet",
+      placement: cabinet.placement,
+      type: cabinet.type,
+      widthCm: cabinet.widthCm,
+    };
+  }
+
+  return {
+    compartmentCount: cabinet.compartmentCount,
+    doorStyle: cabinet.doorStyle === "full" ? "full" : "none",
+    kind: "top",
+    type: cabinet.type,
+  };
+}
+
+function createSceneCodeState(
+  beds: WallBedConfig[],
+  configurationMode: ConfigurationMode,
+  roomDimensions: WallBedRoomDimensions,
+  textureId: string,
+): SceneCodeState {
+  const mode: SceneCodeMode =
+    beds.length === 0
+      ? "empty"
+      : configurationMode === "cabinets"
+        ? "cabinets"
+        : "beds";
+  const groups = beds.map(
+    (bed): SceneCodeBedGroup | SceneCodeStandaloneCabinetGroup => {
+      const attachments = bed.cabinets.map(createSceneCodeAttachment);
+
+      if (mode === "cabinets") {
+        if (!bed.standaloneCabinet) {
+          throw new Error("Cabinet scene contains a bed.");
+        }
+
+        return {
+          attachments,
+          doorStyle: bed.standaloneCabinet.doorStyle,
+          height: bed.standaloneCabinet.height,
+          kind: "standalone-cabinet",
+          offsetCm: bed.offsetCm,
+          type: bed.standaloneCabinet.type,
+          wallId: bed.wallId,
+          widthCm: bed.standaloneCabinet.widthCm,
+        };
+      }
+
+      if (bed.standaloneCabinet) {
+        throw new Error("Bed scene contains a standalone cabinet.");
+      }
+
+      return {
+        attachments,
+        kind: "bed",
+        offsetCm: bed.offsetCm,
+        orientation: bed.orientation,
+        size: bed.size,
+        wallId: bed.wallId,
+      };
+    },
+  );
+
+  return {
+    groups,
+    mode,
+    roomDimensions: {
+      depth: normalizeRoomDimensionMeters(roomDimensions.depth),
+      height: normalizeRoomDimensionMeters(roomDimensions.height),
+      width: normalizeRoomDimensionMeters(roomDimensions.width),
+    },
+    textureId,
+  };
+}
+
+function createCabinetFromSceneCode(
+  attachment: SceneCodeAttachment,
+  id: number,
+  bed: WallBedConfig,
+): WallBedCabinetConfig {
+  if (attachment.kind === "side-cabinet") {
+    return {
+      ...createCabinetConfig(
+        id,
+        attachment.type,
+        attachment.placement,
+        attachment.widthCm,
+      ),
+      doorStyle: attachment.doorStyle,
+      height: attachment.height,
+    };
+  }
+
+  if (attachment.kind === "simple-vertical-accessory") {
+    const cabinetType: CabinetOptionId =
+      attachment.variant === "three-side-shelves"
+        ? "cabinet-1"
+        : "cabinet-2";
+    const cabinet = createSimpleVerticalSideAccessoryConfig(
+      id,
+      cabinetType,
+      attachment.placement,
+    );
+
+    if (!cabinet) {
+      throw new Error("Scene side accessory is invalid.");
+    }
+
+    return cabinet;
+  }
+
+  return {
+    ...createTopCabinetConfig(id, bed, attachment.type),
+    compartmentCount: attachment.compartmentCount,
+    doorStyle: attachment.doorStyle,
+  };
+}
+
+function createBedsFromSceneCode(state: SceneCodeState) {
+  let nextCabinetId = 1;
+  const beds = state.groups.map((group, index): WallBedConfig => {
+    const id = index + 1;
+    let bed: WallBedConfig;
+
+    if (group.kind === "bed") {
+      bed = {
+        ...createDefaultBed(id, group.offsetCm, group.size, group.wallId),
+        orientation: group.orientation,
+      };
+    } else {
+      bed = {
+        ...createStandaloneCabinetGroup(
+          id,
+          group.type,
+          group.offsetCm,
+          group.wallId,
+        ),
+        standaloneCabinet: {
+          doorStyle: group.doorStyle,
+          height: group.height,
+          type: group.type,
+          widthCm: group.widthCm,
+        },
+      };
+    }
+
+    const cabinets = group.attachments.map((attachment) => {
+      const cabinet = createCabinetFromSceneCode(
+        attachment,
+        nextCabinetId,
+        bed,
+      );
+      nextCabinetId += 1;
+      return cabinet;
+    });
+
+    return {
+      ...bed,
+      cabinets,
+    };
+  });
+
+  return state.mode === "cabinets"
+    ? renameStandaloneCabinetGroups(beds)
+    : renameBeds(beds);
+}
+
+type InitialBuildSceneState = {
+  beds: WallBedConfig[];
+  configurationMode: ConfigurationMode;
+  roomDimensions: WallBedRoomDimensions;
+  textureId: string;
+};
+
+function createDefaultBuildSceneState(): InitialBuildSceneState {
+  return {
+    beds: [],
+    configurationMode: null,
+    roomDimensions: {
+      ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
+      width: DEFAULT_ROOM_WIDTH_METERS,
+    },
+    textureId: DEFAULT_BED_TEXTURE_OPTION.id,
+  };
+}
+
+function createInitialBuildSceneState(
+  initialSceneCode?: string,
+): InitialBuildSceneState {
+  if (!initialSceneCode) {
+    return createDefaultBuildSceneState();
+  }
+
+  const scene = decodeSceneCode(initialSceneCode);
+
+  if (!scene) {
+    return createDefaultBuildSceneState();
+  }
+
+  try {
+    const beds = createBedsFromSceneCode(scene);
+    const roomDimensionMinimums = getRoomDimensionLowerBounds(beds);
+    const roomIsLargeEnough = ROOM_DIMENSION_FIELDS.every(
+      ({ id }) =>
+        scene.roomDimensions[id] + BED_INTERVAL_EPSILON >=
+        roomDimensionMinimums[id],
+    );
+
+    if (
+      !roomIsLargeEnough ||
+      (beds.length > 0 &&
+        !areBedPlacementsValid(beds, scene.roomDimensions))
+    ) {
+      return createDefaultBuildSceneState();
+    }
+
+    return {
+      beds,
+      configurationMode:
+        scene.mode === "beds"
+          ? "beds"
+          : scene.mode === "cabinets"
+            ? "cabinets"
+            : null,
+      roomDimensions: scene.roomDimensions,
+      textureId: scene.textureId,
+    };
+  } catch {
+    return createDefaultBuildSceneState();
+  }
+}
+
+type VerticalWallBedShowcaseProps = {
+  initialSceneCode?: string;
+};
+
+export function VerticalWallBedShowcase({
+  initialSceneCode,
+}: VerticalWallBedShowcaseProps = {}) {
+  const [initialScene] = useState(() =>
+    createInitialBuildSceneState(initialSceneCode),
+  );
   const { isOpen, open, close } = useVerticalWallBedControls();
   const parameterPanelRef = useRef<HTMLDivElement>(null);
   const parameterDragScrollRef = useRef<ParameterDragScrollState | null>(null);
-  const [beds, setBeds] = useState<WallBedConfig[]>([]);
+  const [beds, setBeds] = useState<WallBedConfig[]>(initialScene.beds);
   const [configurationMode, setConfigurationMode] =
-    useState<ConfigurationMode>(null);
+    useState<ConfigurationMode>(initialScene.configurationMode);
   const [cameraZoomResetKey, setCameraZoomResetKey] = useState(0);
   const [areCabinetDoorsOpen, setAreCabinetDoorsOpen] = useState(false);
   const [bedTextures, setBedTextures] = useState<BedTextureOption[]>([
     DEFAULT_BED_TEXTURE_OPTION,
   ]);
-  const [selectedBedTextureUrl, setSelectedBedTextureUrl] = useState<string>(
-    DEFAULT_BED_TEXTURE_OPTION.url,
+  const [selectedBedTextureId, setSelectedBedTextureId] = useState(
+    initialScene.textureId,
   );
   const [wallBedThumbnails, setWallBedThumbnails] =
     useState<WallBedThumbnailGroups>(() => createEmptyWallBedThumbnailGroups());
@@ -10281,13 +10556,13 @@ export function VerticalWallBedShowcase() {
   const [roomDimensionInputs, setRoomDimensionInputs] =
     useState<RoomDimensionInputValues>({
       width: formatRoomDimensionInputValue(
-        DEFAULT_ROOM_WIDTH_METERS,
+        initialScene.roomDimensions.width,
       ),
       depth: formatRoomDimensionInputValue(
-        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.depth,
+        initialScene.roomDimensions.depth,
       ),
       height: formatRoomDimensionInputValue(
-        WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS.height,
+        initialScene.roomDimensions.height,
       ),
     });
   const [roomDimensionWarnings, setRoomDimensionWarnings] =
@@ -10296,10 +10571,40 @@ export function VerticalWallBedShowcase() {
       depth: "",
       height: "",
     });
-  const [roomDimensions, setRoomDimensions] = useState<WallBedRoomDimensions>({
-    ...WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
-    width: DEFAULT_ROOM_WIDTH_METERS,
-  });
+  const [roomDimensions, setRoomDimensions] =
+    useState<WallBedRoomDimensions>(initialScene.roomDimensions);
+  const selectedBedTextureUrl = useMemo(
+    () =>
+      bedTextures.find((texture) => texture.id === selectedBedTextureId)?.url ??
+      createBedTextureUrl(selectedBedTextureId),
+    [bedTextures, selectedBedTextureId],
+  );
+  const sceneCode = useMemo(
+    () =>
+      encodeSceneCode(
+        createSceneCodeState(
+          beds,
+          configurationMode,
+          roomDimensions,
+          selectedBedTextureId,
+        ),
+      ),
+    [beds, configurationMode, roomDimensions, selectedBedTextureId],
+  );
+
+  useEffect(() => {
+    const nextPathname = beds.length === 0 ? "/build" : `/build/${sceneCode}`;
+
+    if (window.location.pathname === nextPathname) {
+      return;
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${nextPathname}${window.location.search}${window.location.hash}`,
+    );
+  }, [beds.length, sceneCode]);
   const hasCabinetDoors = useMemo(
     () =>
       beds.some((bed) =>
@@ -10513,9 +10818,10 @@ export function VerticalWallBedShowcase() {
     dimension: RoomDimensionId,
     value: number,
   ) => {
+    const normalizedValue = normalizeRoomDimensionMeters(value);
     const nextRoomDimensions = {
       ...safeRoomDimensions,
-      [dimension]: value,
+      [dimension]: normalizedValue,
     };
     const wallOrder: WallId[] =
       dimension === "depth"
@@ -10533,7 +10839,7 @@ export function VerticalWallBedShowcase() {
 
     setRoomDimensions((currentDimensions) => ({
       ...currentDimensions,
-      [dimension]: value,
+      [dimension]: normalizedValue,
     }));
 
     if (dimension === "width" || dimension === "depth") {
@@ -10627,7 +10933,9 @@ export function VerticalWallBedShowcase() {
     }));
     setRoomDimensionInputs((currentInputs) => ({
       ...currentInputs,
-      [dimension]: formatRoomDimensionInputValue(parsedValue.value),
+      [dimension]: formatRoomDimensionInputValue(
+        normalizeRoomDimensionMeters(parsedValue.value),
+      ),
     }));
   };
   const updateBedType = (
@@ -10711,11 +11019,13 @@ export function VerticalWallBedShowcase() {
     );
   };
   const updateBedTexture = (textureUrl: string) => {
-    if (!bedTextures.some((texture) => texture.url === textureUrl)) {
+    const texture = bedTextures.find((option) => option.url === textureUrl);
+
+    if (!texture) {
       return;
     }
 
-    setSelectedBedTextureUrl(textureUrl);
+    setSelectedBedTextureId(texture.id);
   };
   const updateBedPosition = (bedId: number, positionCm: number) => {
     setBeds((currentBeds) => {
