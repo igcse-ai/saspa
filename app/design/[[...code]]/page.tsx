@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { VerticalWallBedShowcase } from "../../components/wall-beds/vertical-wall-bed";
 
 export const metadata: Metadata = {
-  title: "Build Your Wall Bed",
+  title: "Design Your Wall Bed",
   description: "Interactive wall bed configurator",
 };
 
@@ -12,11 +12,13 @@ export const viewport: Viewport = {
   initialScale: 0.8,
 };
 
-type BuildScenePageProps = {
+type DesignScenePageProps = {
   params: Promise<{ code?: string[] }>;
 };
 
-export default async function BuildScenePage({ params }: BuildScenePageProps) {
+export default async function DesignScenePage({
+  params,
+}: DesignScenePageProps) {
   const { code } = await params;
 
   if (code && code.length > 1) {

@@ -54,8 +54,8 @@ const CABINET_SCENE: SceneCodeState = {
 
 describe("scene-code compatibility", () => {
   it("preserves empty and encoded build paths", () => {
-    expect(getScenePathname(0, "ignored")).toBe("/build");
-    expect(getScenePathname(1, "abc123")).toBe("/build/abc123");
+    expect(getScenePathname(0, "ignored")).toBe("/design");
+    expect(getScenePathname(1, "abc123")).toBe("/design/abc123");
   });
 
   it.each([

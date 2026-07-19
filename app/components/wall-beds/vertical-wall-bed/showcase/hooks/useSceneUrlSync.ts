@@ -13,7 +13,7 @@ type SceneUrlSyncOptions = {
 };
 
 export function getScenePathname(bedCount: number, sceneCode: string) {
-  return bedCount === 0 ? "/build" : `/build/${sceneCode}`;
+  return bedCount === 0 ? "/design" : `/design/${sceneCode}`;
 }
 
 export function useSceneUrlSync({

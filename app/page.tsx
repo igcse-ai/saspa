@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
-import { LandingNav } from "./components/LandingNav";
+import logoImage from "../public/logo/logo-new.png";
 
 const LANDING_IMAGE_DIR = "landing-hero";
 const LANDING_IMAGE_EXTENSIONS = new Set([
@@ -14,56 +13,6 @@ const LANDING_IMAGE_EXTENSIONS = new Set([
   ".png",
   ".webp",
 ]);
-const LOGO_IMAGE_SRC = "/logo/logo-new.png";
-
-function getVersionedLogoImageSrc() {
-  try {
-    const logoImagePath = join(
-      process.cwd(),
-      "public",
-      "logo",
-      "logo-new.png",
-    );
-    const version = createHash("sha256")
-      .update(readFileSync(logoImagePath))
-      .digest("hex")
-      .slice(0, 12);
-
-    return `${LOGO_IMAGE_SRC}?v=${version}`;
-  } catch {
-    return LOGO_IMAGE_SRC;
-  }
-}
-
-const VERSIONED_LOGO_IMAGE_SRC = getVersionedLogoImageSrc();
-
-const WALL_BED_PRODUCTS = [
-  {
-    name: "Vertical Standard",
-    price: "190 KWD",
-    thumbnailSrc: "/products/vertical-standard/thumbnail.svg",
-  },
-  {
-    name: "Horizontal Standard",
-    price: "190 KWD",
-    thumbnailSrc: "/products/horizontal-standard/thumbnail.svg",
-  },
-  {
-    name: "Bunk",
-    price: "190 KWD",
-    thumbnailSrc: "/products/bunk/thumbnail.svg",
-  },
-  {
-    name: "Vertical Simple",
-    price: "70 KWD",
-    thumbnailSrc: "/products/vertical-simple/thumbnail.svg",
-  },
-  {
-    name: "Horizontal Simple",
-    price: "70 KWD",
-    thumbnailSrc: "/products/horizontal-simple/thumbnail.svg",
-  },
-] as const;
 
 function getLandingImageSrc() {
   const imageDirectory = join(process.cwd(), "public", LANDING_IMAGE_DIR);
@@ -108,42 +57,6 @@ function LandingImage({
   );
 }
 
-function ProductCard({
-  product,
-}: {
-  product: (typeof WALL_BED_PRODUCTS)[number];
-}) {
-  return (
-    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[#d8dfd1] bg-[#fdfcf8] shadow-[0_12px_28px_rgba(48,72,59,0.08)]">
-      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#e3e6db] bg-white">
-        <Image
-          src={product.thumbnailSrc}
-          alt=""
-          fill
-          sizes="(max-width: 639px) calc(100vw - 2.5rem), (max-width: 1023px) calc((100vw - 5rem) / 2), 360px"
-          className="object-cover"
-          unoptimized
-        />
-      </div>
-
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <h3 className="text-lg font-semibold leading-tight text-[#163328]">
-          {product.name}
-        </h3>
-        <p className="mt-2 text-base font-bold text-[#163328]">
-          {product.price}
-        </p>
-        <button
-          type="button"
-          className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-full bg-[#163328] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
-        >
-          Preview
-        </button>
-      </div>
-    </article>
-  );
-}
-
 export default async function Home() {
   await connection();
   const landingImageSrc = getLandingImageSrc();
@@ -151,26 +64,35 @@ export default async function Home() {
   return (
     <main className="relative flex-1 bg-background text-[#163328]">
       <section id="home" className="relative h-svh overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#7a563b]" />
+        <aside
+          aria-label="3D room designer announcement"
+          className="absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-center bg-[#163328] px-4 text-center text-[0.68rem] leading-tight font-medium text-[#f7f1e8] sm:h-10 sm:text-xs"
+        >
+          <span>Design your room in 3d with our wall beds and cabinets</span>
+          <Link
+            href="/design"
+            className="ml-2 shrink-0 font-semibold underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf] focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c8d6bf]"
+          >
+            Start desinging
+          </Link>
+        </aside>
+
         <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col px-5 py-5 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="relative flex h-11 shrink-0 items-center justify-center sm:h-12">
+          <header className="relative flex h-11 shrink-0 translate-y-14 items-center sm:h-12 sm:translate-y-10">
             <a
               href="#"
               aria-label="wallbeds.kw home"
               className="absolute left-[3.9px] flex shrink-0 items-center sm:left-[4.9px] md:left-[5.9px] lg:left-[6.9px]"
             >
               <Image
-                src={VERSIONED_LOGO_IMAGE_SRC}
+                src={logoImage}
                 alt="wallbeds.kw logo"
                 width={28}
                 height={28}
                 className="h-7 w-7 shrink-0 -translate-y-px"
-                priority
-                unoptimized
+                preload
               />
             </a>
-
-            <LandingNav />
           </header>
 
           <section className="relative flex flex-1 items-center pt-12 pb-8 sm:pt-14 sm:pb-10 lg:pt-16">
@@ -181,7 +103,8 @@ export default async function Home() {
               </h1>
 
               <p className="mt-6 max-w-[440px] text-base leading-7 text-[#6f7667] sm:mt-8 sm:text-lg">
-For rooms where a regular bed fills the floor.           </p>
+                For rooms where a regular bed fills the floor.
+              </p>
 
               <LandingImage
                 imageSrc={landingImageSrc}
@@ -190,12 +113,12 @@ For rooms where a regular bed fills the floor.           </p>
               />
 
               <div className="mx-auto mt-6 flex w-full max-w-[22rem] flex-wrap items-center justify-center gap-3 sm:mt-8 sm:max-w-[29rem] md:max-w-[34rem] lg:mt-10 lg:max-w-[38rem] xl:mx-0 xl:max-w-none xl:justify-start">
-                <Link
-                  href="/build"
+                <button
+                  type="button"
                   className="rounded-full bg-[#163328] px-5 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
                 >
-                  Build your wall bed
-                </Link>
+                  Shop wall beds
+                </button>
               </div>
             </div>
 
@@ -207,32 +130,9 @@ For rooms where a regular bed fills the floor.           </p>
           </section>
 
           <div
-            id="wall-beds"
             aria-hidden="true"
-            className="shrink-0 border-t border-[#7a563b]/35"
+            className="h-[77px] shrink-0 border-t border-[#7a563b]/35 sm:h-[85px]"
           />
-          <p
-            className="shrink-0 pt-12 text-center text-lg font-semibold tracking-[0.18em] text-[#7a563b] uppercase sm:pt-14 sm:text-xl"
-          >
-            Our wall bed collection
-          </p>
-        </div>
-      </section>
-
-      <section className="px-5 pt-8 pb-12 sm:px-8 sm:pt-10 sm:pb-14 lg:px-14 lg:pb-16">
-        <div className="mx-auto w-full max-w-[1180px]">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-6 lg:gap-6">
-            {WALL_BED_PRODUCTS.map((product, index) => (
-              <div
-                key={product.name}
-                className={`min-w-0 lg:col-span-2 ${
-                  index === 3 ? "lg:col-start-2" : ""
-                }`}
-              >
-                <ProductCard product={product} />
-              </div>
-            ))}
-          </div>
         </div>
       </section>
     </main>
