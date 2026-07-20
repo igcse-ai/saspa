@@ -201,7 +201,7 @@ export default async function Home() {
 
             <nav
               aria-label="Primary navigation"
-              className="absolute right-0 flex items-center gap-3 pl-12 text-[0.625rem] leading-none font-medium sm:gap-5 sm:text-xs md:gap-7 md:text-sm"
+              className="absolute right-0 flex items-center gap-3 pl-12 text-xs leading-none font-medium sm:gap-5 md:gap-7 md:text-sm"
             >
               <a
                 href="#possibilities"
