@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Saspa",
-  description: "Saspa website",
+  title: "wallbeds.kw | Make More Space",
+  description: "Modern wall beds made for real rooms in Kuwait.",
 };
 
 export default function RootLayout({

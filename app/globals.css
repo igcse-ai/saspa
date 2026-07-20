@@ -2,6 +2,8 @@
 
 @custom-variant desktop-landscape (@media (min-width: 64rem) and (orientation: landscape));
 @custom-variant wide-desktop-landscape (@media (min-width: 80rem) and (orientation: landscape));
+@custom-variant tablet-landscape (@media (min-width: 48rem) and (max-width: 79.999rem) and (min-height: 30rem) and (max-aspect-ratio: 5/3) and (orientation: landscape));
+@custom-variant squarish-tablet (@media (min-width: 48rem) and (max-width: 79.999rem) and (max-height: 68rem) and (min-aspect-ratio: 9/10) and (orientation: portrait));
 
 :root {
   --background: #f6f3ed;
@@ -29,8 +31,23 @@ body {
 }
 
 html {
+  scroll-behavior: smooth;
   scrollbar-color: #979797 transparent;
   scrollbar-width: thin;
+}
+
+.landing-image-placeholder {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(22 51 40 / 0.025);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 ::-webkit-scrollbar {
