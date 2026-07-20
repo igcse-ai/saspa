@@ -291,7 +291,7 @@ export default async function Home() {
       <section
         id="possibilities"
         aria-labelledby="possibilities-heading"
-        className="bg-[#e9dfd1] px-5 py-24 sm:px-8 sm:py-32 lg:px-14 lg:py-36"
+        className="bg-[#e9dfd1] px-5 py-20 sm:px-8 sm:py-[6.5rem] lg:px-14 lg:py-[7.5rem]"
       >
         <div className="mx-auto max-w-[1440px]">
           <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
@@ -299,7 +299,7 @@ export default async function Home() {
           </p>
           <h2
             id="possibilities-heading"
-            className="mt-6 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-5xl lg:text-6xl"
+            className="mt-4 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-5xl lg:text-6xl"
           >
             Our Wall Bed Styles.
           </h2>
