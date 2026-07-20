@@ -198,6 +198,30 @@ export default async function Home() {
                 preload
               />
             </a>
+
+            <nav
+              aria-label="Primary navigation"
+              className="absolute right-0 flex items-center gap-3 pl-12 text-[0.625rem] leading-none font-medium sm:gap-5 sm:text-xs md:gap-7 md:text-sm"
+            >
+              <a
+                href="#possibilities"
+                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              >
+                Shop wall beds
+              </a>
+              <a
+                href="#cabinets"
+                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              >
+                Shop cabinetry
+              </a>
+              <a
+                href="#about"
+                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              >
+                About us
+              </a>
+            </nav>
           </header>
 
           <section className="relative flex flex-1 items-center pt-12 pb-8 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
@@ -242,6 +266,7 @@ export default async function Home() {
       </section>
 
       <section
+        id="about"
         aria-label="What a wall bed is and our experience"
         className="relative flow-root px-5 pb-16 sm:px-8 sm:pb-20 lg:px-14 lg:pb-24"
       >
