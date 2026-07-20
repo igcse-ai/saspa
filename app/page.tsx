@@ -256,7 +256,7 @@ export default async function Home() {
           <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10 min-[900px]:grid min-[900px]:grid-cols-[max-content_1fr] min-[900px]:items-end">
             <div className="w-fit max-w-full">
               <p className="max-w-[970px] text-2xl leading-[1.35] font-medium text-balance sm:text-3xl lg:text-4xl">
-                Wall beds fold away,
+                Wall beds fold away
                 <span className="block">
                   instantly freeing up your floor space.
                 </span>
