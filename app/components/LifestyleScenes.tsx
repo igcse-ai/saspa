@@ -46,12 +46,9 @@ export default function LifestyleScenes() {
         />
 
         <div className="flex flex-col md:col-span-5 lg:col-span-4">
-          <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
-            One room, many ways
-          </p>
           <h2
             id="lifestyle-scenes-heading"
-            className="mt-6 max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
+            className="max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
           >
             See what your room can become.
           </h2>

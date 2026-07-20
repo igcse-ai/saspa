@@ -44,9 +44,32 @@ html {
   box-shadow: inset 0 0 0 1px rgb(22 51 40 / 0.025);
 }
 
+.faq-item {
+  interpolate-size: allow-keywords;
+}
+
+.faq-item::details-content {
+  block-size: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    block-size 240ms ease,
+    opacity 180ms ease,
+    content-visibility 240ms allow-discrete;
+}
+
+.faq-item[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .faq-item::details-content {
+    transition: none;
   }
 }
 

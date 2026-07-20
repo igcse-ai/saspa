@@ -90,18 +90,21 @@ const roomConfigurations = [
     number: "01",
     title: "Vertical",
     description: "A full bed that folds upward.",
+    price: 225,
     label: "vertical wall bed shown closed and open",
   },
   {
     number: "02",
     title: "Horizontal",
     description: "Suited to wider walls and compact rooms.",
+    price: 225,
     label: "horizontal wall bed shown closed and open",
   },
   {
     number: "03",
     title: "Simple",
     description: "A more affordable, lighter design.",
+    price: 70,
     label: "simple wall bed shown closed and open",
   },
 ];
@@ -110,6 +113,59 @@ const cabinetDetails = [
   ["01", "Wardrobes", "Storage space for Clothes."],
   ["02", "Shelves", "Storage space for books and objects."],
   ["03", "Upper cabinets", "Storage space above the bed."],
+];
+
+const faqItems = [
+  {
+    question: "What is a wall bed?",
+    answer:
+      "A wall bed folds away when it is not in use, giving the room back its open floor space while keeping a full sleeping surface ready when needed.",
+  },
+  {
+    question: "Which wall bed style should I choose?",
+    answer:
+      "Vertical beds suit rooms with more wall height, horizontal beds work well across wider walls, and our Simple style offers a lighter, more affordable option.",
+  },
+  {
+    question: "Can I add cabinets and storage?",
+    answer:
+      "Yes. Matching wardrobes, shelves, and upper cabinets can be planned alongside your wall bed to make better use of the surrounding wall.",
+  },
+  {
+    question: "Are delivery and installation included?",
+    answer:
+      "Yes. Delivery and professional installation are included with every order.",
+  },
+  {
+    question: "Can I preview the wall bed in my room?",
+    answer:
+      "Yes. Use the 3D room designer to enter your room dimensions and explore how a wall bed and cabinetry can fit your space.",
+  },
+  {
+    question: "Can a wall bed work in a small room?",
+    answer:
+      "Yes. Wall beds are designed for rooms where a regular bed takes up too much floor space. The best style depends on the width, height, and layout of your room.",
+  },
+  {
+    question: "What should I measure before choosing a style?",
+    answer:
+      "Measure the room and available wall, including its width and height. Note nearby doors, windows, and fixed features so the bed has enough space to open comfortably.",
+  },
+  {
+    question: "What makes the Simple wall bed different?",
+    answer:
+      "The Simple style uses a lighter, more affordable design while still giving you the main benefit of folding the bed away to free the floor.",
+  },
+  {
+    question: "Can I combine different storage options?",
+    answer:
+      "Yes. Wardrobes, shelves, and upper cabinets can be combined around the wall bed according to your available wall space and storage needs.",
+  },
+  {
+    question: "How do I get started?",
+    answer:
+      "Compare the three wall bed styles, preview the option you prefer, and use the 3D room designer to explore the layout before moving forward.",
+  },
 ];
 
 export default async function Home() {
@@ -266,6 +322,18 @@ export default async function Home() {
                     <p className="mt-3 text-[15px] leading-6 text-[#6f7667]">
                       {room.description}
                     </p>
+                    <div className="mt-5 flex items-center justify-between gap-4">
+                      <p className="text-xl font-semibold text-[#163328]">
+                        <span className="sr-only">Price: </span>
+                        KWD {room.price}
+                      </p>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#e9dfd1]"
+                      >
+                        Preview
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -322,18 +390,64 @@ export default async function Home() {
       </section>
 
       <section
+        aria-labelledby="faq-heading"
+        className="bg-[#e9dfd1] px-5 pt-20 pb-10 text-[#163328] sm:px-8 sm:pt-24 sm:pb-12 lg:px-14 lg:pt-28 lg:pb-14"
+      >
+        <div className="mx-auto grid max-w-[1440px] gap-12 md:grid-cols-12 md:gap-10 lg:gap-16">
+          <div className="md:col-span-4">
+            <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
+              FAQ
+            </p>
+            <h2
+              id="faq-heading"
+              className="mt-5 max-w-[420px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
+            >
+              Common questions.
+            </h2>
+          </div>
+
+          <div className="border-t border-[#7a563b]/35 md:col-span-8">
+            {faqItems.map((item) => (
+              <details
+                key={item.question}
+                className="faq-item group border-b border-[#7a563b]/35"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-base font-medium marker:content-none sm:text-lg [&::-webkit-details-marker]:hidden">
+                  <span>{item.question}</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    className="h-5 w-5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+                  >
+                    <path
+                      d="m4.5 7.5 5.5 5 5.5-5"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </summary>
+                <p className="max-w-[720px] pr-10 pb-6 text-sm leading-7 text-[#5f685e] sm:text-base">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section
         id="designer"
         aria-labelledby="designer-heading"
-        className="bg-[#163328] px-5 py-20 text-[#f7f1e8] sm:px-8 sm:py-24 lg:px-14 lg:py-28"
+        className="bg-[#163328] px-5 py-14 text-[#f7f1e8] sm:px-8 sm:py-16 lg:px-14 lg:py-20"
       >
         <div className="mx-auto grid max-w-[1440px] gap-10 md:grid-cols-12 md:items-end">
           <div className="md:col-span-8">
-            <p className="text-xs font-semibold tracking-[0.2em] text-[#8fa27f] uppercase sm:text-sm">
-              3D room designer
-            </p>
             <h2
               id="designer-heading"
-              className="mt-5 max-w-[760px] text-4xl leading-[1.05] font-medium sm:text-5xl lg:text-6xl"
+              className="max-w-[760px] text-4xl leading-[1.05] font-medium sm:text-5xl lg:text-6xl"
             >
               Design your room in 3D.
             </h2>
@@ -367,27 +481,31 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="px-5 py-8 sm:px-8 lg:px-14">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 border-t border-[#7a563b]/35 pt-8 text-xs text-[#6f7667]">
-          <a href="#home" className="flex w-fit items-center gap-3 text-[#163328]">
+      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-5 sm:px-8 lg:px-14">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6">
+          <a
+            href="#home"
+            aria-label="wallbeds.kw home"
+            className="flex w-fit items-center text-[#f7f1e8]"
+          >
             <Image
               src={logoImage}
               alt=""
-              width={24}
-              height={24}
-              className="h-6 w-6"
+              width={20}
+              height={20}
+              className="h-5 w-5 brightness-0 invert"
             />
-            <span className="font-semibold">wallbeds.kw</span>
           </a>
 
           <a
             href="#home"
-            className="shrink-0 font-medium text-[#163328] underline decoration-[#8fa27f] decoration-2 underline-offset-4"
+            className="text-xs font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4"
           >
             Back to top
           </a>
         </div>
       </footer>
+
     </main>
   );
 }
