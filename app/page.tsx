@@ -80,8 +80,8 @@ const proofPoints = [
     detail: "of wall bed experience",
   },
   {
-    value: "Hundreds",
-    detail: "of wall beds installed",
+    value: "500+",
+    detail: "wall beds installed across Kuwait",
   },
 ];
 
@@ -110,7 +110,7 @@ const roomConfigurations = [
 ];
 
 const cabinetDetails = [
-  ["01", "Wardrobes", "Storage space for Clothes."],
+  ["01", "Wardrobes", "Storage space for clothes."],
   ["02", "Shelves", "Storage space for books and objects."],
   ["03", "Upper cabinets", "Storage space above the bed."],
 ];
@@ -216,7 +216,7 @@ export default async function Home() {
                 href="#cabinets"
                 className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
               >
-                Book measurement
+                Book a measurement
               </a>
               <a
                 href="#about"
@@ -284,7 +284,7 @@ export default async function Home() {
           <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10 min-[900px]:grid min-[900px]:grid-cols-[max-content_1fr] min-[900px]:items-end">
             <div className="w-fit max-w-full">
               <p className="max-w-[970px] text-2xl leading-[1.35] font-medium text-balance sm:text-3xl lg:text-4xl">
-                Wall beds fold away
+                Wall beds fold away,
                 <span className="block">
                   instantly freeing up your floor space.
                 </span>
@@ -359,7 +359,7 @@ export default async function Home() {
                         type="button"
                         className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#e9dfd1]"
                       >
-                        Preview
+                        View details
                       </button>
                     </div>
                   </div>
@@ -413,6 +413,13 @@ export default async function Home() {
                 </article>
               ))}
             </div>
+
+            <button
+              type="button"
+              className="mt-8 inline-flex min-h-10 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3"
+            >
+              View details
+            </button>
           </div>
         </div>
       </section>
@@ -539,7 +546,7 @@ export default async function Home() {
               href="#cabinets"
               className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
             >
-              Book measurement
+              Book a measurement
             </a>
             <a
               href="#about"
