@@ -42,7 +42,7 @@ export default function LifestyleScenes() {
           id="lifestyle-scene-panel"
           role="tabpanel"
           aria-label={scene.imageLabel}
-          className="landing-image-placeholder aspect-[4/3] w-full md:col-span-7 lg:col-span-8"
+          className="landing-image-placeholder aspect-[10/7] w-full md:col-span-7 lg:col-span-8"
         />
 
         <div className="flex flex-col md:col-span-5 lg:col-span-4">
