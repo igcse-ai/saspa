@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import logoImage from "../public/logo/logo-new.png";
+import InstalledWorkCarousel from "./components/InstalledWorkCarousel";
 import LifestyleScenes from "./components/LifestyleScenes";
 
 const LANDING_IMAGE_DIR = "landing-hero";
@@ -80,7 +81,7 @@ const proofPoints = [
     detail: "of wall bed experience",
   },
   {
-    value: "500+",
+    value: "300+",
     detail: "wall beds installed across Kuwait",
   },
 ];
@@ -281,7 +282,7 @@ export default async function Home() {
         </div>
 
         <div className="mx-auto -mt-16 max-w-[1440px] pt-10 sm:-mt-20 sm:pt-12 lg:pt-14">
-          <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10 min-[900px]:grid min-[900px]:grid-cols-[max-content_1fr] min-[900px]:items-end">
+          <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10">
             <div className="w-fit max-w-full">
               <p className="max-w-[970px] text-2xl leading-[1.35] font-medium text-balance sm:text-3xl lg:text-4xl">
                 Wall beds fold away,
@@ -303,13 +304,6 @@ export default async function Home() {
                 ))}
               </div>
             </div>
-
-            <button
-              type="button"
-              className="mt-7 inline-flex min-h-12 w-fit items-center rounded-full bg-[#163328] px-6 py-3 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-4 min-[900px]:mt-0 min-[900px]:justify-self-end"
-            >
-              View our gallery
-            </button>
           </div>
         </div>
       </section>
@@ -422,6 +416,14 @@ export default async function Home() {
             </button>
           </div>
         </div>
+      </section>
+
+      <section
+        id="gallery"
+        aria-labelledby="gallery-heading"
+        className="bg-[#aab89f] px-5 py-24 text-[#163328] sm:px-8 sm:py-32 lg:px-14 lg:py-40"
+      >
+        <InstalledWorkCarousel />
       </section>
 
       <section
