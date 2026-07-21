@@ -142,11 +142,6 @@ const faqItems = [
     answer: "Yes. The wall bed mechanism is covered by a one-year warranty.",
   },
   {
-    question: "Can a wall bed work in a small room?",
-    answer:
-      "Yes. Wall beds are designed for rooms where a regular bed takes up too much floor space. The best style depends on the width, height, and layout of your room.",
-  },
-  {
     question: "What should I measure before choosing a style?",
     answer:
       "Measure the room and available wall, including its width and height. Note nearby doors, windows, and fixed features so the bed has enough space to open comfortably.",
@@ -160,11 +155,6 @@ const faqItems = [
     question: "Can I combine different storage options?",
     answer:
       "Yes. Wardrobes, shelves, and upper cabinets can be combined around the wall bed according to your available wall space and storage needs.",
-  },
-  {
-    question: "How do I get started?",
-    answer:
-      "Compare the three wall bed styles, preview the option you prefer, and use the 3D room designer to explore the layout before moving forward.",
   },
 ];
 
@@ -420,14 +410,14 @@ export default async function Home() {
       <section
         id="gallery"
         aria-labelledby="gallery-heading"
-        className="bg-[#aab89f] px-5 py-24 text-[#163328] sm:px-8 sm:py-32 lg:px-14 lg:py-40"
+        className="bg-[#b6c3ad] px-5 py-24 text-[#163328] sm:px-8 sm:py-32 lg:px-14 lg:py-40"
       >
         <InstalledWorkCarousel />
       </section>
 
       <section
         aria-labelledby="faq-heading"
-        className="bg-[#e9dfd1] px-5 pt-20 pb-10 text-[#163328] sm:px-8 sm:pt-24 sm:pb-12 lg:px-14 lg:pt-28 lg:pb-14"
+        className="bg-background px-5 pt-20 pb-10 text-[#163328] sm:px-8 sm:pt-24 sm:pb-12 lg:px-14 lg:pt-28 lg:pb-14"
       >
         <div className="mx-auto grid max-w-[1440px] gap-12 md:grid-cols-12 md:gap-10 lg:gap-16">
           <div className="md:col-span-4">

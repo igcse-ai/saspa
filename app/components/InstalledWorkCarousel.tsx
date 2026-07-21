@@ -94,7 +94,7 @@ export default function InstalledWorkCarousel() {
           id="gallery-heading"
           className="mt-5 max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
         >
-          Installed across Kuwait.
+          Our recent installations.
         </h2>
 
         <div
@@ -106,10 +106,10 @@ export default function InstalledWorkCarousel() {
             {slideNumber(activeIndex)}
           </span>
           <div>
-            <h3 className="text-base font-medium sm:text-lg">
+            <h3 className="text-lg font-medium sm:text-xl">
               {project.room}
             </h3>
-            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-[#415a4e] sm:text-base sm:leading-7">
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-base leading-7 text-[#415a4e] sm:text-lg sm:leading-8">
               {project.products.map((product) => (
                 <li key={product}>{product}</li>
               ))}
@@ -120,7 +120,7 @@ export default function InstalledWorkCarousel() {
         <div className="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between md:mt-auto md:pt-10">
           <button
             type="button"
-            className="order-2 inline-flex min-h-12 w-fit items-center rounded-full bg-[#163328] px-6 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-4 focus-visible:ring-offset-[#aab89f] sm:order-1"
+            className="order-2 inline-flex min-h-12 w-fit items-center rounded-full bg-[#163328] px-6 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-4 focus-visible:ring-offset-[#b6c3ad] sm:order-1"
           >
             View our gallery
           </button>
@@ -136,7 +136,7 @@ export default function InstalledWorkCarousel() {
                 aria-controls="installed-work-panel"
                 disabled={activeIndex === 0}
                 onClick={() => showProject(activeIndex - 1)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#163328]/50 text-xl transition-colors hover:border-[#163328] hover:bg-[#163328] hover:text-[#f7f1e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#aab89f] disabled:pointer-events-none disabled:opacity-35"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#163328]/70 bg-[#f7f1e8]/20 text-xl transition-colors hover:border-[#163328] hover:bg-[#163328] hover:text-[#f7f1e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#b6c3ad] disabled:pointer-events-none disabled:opacity-50"
               >
                 <span aria-hidden="true">&larr;</span>
               </button>
@@ -146,7 +146,7 @@ export default function InstalledWorkCarousel() {
                 aria-controls="installed-work-panel"
                 disabled={activeIndex === projects.length - 1}
                 onClick={() => showProject(activeIndex + 1)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#163328] text-xl text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#aab89f] disabled:pointer-events-none disabled:opacity-35"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#163328] text-xl text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#b6c3ad] disabled:pointer-events-none disabled:opacity-35"
               >
                 <span aria-hidden="true">&rarr;</span>
               </button>
