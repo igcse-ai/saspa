@@ -180,39 +180,48 @@ export default async function Home() {
             <a
               href="#"
               aria-label="wallbeds.kw home"
-              className="hidden shrink-0 items-center sm:flex"
+              className="hidden shrink-0 items-center gap-2 sm:flex"
             >
               <Image
                 src={logoImage}
                 alt="wallbeds.kw logo"
-                width={28}
-                height={28}
-                className="h-7 w-7 shrink-0 -translate-y-px"
+                width={24}
+                height={24}
+                className="h-6 w-6 shrink-0 -translate-y-px"
                 preload
               />
+              <span className="text-base font-semibold tracking-[-0.02em]">
+                wallbeds.kw
+              </span>
             </a>
 
             <nav
               aria-label="Primary navigation"
-              className="flex items-center gap-3 text-xs leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7 md:text-sm"
+              className="flex items-center gap-4 text-sm leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7"
             >
               <button
                 type="button"
                 className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
               >
-                Shop
+                Wall beds
+              </button>
+              <button
+                type="button"
+                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
+              >
+                Cabinetry
+              </button>
+              <button
+                type="button"
+                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
+              >
+                Mattresses
               </button>
               <button
                 type="button"
                 className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
               >
                 Book a measurement
-              </button>
-              <button
-                type="button"
-                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
-              >
-                About us
               </button>
             </nav>
           </header>
@@ -494,7 +503,7 @@ export default async function Home() {
           <a
             href="#home"
             aria-label="wallbeds.kw home"
-            className="flex w-fit items-center text-[#f7f1e8]"
+            className="flex w-fit items-center gap-2 text-[#f7f1e8]"
           >
             <Image
               src={logoImage}
@@ -503,6 +512,9 @@ export default async function Home() {
               height={20}
               className="h-5 w-5 brightness-0 invert"
             />
+            <span className="text-sm font-semibold tracking-[-0.02em]">
+              wallbeds.kw
+            </span>
           </a>
 
           <nav
@@ -520,12 +532,6 @@ export default async function Home() {
               className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
             >
               Book a measurement
-            </button>
-            <button
-              type="button"
-              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
-            >
-              About us
             </button>
           </nav>
 
