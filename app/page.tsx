@@ -183,7 +183,7 @@ export default async function Home() {
         </aside>
 
         <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col px-5 py-5 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="relative flex h-11 shrink-0 translate-y-16 items-center sm:h-12 sm:translate-y-12">
+          <header className="relative flex h-11 shrink-0 translate-y-12 items-center sm:h-12">
             <a
               href="#"
               aria-label="wallbeds.kw home"
@@ -207,13 +207,13 @@ export default async function Home() {
                 href="#possibilities"
                 className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
               >
-                Shop wall beds
+                Shop
               </a>
               <a
                 href="#cabinets"
                 className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
               >
-                Shop cabinetry
+                Book measurement
               </a>
               <a
                 href="#about"
@@ -224,7 +224,7 @@ export default async function Home() {
             </nav>
           </header>
 
-          <section className="relative flex flex-1 items-center pt-12 pb-8 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
+          <section className="relative flex flex-1 items-center pt-16 pb-7 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
             <div className="relative z-10 w-full max-w-[760px] tablet-landscape:max-w-[47%]">
               <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl md:text-7xl lg:text-8xl tablet-landscape:text-[clamp(3.75rem,7.3vw,4.5rem)] squarish-tablet:text-6xl">
                 Make more
@@ -238,10 +238,10 @@ export default async function Home() {
               <LandingImage
                 imageSrc={landingImageSrc}
                 sizes="(max-width: 1279px) 90vw, 0px"
-                className="relative mx-auto mt-7 aspect-[3/2] w-full max-w-[22.5rem] sm:max-w-[29.5rem] md:max-w-[34.5rem] lg:max-w-[38.5rem] tablet-landscape:hidden squarish-tablet:mt-5 squarish-tablet:max-w-[min(30rem,49svh)] xl:hidden"
+                className="relative mx-auto mt-6 aspect-[3/2] w-full max-w-[21rem] max-[399px]:mt-5 max-[399px]:max-w-[18rem] sm:mt-7 sm:max-w-[29.5rem] md:max-w-[34.5rem] lg:max-w-[38.5rem] tablet-landscape:hidden squarish-tablet:mt-5 squarish-tablet:max-w-[min(30rem,49svh)] xl:hidden"
               />
 
-              <div className="mx-auto mt-6 flex w-full max-w-[22rem] flex-wrap items-center justify-center gap-3 sm:mt-8 sm:max-w-[29rem] md:max-w-[34rem] lg:mt-10 lg:max-w-[38rem] tablet-landscape:mx-0 tablet-landscape:mt-5 tablet-landscape:max-w-none tablet-landscape:justify-start squarish-tablet:mt-5 xl:mx-0 xl:max-w-none xl:justify-start">
+              <div className="mx-auto mt-5 flex w-full max-w-[22rem] flex-wrap items-center justify-center gap-3 sm:mt-8 sm:max-w-[29rem] md:max-w-[34rem] lg:mt-10 lg:max-w-[38rem] tablet-landscape:mx-0 tablet-landscape:mt-5 tablet-landscape:max-w-none tablet-landscape:justify-start squarish-tablet:mt-5 xl:mx-0 xl:max-w-none xl:justify-start">
                 <button
                   type="button"
                   className="rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
