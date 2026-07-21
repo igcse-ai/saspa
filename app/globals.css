@@ -92,9 +92,14 @@ html {
 
 ::-webkit-scrollbar {
   width: 0.7rem;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
