@@ -30,6 +30,19 @@ body {
   font-family: var(--font-poppins), Arial, Helvetica, sans-serif;
 }
 
+button:not(:disabled) {
+  cursor: pointer !important;
+}
+
+.landing-nav-button {
+  color: #163328;
+  transition: color 180ms ease;
+}
+
+.landing-nav-button:hover {
+  color: #2a4a3e !important;
+}
+
 html {
   scroll-behavior: smooth;
   scrollbar-color: #979797 transparent;
@@ -46,6 +59,10 @@ html {
 
 .faq-item {
   interpolate-size: allow-keywords;
+}
+
+.faq-item > summary {
+  cursor: default !important;
 }
 
 .faq-item::details-content {

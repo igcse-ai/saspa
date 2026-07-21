@@ -4,59 +4,64 @@ import { useState } from "react";
 
 const projects = [
   {
-    title: "Queen Vertical Wall Bed + 2 Shelves",
+    room: "Master bedroom",
     label: "installed Queen Vertical wall bed with two Shelves",
-    order: "Queen Vertical wall bed with a Shelf on each side.",
+    products: ["Queen Vertical Wall Bed", "2 Shelves"],
   },
   {
-    title: "Twin Horizontal Wall Bed + Upper Cabinets",
-    label: "installed Twin Horizontal wall bed with Upper cabinets",
-    order: "Twin Horizontal wall bed with Upper cabinets above.",
+    room: "Kids' bedroom",
+    label: "installed Twin Horizontal wall bed with Upper cabinet",
+    products: ["Twin Horizontal Wall Bed", "Upper cabinet"],
   },
   {
-    title: "Staff Room - Horizontal Simple Wall Bed",
+    room: "Staff bedroom",
     label: "staff room with an installed Horizontal Simple wall bed and Shelf",
-    order: "Horizontal Simple wall bed with one Shelf for personal items.",
+    products: ["Horizontal Simple Wall Bed", "1 Shelf"],
   },
   {
-    title: "Queen Vertical + Twin Horizontal Wall Beds",
+    room: "Guest bedroom",
     label:
       "hybrid installation with a Queen Vertical wall bed and Twin Horizontal wall bed",
-    order:
-      "Queen Vertical and Twin Horizontal wall beds, with Upper cabinets above the Horizontal.",
+    products: [
+      "Queen Vertical Wall Bed",
+      "Twin Horizontal Wall Bed",
+      "Upper cabinet",
+    ],
   },
   {
-    title: "Single Horizontal Wall Bed + Wardrobe",
+    room: "Staff bedroom",
     label: "installed Single Horizontal wall bed with one Wardrobe",
-    order: "Single Horizontal wall bed with a Wardrobe on the right.",
+    products: ["Single Horizontal Wall Bed", "1 Wardrobe"],
   },
   {
-    title: "Twin Vertical Wall Bed + 2 Wardrobes",
+    room: "Spare bedroom",
     label: "installed Twin Vertical wall bed with two Wardrobes",
-    order: "Twin Vertical wall bed with a Wardrobe on each side.",
+    products: ["Twin Vertical Wall Bed", "2 Wardrobes"],
   },
   {
-    title: "Queen Horizontal Wall Bed + Upper Cabinets",
+    room: "Master bedroom",
     label:
-      "installed Queen Horizontal wall bed with Upper cabinets and one Wardrobe",
-    order:
-      "Queen Horizontal wall bed with Upper cabinets above and one Wardrobe.",
+      "installed Queen Horizontal wall bed with Upper cabinet and one Wardrobe",
+    products: [
+      "Queen Horizontal Wall Bed",
+      "Upper cabinet",
+      "1 Wardrobe",
+    ],
   },
   {
-    title: "Vertical Simple Wall Bed + Shelves",
+    room: "Spare bedroom",
     label: "installed Vertical Simple wall bed with three Shelves",
-    order: "Vertical Simple wall bed with three Shelves on the left.",
+    products: ["Vertical Simple Wall Bed", "3 Shelves"],
   },
   {
-    title: "2 Twin Horizontal Wall Beds + Wardrobe",
+    room: "Kids' bedroom",
     label: "two installed Twin Horizontal wall beds with one shared Wardrobe",
-    order:
-      "Two Twin Horizontal wall beds with one shared Wardrobe between them.",
+    products: ["2 Twin Horizontal Wall Beds", "1 Wardrobe"],
   },
   {
-    title: "Single Vertical Wall Bed + Wardrobe + Shelf",
+    room: "Guest bedroom",
     label: "installed Single Vertical wall bed with one Wardrobe and one Shelf",
-    order: "Single Vertical wall bed with one Wardrobe and one Shelf.",
+    products: ["Single Vertical Wall Bed", "1 Wardrobe", "1 Shelf"],
   },
 ];
 
@@ -101,12 +106,14 @@ export default function InstalledWorkCarousel() {
             {slideNumber(activeIndex)}
           </span>
           <div>
-            <h3 className="text-sm font-medium sm:text-base">
-              {project.title}
+            <h3 className="text-base font-medium sm:text-lg">
+              {project.room}
             </h3>
-            <p className="mt-3 max-w-[440px] text-sm leading-6 text-[#415a4e] sm:text-base sm:leading-7">
-              {project.order}
-            </p>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-[#415a4e] sm:text-base sm:leading-7">
+              {project.products.map((product) => (
+                <li key={product}>{product}</li>
+              ))}
+            </ul>
           </div>
         </div>
 

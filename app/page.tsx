@@ -187,7 +187,7 @@ export default async function Home() {
         </aside>
 
         <div className="mx-auto flex min-h-svh w-full max-w-[1440px] flex-col px-5 py-5 sm:h-full sm:min-h-0 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="relative mt-10 flex h-11 shrink-0 items-center sm:mt-0 sm:h-12 sm:translate-y-12">
+          <header className="relative z-30 mt-10 flex h-11 shrink-0 items-center sm:mt-0 sm:h-12 sm:translate-y-12">
             <a
               href="#"
               aria-label="wallbeds.kw home"
@@ -207,24 +207,24 @@ export default async function Home() {
               aria-label="Primary navigation"
               className="absolute right-0 flex items-center gap-3 text-xs leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7 md:text-sm"
             >
-              <a
-                href="#possibilities"
-                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              <button
+                type="button"
+                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
               >
                 Shop
-              </a>
-              <a
-                href="#cabinets"
-                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              </button>
+              <button
+                type="button"
+                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
               >
                 Book a measurement
-              </a>
-              <a
-                href="#about"
-                className="whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#6f8463]"
+              </button>
+              <button
+                type="button"
+                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
               >
                 About us
-              </a>
+              </button>
             </nav>
           </header>
 
@@ -412,7 +412,7 @@ export default async function Home() {
               type="button"
               className="mt-8 inline-flex min-h-10 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3"
             >
-              View details
+              Shop cabinetry
             </button>
           </div>
         </div>
@@ -449,7 +449,7 @@ export default async function Home() {
                 key={item.question}
                 className="faq-item group border-b border-[#7a563b]/35"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-base font-medium marker:content-none sm:text-lg [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-default list-none items-center justify-between gap-6 py-6 text-base font-medium marker:content-none sm:text-lg [&::-webkit-details-marker]:hidden">
                   <span>{item.question}</span>
                   <svg
                     aria-hidden="true"
@@ -536,26 +536,26 @@ export default async function Home() {
 
           <nav
             aria-label="Footer navigation"
-            className="col-span-2 row-start-2 flex min-w-0 items-center justify-center gap-2 text-[0.6875rem] font-medium text-[#f7f1e8] sm:col-span-1 sm:row-auto sm:gap-6 sm:text-sm"
+            className="hidden min-w-0 items-center justify-center gap-6 text-sm font-medium text-[#f7f1e8] sm:flex"
           >
-            <a
-              href="#possibilities"
-              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            <button
+              type="button"
+              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
             >
               Shop
-            </a>
-            <a
-              href="#cabinets"
-              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            </button>
+            <button
+              type="button"
+              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
             >
               Book a measurement
-            </a>
-            <a
-              href="#about"
-              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            </button>
+            <button
+              type="button"
+              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
             >
               About us
-            </a>
+            </button>
           </nav>
 
           <a
