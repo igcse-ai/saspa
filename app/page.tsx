@@ -519,7 +519,7 @@ export default async function Home() {
       </section>
 
       <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-4 sm:px-8 lg:px-14">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
           <a
             href="#home"
             aria-label="wallbeds.kw home"
@@ -536,7 +536,7 @@ export default async function Home() {
 
           <nav
             aria-label="Footer navigation"
-            className="flex min-w-0 items-center justify-center gap-2 text-[0.6875rem] font-medium text-[#f7f1e8] sm:gap-6 sm:text-sm"
+            className="col-span-2 row-start-2 flex min-w-0 items-center justify-center gap-2 text-[0.6875rem] font-medium text-[#f7f1e8] sm:col-span-1 sm:row-auto sm:gap-6 sm:text-sm"
           >
             <a
               href="#possibilities"
@@ -559,10 +559,10 @@ export default async function Home() {
           </nav>
 
           <a
-            href="#home"
-            className="whitespace-nowrap text-[0.6875rem] font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4 sm:text-xs"
+            href="tel:+96596923300"
+            className="justify-self-end whitespace-nowrap text-[0.6875rem] font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4 sm:text-sm"
           >
-            Back to top
+            +965 9692 3300
           </a>
         </div>
       </footer>

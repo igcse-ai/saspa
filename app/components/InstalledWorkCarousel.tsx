@@ -82,9 +82,12 @@ export default function InstalledWorkCarousel() {
       />
 
       <div className="flex flex-col md:col-span-5 lg:col-span-5">
+        <p className="text-xs font-semibold tracking-[0.2em] text-[#415a4e] uppercase sm:text-sm">
+          Our work
+        </p>
         <h2
           id="gallery-heading"
-          className="max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
+          className="mt-5 max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
         >
           Installed across Kuwait.
         </h2>
