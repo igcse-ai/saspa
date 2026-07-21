@@ -100,11 +100,8 @@ export default function InstalledWorkCarousel() {
         <div
           aria-live="polite"
           aria-atomic="true"
-          className="mt-8 grid grid-cols-[3rem_1fr] gap-3 border-t border-[#163328]/30 pt-5 sm:grid-cols-[3.5rem_1fr]"
+          className="mt-8 border-t border-[#163328]/30 pt-5"
         >
-          <span className="text-xs tracking-[0.16em] text-[#415a4e]">
-            {slideNumber(activeIndex)}
-          </span>
           <div>
             <h3 className="text-lg font-medium sm:text-xl">
               {project.room}
@@ -126,8 +123,8 @@ export default function InstalledWorkCarousel() {
           </button>
 
           <div className="order-1 flex w-full items-center justify-between gap-3 sm:order-2 sm:w-auto sm:justify-start">
-            <span className="mr-1 text-xs tracking-[0.16em] text-[#415a4e]">
-              {slideNumber(activeIndex)} / {slideNumber(projects.length - 1)}
+            <span className="mr-2 text-lg font-medium tracking-[0.08em] text-[#415a4e] tabular-nums sm:text-xl">
+              {slideNumber(activeIndex)}/{slideNumber(projects.length - 1)}
             </span>
             <div className="flex gap-2">
               <button

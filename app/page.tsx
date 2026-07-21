@@ -166,21 +166,21 @@ export default async function Home() {
     <main className="relative flex-1 bg-background text-[#163328]">
       <section
         id="home"
-        className="relative min-h-svh sm:h-svh sm:min-h-0 sm:overflow-hidden"
+        className="flex min-h-svh flex-col"
       >
         <aside
           aria-label="Delivery announcement"
-          className="absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-center bg-[#163328] px-4 text-center text-xs leading-tight font-medium text-[#f7f1e8] sm:h-12 sm:text-sm"
+          className="flex min-h-14 shrink-0 items-center justify-center bg-[#163328] px-4 py-2 text-center text-xs leading-tight font-medium text-[#f7f1e8] sm:min-h-12 sm:text-sm"
         >
           <span>🚚 Free delivery &amp; installation on all orders!</span>
         </aside>
 
-        <div className="mx-auto flex min-h-svh w-full max-w-[1440px] flex-col px-5 py-5 sm:h-full sm:min-h-0 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="relative z-30 mt-10 flex h-11 shrink-0 items-center sm:mt-0 sm:h-12 sm:translate-y-12">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 py-5 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
+          <header className="flex h-11 shrink-0 items-center justify-end sm:h-12 sm:justify-between">
             <a
               href="#"
               aria-label="wallbeds.kw home"
-              className="absolute left-[3.9px] hidden shrink-0 items-center sm:left-[4.9px] sm:flex md:left-[5.9px] lg:left-[6.9px]"
+              className="hidden shrink-0 items-center sm:flex"
             >
               <Image
                 src={logoImage}
@@ -194,7 +194,7 @@ export default async function Home() {
 
             <nav
               aria-label="Primary navigation"
-              className="absolute right-0 flex items-center gap-3 text-xs leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7 md:text-sm"
+              className="flex items-center gap-3 text-xs leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7 md:text-sm"
             >
               <button
                 type="button"
@@ -217,44 +217,33 @@ export default async function Home() {
             </nav>
           </header>
 
-          <section className="relative flex flex-1 items-center pt-4 pb-7 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
-            <div className="relative z-10 w-full max-w-[760px] tablet-landscape:max-w-[47%]">
-              <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl md:text-7xl lg:text-8xl tablet-landscape:text-[clamp(3.75rem,7.3vw,4.5rem)] squarish-tablet:text-6xl">
+          <section className="grid flex-1 content-center items-center gap-x-10 gap-y-8 py-10 sm:gap-y-10 sm:py-14 min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] min-[44rem]:gap-y-7 min-[44rem]:py-12 lg:gap-x-16 lg:py-16">
+            <div className="w-full max-w-[760px] min-[44rem]:col-start-1 min-[44rem]:row-start-1">
+              <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl min-[44rem]:text-[clamp(3.5rem,7.5vw,6rem)]">
                 Make more
                 <span className="block text-[#8fa27f]">Space.</span>
               </h1>
 
-              <p className="mt-6 max-w-[440px] text-base leading-7 text-[#6f7667] sm:mt-8 sm:text-lg tablet-landscape:mt-5 squarish-tablet:mt-5">
+              <p className="mt-6 max-w-[440px] text-base leading-7 text-[#6f7667] sm:text-lg">
                 For rooms where a regular bed fills the floor.
               </p>
-
-              <LandingImage
-                imageSrc={landingImageSrc}
-                sizes="(max-width: 1279px) 90vw, 0px"
-                className="relative mx-auto mt-6 aspect-[3/2] w-full max-w-[21rem] max-[399px]:mt-5 max-[399px]:max-w-[18rem] sm:mt-7 sm:max-w-[29.5rem] md:max-w-[34.5rem] lg:max-w-[38.5rem] tablet-landscape:hidden squarish-tablet:mt-5 squarish-tablet:max-w-[min(30rem,49svh)] xl:hidden"
-              />
-
-              <div className="mx-auto mt-5 flex w-full max-w-[22rem] flex-wrap items-center justify-center gap-3 sm:mt-8 sm:max-w-[29rem] md:max-w-[34rem] lg:mt-10 lg:max-w-[38rem] tablet-landscape:mx-0 tablet-landscape:mt-5 tablet-landscape:max-w-none tablet-landscape:justify-start squarish-tablet:mt-5 xl:mx-0 xl:max-w-none xl:justify-start">
-                <button
-                  type="button"
-                  className="rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
-                >
-                  Shop wall beds
-                </button>
-              </div>
             </div>
 
             <LandingImage
               imageSrc={landingImageSrc}
-              sizes="(min-width: 1536px) 590px, 530px"
-              className="absolute right-0 top-1/2 hidden aspect-[3/2] w-[530px] -translate-y-1/2 tablet-landscape:block tablet-landscape:w-[47%] tablet-landscape:max-w-[530px] xl:block 2xl:right-4 2xl:w-[590px]"
+              sizes="(max-width: 703px) min(100vw - 2.5rem, 480px), (max-width: 1535px) 45vw, 590px"
+              className="relative aspect-[3/2] w-full max-w-[30rem] justify-self-center min-[44rem]:col-start-2 min-[44rem]:row-span-2 min-[44rem]:row-start-1 min-[44rem]:max-w-[37rem] min-[44rem]:justify-self-end"
             />
-          </section>
 
-          <div
-            aria-hidden="true"
-            className="h-[77px] shrink-0 sm:h-[85px]"
-          />
+            <div className="flex w-full flex-wrap items-center justify-center gap-3 min-[44rem]:col-start-1 min-[44rem]:row-start-2 min-[44rem]:justify-start">
+              <button
+                type="button"
+                className="rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
+              >
+                Shop wall beds
+              </button>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -263,14 +252,7 @@ export default async function Home() {
         aria-label="What a wall bed is and our experience"
         className="relative flow-root px-5 pb-16 sm:px-8 sm:pb-20 lg:px-14 lg:pb-24"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-5 -top-16 sm:inset-x-8 sm:-top-20 lg:inset-x-14"
-        >
-          <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35" />
-        </div>
-
-        <div className="mx-auto -mt-16 max-w-[1440px] pt-10 sm:-mt-20 sm:pt-12 lg:pt-14">
+        <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35 pt-10 sm:pt-12 lg:pt-14">
           <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10">
             <div className="w-fit max-w-full">
               <p className="max-w-[970px] text-2xl leading-[1.35] font-medium text-balance sm:text-3xl lg:text-4xl">
