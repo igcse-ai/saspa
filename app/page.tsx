@@ -138,9 +138,8 @@ const faqItems = [
       "Yes. Delivery and professional installation are included with every order.",
   },
   {
-    question: "Can I preview the wall bed in my room?",
-    answer:
-      "Yes. Use the 3D room designer to enter your room dimensions and explore how a wall bed and cabinetry can fit your space.",
+    question: "Is there a warranty?",
+    answer: "Yes. The wall bed mechanism is covered by a one-year warranty.",
   },
   {
     question: "Can a wall bed work in a small room?",
@@ -519,7 +518,7 @@ export default async function Home() {
       </section>
 
       <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-4 sm:px-8 lg:px-14">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <div className="relative mx-auto flex max-w-[1440px] items-center justify-between gap-3">
           <a
             href="#home"
             aria-label="wallbeds.kw home"
@@ -536,7 +535,7 @@ export default async function Home() {
 
           <nav
             aria-label="Footer navigation"
-            className="hidden min-w-0 items-center justify-center gap-6 text-sm font-medium text-[#f7f1e8] sm:flex"
+            className="hidden min-w-0 items-center justify-center gap-6 text-sm font-medium text-[#f7f1e8] sm:absolute sm:left-1/2 sm:flex sm:-translate-x-1/2"
           >
             <button
               type="button"
