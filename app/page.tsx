@@ -174,20 +174,23 @@ export default async function Home() {
 
   return (
     <main className="relative flex-1 bg-background text-[#163328]">
-      <section id="home" className="relative h-svh overflow-hidden">
+      <section
+        id="home"
+        className="relative min-h-svh sm:h-svh sm:min-h-0 sm:overflow-hidden"
+      >
         <aside
           aria-label="Delivery announcement"
-          className="absolute inset-x-0 top-0 z-20 flex h-16 items-center justify-center bg-[#163328] px-4 text-center text-xs leading-tight font-medium text-[#f7f1e8] sm:h-12 sm:text-sm"
+          className="absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-center bg-[#163328] px-4 text-center text-xs leading-tight font-medium text-[#f7f1e8] sm:h-12 sm:text-sm"
         >
           <span>🚚 Free delivery &amp; installation on all orders!</span>
         </aside>
 
-        <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col px-5 py-5 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="relative flex h-11 shrink-0 translate-y-12 items-center sm:h-12">
+        <div className="mx-auto flex min-h-svh w-full max-w-[1440px] flex-col px-5 py-5 sm:h-full sm:min-h-0 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
+          <header className="relative mt-10 flex h-11 shrink-0 items-center sm:mt-0 sm:h-12 sm:translate-y-12">
             <a
               href="#"
               aria-label="wallbeds.kw home"
-              className="absolute left-[3.9px] flex shrink-0 items-center sm:left-[4.9px] md:left-[5.9px] lg:left-[6.9px]"
+              className="absolute left-[3.9px] hidden shrink-0 items-center sm:left-[4.9px] sm:flex md:left-[5.9px] lg:left-[6.9px]"
             >
               <Image
                 src={logoImage}
@@ -201,7 +204,7 @@ export default async function Home() {
 
             <nav
               aria-label="Primary navigation"
-              className="absolute right-0 flex items-center gap-3 pl-12 text-xs leading-none font-medium sm:gap-5 md:gap-7 md:text-sm"
+              className="absolute right-0 flex items-center gap-3 text-xs leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7 md:text-sm"
             >
               <a
                 href="#possibilities"
@@ -224,7 +227,7 @@ export default async function Home() {
             </nav>
           </header>
 
-          <section className="relative flex flex-1 items-center pt-16 pb-7 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
+          <section className="relative flex flex-1 items-center pt-4 pb-7 sm:pt-14 sm:pb-10 lg:pt-16 tablet-landscape:pt-6 tablet-landscape:pb-4 squarish-tablet:pt-6 squarish-tablet:pb-4">
             <div className="relative z-10 w-full max-w-[760px] tablet-landscape:max-w-[47%]">
               <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl md:text-7xl lg:text-8xl tablet-landscape:text-[clamp(3.75rem,7.3vw,4.5rem)] squarish-tablet:text-6xl">
                 Make more
@@ -391,7 +394,7 @@ export default async function Home() {
               Add Custom Storage.
             </h2>
             <p className="mt-6 max-w-[450px] text-sm leading-6 text-[#6f7667] sm:text-base sm:leading-7">
-              Tailor your wall bed with matching side cabinets, shelves, and wardrobes to make the most out of your room.
+              Add matching side cabinets, shelves, and wardrobes to make the most out of your room.
             </p>
 
             <div className="mt-10 border-t border-[#7a563b]/35">
@@ -506,8 +509,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-5 sm:px-8 lg:px-14">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6">
+      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-4 sm:px-8 lg:px-14">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <a
             href="#home"
             aria-label="wallbeds.kw home"
@@ -522,9 +525,33 @@ export default async function Home() {
             />
           </a>
 
+          <nav
+            aria-label="Footer navigation"
+            className="flex min-w-0 items-center justify-center gap-2 text-[0.6875rem] font-medium text-[#f7f1e8] sm:gap-6 sm:text-sm"
+          >
+            <a
+              href="#possibilities"
+              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            >
+              Shop
+            </a>
+            <a
+              href="#cabinets"
+              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            >
+              Book measurement
+            </a>
+            <a
+              href="#about"
+              className="whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
+            >
+              About us
+            </a>
+          </nav>
+
           <a
             href="#home"
-            className="text-xs font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4"
+            className="whitespace-nowrap text-[0.6875rem] font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4 sm:text-xs"
           >
             Back to top
           </a>
