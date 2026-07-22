@@ -78,21 +78,21 @@ export default function InstalledWorkCarousel() {
   }
 
   return (
-    <div className="mx-auto grid max-w-[1440px] gap-10 md:grid-cols-12 md:items-stretch lg:gap-16">
+    <div className="mx-auto grid max-w-[1440px] gap-10 min-[60rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)] min-[60rem]:gap-12 wide-desktop-landscape:grid-cols-[7fr_5fr] wide-desktop-landscape:gap-16">
       <div
         id="installed-work-panel"
         role="tabpanel"
         aria-label={project.label}
-        className="landing-image-placeholder aspect-[4/3] w-full md:col-span-7 lg:col-span-7"
+        className="landing-image-placeholder aspect-[4/3] w-full min-[60rem]:aspect-square wide-desktop-landscape:aspect-[4/3]"
       />
 
-      <div className="flex flex-col md:col-span-5 lg:col-span-5">
+      <div className="flex flex-col">
         <p className="text-xs font-semibold tracking-[0.2em] text-[#415a4e] uppercase sm:text-sm">
           Our work
         </p>
         <h2
           id="gallery-heading"
-          className="mt-5 max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
+          className="mt-5 max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-[2.75rem] wide-desktop-landscape:text-6xl"
         >
           Our recent installations.
         </h2>
@@ -114,7 +114,7 @@ export default function InstalledWorkCarousel() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between md:mt-auto md:pt-10">
+        <div className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between wide-desktop-landscape:mt-auto wide-desktop-landscape:pt-10">
           <button
             type="button"
             className="order-2 inline-flex min-h-12 w-fit items-center rounded-full bg-[#163328] px-6 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-4 focus-visible:ring-offset-[#b6c3ad] sm:order-1"

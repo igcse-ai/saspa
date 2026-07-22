@@ -147,7 +147,7 @@ export default function SiteHeader() {
         Free delivery &amp; installation on all orders
       </div>
 
-      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-center gap-2 px-5 min-[23rem]:justify-between sm:gap-4 sm:px-8 lg:px-14">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-center gap-2 px-5 min-[23rem]:justify-between sm:gap-4 sm:px-8 lg:px-10 wide-desktop-landscape:px-14">
         <a
           href="#home"
           aria-label="wallbeds.kw home"
@@ -169,7 +169,7 @@ export default function SiteHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="flex h-full min-w-0 items-center gap-1.5 text-[0.625rem] leading-tight font-medium sm:gap-3 sm:text-sm lg:gap-4"
+          className="flex h-full min-w-0 items-center gap-1.5 text-[0.625rem] leading-tight font-medium sm:gap-3 sm:text-sm wide-desktop-landscape:gap-4"
         >
           <div
             ref={shopMenuRef}
@@ -250,14 +250,14 @@ export default function SiteHeader() {
 
           <a
             href="#gallery"
-            className="hidden h-full items-center whitespace-nowrap border-b-2 border-transparent transition-colors hover:border-[#8fa27f] focus-visible:border-[#8fa27f] focus-visible:outline-none lg:flex"
+            className="hidden h-full items-center whitespace-nowrap border-b-2 border-transparent transition-colors hover:border-[#8fa27f] focus-visible:border-[#8fa27f] focus-visible:outline-none wide-desktop-landscape:flex"
           >
             Our work
           </a>
 
           <span
             aria-hidden="true"
-            className="hidden h-5 w-px shrink-0 bg-[#163328]/20 lg:block"
+            className="hidden h-5 w-px shrink-0 bg-[#163328]/20 wide-desktop-landscape:block"
           />
 
           <button

@@ -173,13 +173,13 @@ export default async function Home() {
       <main className="relative flex-1 bg-background text-[#163328]">
       <section
         id="home"
-        className="mt-[6.25rem] flex min-h-[calc(100svh-6.25rem)] scroll-mt-[6.25rem] flex-col min-[44rem]:mt-0 min-[44rem]:min-h-svh min-[44rem]:scroll-mt-20 min-[44rem]:py-8"
+        className="mt-[6.25rem] flex min-h-[calc(100svh-6.25rem)] scroll-mt-[6.25rem] flex-col"
       >
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 sm:px-8 min-[44rem]:py-7 lg:px-14 lg:py-8">
-          <section className="grid flex-1 content-start items-center gap-x-10 gap-y-8 pt-10 pb-10 sm:gap-y-10 sm:pb-12 min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] min-[44rem]:content-center min-[44rem]:gap-y-7 min-[44rem]:py-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-x-16 lg:py-16">
-            <div className="contents min-[44rem]:col-start-1 min-[44rem]:row-start-1 min-[44rem]:block min-[44rem]:w-full min-[44rem]:max-w-[760px]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12 wide-desktop-landscape:px-14 wide-desktop-landscape:py-14">
+          <section className="grid flex-1 content-center items-center gap-x-12 gap-y-8 sm:gap-y-10 min-[60rem]:grid-cols-[minmax(0,0.95fr)_minmax(18rem,1.05fr)] min-[60rem]:gap-y-0 wide-desktop-landscape:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] wide-desktop-landscape:gap-x-16">
+            <div className="contents min-[60rem]:col-start-1 min-[60rem]:row-start-1 min-[60rem]:block min-[60rem]:w-full min-[60rem]:max-w-[760px]">
               <div className="order-1 w-full max-w-[760px]">
-                <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl min-[44rem]:text-[clamp(3.5rem,7.5vw,6rem)]">
+                <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-[3.5rem] min-[60rem]:text-[clamp(3.25rem,6vw,4.25rem)] wide-desktop-landscape:text-[clamp(4.5rem,6.5vw,6rem)]">
                   Make more
                   <span className="block text-[#8fa27f]">Space.</span>
                 </h1>
@@ -189,7 +189,7 @@ export default async function Home() {
                 </p>
               </div>
 
-              <div className="order-3 w-full max-w-[440px] min-[44rem]:mt-9">
+              <div className="order-3 w-full max-w-[440px] min-[60rem]:mt-8 wide-desktop-landscape:mt-9">
                 <div className="grid grid-cols-2 gap-6">
                   {proofPoints.map((point) => (
                     <article key={point.value}>
@@ -205,17 +205,17 @@ export default async function Home() {
 
                 <button
                   type="button"
-                  className="mx-auto mt-7 block rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] min-[44rem]:mx-0"
+                  className="mx-auto mt-7 block rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] min-[60rem]:mx-0"
                 >
                   Shop wall beds
                 </button>
               </div>
             </div>
 
-            <div className="order-2 w-full max-w-[34rem] justify-self-center min-[44rem]:order-none min-[44rem]:col-start-2 min-[44rem]:row-start-1 min-[44rem]:max-w-[40rem] min-[44rem]:justify-self-end lg:max-w-[44rem]">
+            <div className="order-2 w-full max-w-[34rem] justify-self-center min-[60rem]:order-none min-[60rem]:col-start-2 min-[60rem]:row-start-1 min-[60rem]:max-w-[40rem] min-[60rem]:justify-self-end wide-desktop-landscape:max-w-[44rem]">
               <LandingImage
                 imageSrc={landingImageSrc}
-                sizes="(max-width: 703px) min(100vw - 2.5rem, 480px), (max-width: 1535px) 45vw, 590px"
+                sizes="(max-width: 959px) min(100vw - 2.5rem, 544px), (max-width: 1279px) 48vw, 704px"
                 className="relative aspect-[4/3] w-full"
               />
             </div>
@@ -223,7 +223,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <div aria-hidden="true" className="px-5 sm:px-8 lg:px-14">
+      <div aria-hidden="true" className="px-5 sm:px-8 lg:px-10 wide-desktop-landscape:px-14">
         <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35" />
       </div>
 
@@ -232,7 +232,7 @@ export default async function Home() {
       <section
         id="possibilities"
         aria-labelledby="possibilities-heading"
-        className="bg-[#e9dfd1] px-5 py-16 sm:px-8 sm:py-20 lg:px-14 lg:py-24"
+        className="bg-[#e9dfd1] px-5 py-16 sm:px-8 sm:py-20 lg:px-10 lg:py-24 wide-desktop-landscape:px-14"
       >
         <div className="mx-auto max-w-[1440px]">
           <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
@@ -240,12 +240,12 @@ export default async function Home() {
           </p>
           <h2
             id="possibilities-heading"
-            className="mt-3 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-5xl lg:text-6xl"
+            className="mt-3 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-[2.75rem] wide-desktop-landscape:text-6xl"
           >
             Our Wall Bed Styles.
           </h2>
 
-          <div className="mt-10 grid gap-x-7 gap-y-9 sm:mt-14 sm:grid-cols-2 xl:grid-cols-4 xl:gap-x-8">
+          <div className="mt-10 grid gap-x-7 gap-y-9 min-[46rem]:mt-12 min-[46rem]:grid-cols-2 min-[62rem]:grid-cols-3 wide-desktop-landscape:grid-cols-4 wide-desktop-landscape:gap-x-8">
             {roomConfigurations.map((room) => (
               <article
                 key={room.number}
@@ -271,7 +271,7 @@ export default async function Home() {
                       </p>
                       <button
                         type="button"
-                        className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#e9dfd1]"
+                        className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#163328] px-4 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3 focus-visible:ring-offset-[#e9dfd1]"
                       >
                         View details
                       </button>
@@ -287,23 +287,23 @@ export default async function Home() {
       <section
         id="cabinets"
         aria-labelledby="cabinets-heading"
-        className="px-5 py-24 sm:px-8 sm:py-32 lg:px-14 lg:py-40"
+        className="px-5 py-20 sm:px-8 sm:py-24 lg:px-10 lg:py-28 wide-desktop-landscape:px-14 wide-desktop-landscape:py-40"
       >
-        <div className="mx-auto grid max-w-[1440px] gap-14 md:grid-cols-12 md:items-center lg:grid-cols-[1.35fr_1fr] lg:gap-20">
-          <div className="md:col-span-7 lg:col-span-1">
+        <div className="mx-auto grid max-w-[1440px] gap-10 sm:gap-12 min-[60rem]:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] min-[60rem]:items-center wide-desktop-landscape:grid-cols-[1.35fr_1fr] wide-desktop-landscape:gap-20">
+          <div>
             <ImagePlaceholder
               label="coordinated wall bed cabinetry with shelves and wardrobes"
-              className="aspect-[4/3] w-full"
+              className="aspect-[4/3] w-full min-[60rem]:aspect-square wide-desktop-landscape:aspect-[4/3]"
             />
           </div>
 
-          <div className="md:col-span-5 lg:col-span-1 lg:pl-4">
+          <div className="min-[60rem]:pl-2 wide-desktop-landscape:pl-4">
             <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
               Cabinets and storage
             </p>
             <h2
               id="cabinets-heading"
-              className="mt-6 max-w-[560px] text-4xl leading-[1.05] font-medium text-balance sm:text-5xl lg:text-6xl"
+              className="mt-6 max-w-[560px] text-4xl leading-[1.05] font-medium text-balance sm:text-[2.75rem] wide-desktop-landscape:text-6xl"
             >
               Add Custom Storage.
             </h2>
@@ -315,13 +315,13 @@ export default async function Home() {
               {cabinetDetails.map(([number, title, description]) => (
                 <article
                   key={number}
-                  className="grid grid-cols-[3rem_1fr] gap-4 border-b border-[#7a563b]/35 py-5 sm:grid-cols-[3.5rem_8.5rem_1fr]"
+                  className="grid grid-cols-[3rem_1fr] gap-4 border-b border-[#7a563b]/35 py-5 min-[72rem]:grid-cols-[3.5rem_8.5rem_1fr]"
                 >
                   <span className="text-[0.8125rem] tracking-[0.16em] text-[#8fa27f]">
                     {number}
                   </span>
                   <h3 className="text-[15px] font-medium">{title}</h3>
-                  <p className="col-start-2 text-[15px] leading-6 text-[#6f7667] sm:col-start-auto">
+                  <p className="col-start-2 text-[15px] leading-6 text-[#6f7667] min-[72rem]:col-start-auto">
                     {description}
                   </p>
                 </article>
@@ -341,29 +341,29 @@ export default async function Home() {
       <section
         id="gallery"
         aria-labelledby="gallery-heading"
-        className="bg-[#b6c3ad] px-5 py-24 text-[#163328] sm:px-8 sm:py-32 lg:px-14 lg:py-40"
+        className="bg-[#b6c3ad] px-5 py-20 text-[#163328] sm:px-8 sm:py-24 lg:px-10 lg:py-28 wide-desktop-landscape:px-14 wide-desktop-landscape:py-40"
       >
         <InstalledWorkCarousel />
       </section>
 
       <section
         aria-labelledby="faq-heading"
-        className="bg-background px-5 pt-20 pb-10 text-[#163328] sm:px-8 sm:pt-24 sm:pb-12 lg:px-14 lg:pt-28 lg:pb-14"
+        className="bg-background px-5 pt-20 pb-10 text-[#163328] sm:px-8 sm:pt-20 sm:pb-12 lg:px-10 lg:pt-24 lg:pb-14 wide-desktop-landscape:px-14 wide-desktop-landscape:pt-28"
       >
-        <div className="mx-auto grid max-w-[1440px] gap-12 md:grid-cols-12 md:gap-10 lg:gap-16">
-          <div className="md:col-span-4">
+        <div className="mx-auto grid max-w-[1440px] gap-12 min-[60rem]:grid-cols-[minmax(14rem,0.65fr)_minmax(0,1.35fr)] min-[60rem]:gap-12 wide-desktop-landscape:gap-16">
+          <div>
             <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
               FAQ
             </p>
             <h2
               id="faq-heading"
-              className="mt-5 max-w-[420px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"
+              className="mt-5 max-w-[420px] text-4xl leading-[1.06] font-medium text-balance sm:text-[2.75rem] wide-desktop-landscape:text-6xl"
             >
               Common questions.
             </h2>
           </div>
 
-          <div className="border-t border-[#7a563b]/35 md:col-span-8">
+          <div className="border-t border-[#7a563b]/35">
             {faqItems.map((item) => (
               <details
                 key={item.question}
@@ -398,13 +398,13 @@ export default async function Home() {
       <section
         id="designer"
         aria-labelledby="designer-heading"
-        className="bg-[#163328] px-5 py-14 text-[#f7f1e8] sm:px-8 sm:py-16 lg:px-14 lg:py-20"
+        className="bg-[#163328] px-5 py-14 text-[#f7f1e8] sm:px-8 sm:py-16 lg:px-10 lg:py-20 wide-desktop-landscape:px-14"
       >
-        <div className="mx-auto grid max-w-[1440px] gap-10 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-8">
+        <div className="mx-auto grid max-w-[1440px] gap-8 min-[60rem]:grid-cols-[minmax(0,1fr)_auto] min-[60rem]:items-center">
+          <div>
             <h2
               id="designer-heading"
-              className="max-w-[760px] text-4xl leading-[1.05] font-medium sm:text-5xl lg:text-6xl"
+              className="max-w-[760px] text-4xl leading-[1.05] font-medium sm:text-[2.75rem] wide-desktop-landscape:text-6xl"
             >
               Design your room in 3D.
             </h2>
@@ -413,7 +413,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="flex md:col-span-4 md:self-center md:justify-end">
+          <div className="flex min-[60rem]:justify-end">
             <Link
               href="/design"
               className="inline-flex min-h-12 w-fit items-center gap-3 rounded-full bg-[#f7f1e8] px-6 py-3 text-sm font-semibold text-[#163328] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f7f1e8] focus-visible:ring-offset-4 focus-visible:ring-offset-[#163328]"
@@ -438,7 +438,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-5 sm:px-8 lg:px-14">
+      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-5 sm:px-8 lg:px-10 wide-desktop-landscape:px-14">
         <div className="mx-auto max-w-[1440px]">
           <div className="flex items-center justify-between gap-4">
             <a
@@ -460,7 +460,7 @@ export default async function Home() {
 
             <nav
               aria-label="Footer navigation"
-              className="hidden min-w-0 items-center justify-center gap-3 text-[0.8125rem] font-medium text-[#f7f1e8] lg:flex xl:gap-4 xl:text-sm"
+              className="hidden min-w-0 items-center justify-center gap-3 text-[0.8125rem] font-medium text-[#f7f1e8] wide-desktop-landscape:flex wide-desktop-landscape:gap-4 wide-desktop-landscape:text-sm"
             >
               {["Shop", "Our work", "Book a measurement"].map(
                 (label, index, labels) => (
@@ -492,7 +492,7 @@ export default async function Home() {
 
           <nav
             aria-label="Mobile footer navigation"
-            className="mt-5 flex items-center justify-center gap-4 border-t border-[#f7f1e8]/15 pt-4 text-sm font-medium text-[#f7f1e8] lg:hidden"
+            className="mt-5 flex items-center justify-center gap-4 border-t border-[#f7f1e8]/15 pt-4 text-sm font-medium text-[#f7f1e8] wide-desktop-landscape:hidden"
           >
             <button type="button" className="transition-colors hover:text-[#c8d6bf]">
               Shop
