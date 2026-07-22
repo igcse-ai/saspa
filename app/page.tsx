@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import logoImage from "../public/logo/logo-new.png";
 import InstalledWorkCarousel from "./components/InstalledWorkCarousel";
 import LifestyleScenes from "./components/LifestyleScenes";
+import SiteHeader from "./components/SiteHeader";
 
 const LANDING_IMAGE_DIR = "landing-hero";
 const LANDING_IMAGE_EXTENSIONS = new Set([
@@ -77,7 +78,7 @@ function ImagePlaceholder({
 
 const proofPoints = [
   {
-    value: "12 years",
+    value: "13 years",
     detail: "of wall bed experience",
   },
   {
@@ -163,137 +164,72 @@ export default async function Home() {
   const landingImageSrc = getLandingImageSrc();
 
   return (
-    <main className="relative flex-1 bg-background text-[#163328]">
+    <>
+      <SiteHeader />
+
+      <main className="relative flex-1 bg-background text-[#163328]">
       <section
         id="home"
-        className="flex min-h-svh flex-col"
+        className="mt-[6.25rem] flex min-h-[calc(100svh-6.25rem)] scroll-mt-[6.25rem] flex-col min-[44rem]:mt-0 min-[44rem]:min-h-svh min-[44rem]:scroll-mt-20 min-[44rem]:py-8"
       >
-        <aside
-          aria-label="Delivery announcement"
-          className="flex min-h-14 shrink-0 items-center justify-center bg-[#163328] px-4 py-2 text-center text-xs leading-tight font-medium text-[#f7f1e8] sm:min-h-12 sm:text-sm"
-        >
-          <span>🚚 Free delivery &amp; installation on all orders!</span>
-        </aside>
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 sm:px-8 min-[44rem]:py-7 lg:px-14 lg:py-8">
+          <section className="grid flex-1 content-start items-center gap-x-10 gap-y-8 pt-10 pb-10 sm:gap-y-10 sm:pb-12 min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] min-[44rem]:content-center min-[44rem]:gap-y-7 min-[44rem]:py-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-x-16 lg:py-16">
+            <div className="contents min-[44rem]:col-start-1 min-[44rem]:row-start-1 min-[44rem]:block min-[44rem]:w-full min-[44rem]:max-w-[760px]">
+              <div className="order-1 w-full max-w-[760px]">
+                <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl min-[44rem]:text-[clamp(3.5rem,7.5vw,6rem)]">
+                  Make more
+                  <span className="block text-[#8fa27f]">Space.</span>
+                </h1>
 
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 py-5 sm:px-8 sm:py-7 lg:px-14 lg:py-8">
-          <header className="flex h-11 shrink-0 items-center justify-end sm:h-12 sm:justify-between">
-            <a
-              href="#"
-              aria-label="wallbeds.kw home"
-              className="hidden shrink-0 items-center gap-2 sm:flex"
-            >
-              <Image
-                src={logoImage}
-                alt="wallbeds.kw logo"
-                width={24}
-                height={24}
-                className="h-6 w-6 shrink-0 -translate-y-px"
-                preload
-              />
-              <span className="text-base font-semibold tracking-[-0.02em]">
-                wallbeds.kw
-              </span>
-            </a>
+                <p className="mt-6 max-w-[440px] text-base leading-7 text-[#6f7667] sm:text-lg">
+                  For rooms where a regular bed fills the floor.
+                </p>
+              </div>
 
-            <nav
-              aria-label="Primary navigation"
-              className="flex items-center gap-4 text-sm leading-none font-medium sm:gap-5 sm:pl-12 md:gap-7"
-            >
-              <button
-                type="button"
-                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
-              >
-                Wall beds
-              </button>
-              <button
-                type="button"
-                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
-              >
-                Cabinetry
-              </button>
-              <button
-                type="button"
-                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
-              >
-                Mattresses
-              </button>
-              <button
-                type="button"
-                className="landing-nav-button cursor-pointer whitespace-nowrap py-2 underline decoration-[#8fa27f] decoration-2 underline-offset-4"
-              >
-                Book a measurement
-              </button>
-            </nav>
-          </header>
+              <div className="order-3 w-full max-w-[440px] min-[44rem]:mt-9">
+                <div className="grid grid-cols-2 gap-6">
+                  {proofPoints.map((point) => (
+                    <article key={point.value}>
+                      <p className="text-xl leading-none font-semibold text-[#163328] sm:text-2xl">
+                        {point.value}
+                      </p>
+                      <p className="mt-2 max-w-[11rem] text-xs leading-5 text-[#6f7667] sm:text-sm">
+                        {point.detail}
+                      </p>
+                    </article>
+                  ))}
+                </div>
 
-          <section className="grid flex-1 content-center items-center gap-x-10 gap-y-8 py-10 sm:gap-y-10 sm:py-14 min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] min-[44rem]:gap-y-7 min-[44rem]:py-12 lg:gap-x-16 lg:py-16">
-            <div className="w-full max-w-[760px] min-[44rem]:col-start-1 min-[44rem]:row-start-1">
-              <h1 className="max-w-[680px] text-5xl leading-[0.98] font-medium text-balance sm:text-6xl min-[44rem]:text-[clamp(3.5rem,7.5vw,6rem)]">
-                Make more
-                <span className="block text-[#8fa27f]">Space.</span>
-              </h1>
-
-              <p className="mt-6 max-w-[440px] text-base leading-7 text-[#6f7667] sm:text-lg">
-                For rooms where a regular bed fills the floor.
-              </p>
+                <button
+                  type="button"
+                  className="mx-auto mt-7 block rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] min-[44rem]:mx-0"
+                >
+                  Shop wall beds
+                </button>
+              </div>
             </div>
 
-            <LandingImage
-              imageSrc={landingImageSrc}
-              sizes="(max-width: 703px) min(100vw - 2.5rem, 480px), (max-width: 1535px) 45vw, 590px"
-              className="relative aspect-[3/2] w-full max-w-[30rem] justify-self-center min-[44rem]:col-start-2 min-[44rem]:row-span-2 min-[44rem]:row-start-1 min-[44rem]:max-w-[37rem] min-[44rem]:justify-self-end"
-            />
-
-            <div className="flex w-full flex-wrap items-center justify-center gap-3 min-[44rem]:col-start-1 min-[44rem]:row-start-2 min-[44rem]:justify-start">
-              <button
-                type="button"
-                className="rounded-full bg-[#163328] px-6 py-3.5 text-base font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e]"
-              >
-                Shop wall beds
-              </button>
+            <div className="order-2 w-full max-w-[34rem] justify-self-center min-[44rem]:order-none min-[44rem]:col-start-2 min-[44rem]:row-start-1 min-[44rem]:max-w-[40rem] min-[44rem]:justify-self-end lg:max-w-[44rem]">
+              <LandingImage
+                imageSrc={landingImageSrc}
+                sizes="(max-width: 703px) min(100vw - 2.5rem, 480px), (max-width: 1535px) 45vw, 590px"
+                className="relative aspect-[4/3] w-full"
+              />
             </div>
           </section>
         </div>
       </section>
 
-      <section
-        id="about"
-        aria-label="What a wall bed is and our experience"
-        className="relative flow-root px-5 pb-16 sm:px-8 sm:pb-20 lg:px-14 lg:pb-24"
-      >
-        <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35 pt-10 sm:pt-12 lg:pt-14">
-          <div className="border-b border-[#7a563b]/30 pb-8 sm:pb-10">
-            <div className="w-fit max-w-full">
-              <p className="max-w-[970px] text-2xl leading-[1.35] font-medium text-balance sm:text-3xl lg:text-4xl">
-                Wall beds fold away,
-                <span className="block">
-                  instantly freeing up your floor space.
-                </span>
-              </p>
-
-              <div className="mt-12 grid gap-y-7 sm:mt-16 min-[900px]:grid-cols-[max-content_max-content] min-[900px]:justify-between min-[900px]:gap-x-12">
-                {proofPoints.map((point) => (
-                  <article key={point.value} className="max-w-[28rem]">
-                    <p className="text-base leading-snug font-medium text-[#6f7667] sm:text-lg min-[900px]:whitespace-nowrap lg:text-xl">
-                      <span className="text-[#163328]">{point.value}</span>{" "}
-                      <span className="text-sm sm:text-base lg:text-lg">
-                        {point.detail}
-                      </span>
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <div aria-hidden="true" className="px-5 sm:px-8 lg:px-14">
+        <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35" />
+      </div>
 
       <LifestyleScenes />
 
       <section
         id="possibilities"
         aria-labelledby="possibilities-heading"
-        className="bg-[#e9dfd1] px-5 py-20 sm:px-8 sm:py-[6.5rem] lg:px-14 lg:py-[7.5rem]"
+        className="bg-[#e9dfd1] px-5 py-16 sm:px-8 sm:py-20 lg:px-14 lg:py-24"
       >
         <div className="mx-auto max-w-[1440px]">
           <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
@@ -301,19 +237,23 @@ export default async function Home() {
           </p>
           <h2
             id="possibilities-heading"
-            className="mt-4 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-5xl lg:text-6xl"
+            className="mt-3 max-w-[760px] text-4xl leading-[1.06] font-medium sm:text-5xl lg:text-6xl"
           >
             Our Wall Bed Styles.
           </h2>
 
-          <div className="mt-14 grid gap-x-7 gap-y-12 sm:mt-20 md:grid-cols-3 lg:gap-x-8">
+          <div className="mt-10 grid gap-x-7 gap-y-9 sm:mt-14 md:grid-cols-3 lg:gap-x-8">
             {roomConfigurations.map((room) => (
-              <article key={room.number}>
+              <article
+                key={room.number}
+                id={`${room.title.toLowerCase()}-wall-beds`}
+                className="scroll-mt-28"
+              >
                 <ImagePlaceholder
                   label={room.label}
                   className="aspect-[4/3] w-full"
                 />
-                <div className="mt-5 grid grid-cols-[2.5rem_1fr] gap-3 border-t border-[#7a563b]/35 pt-4">
+                <div className="mt-4 grid grid-cols-[2.5rem_1fr] gap-3 border-t border-[#7a563b]/35 pt-3">
                   <span className="text-xs tracking-[0.16em] text-[#7a563b]">
                     {room.number}
                   </span>
@@ -321,10 +261,10 @@ export default async function Home() {
                     <h3 className="text-xl font-medium sm:text-2xl">
                       {room.title}
                     </h3>
-                    <p className="mt-3 text-[15px] leading-6 text-[#6f7667]">
+                    <p className="mt-2 text-[15px] leading-6 text-[#6f7667]">
                       {room.description}
                     </p>
-                    <div className="mt-5 flex items-center justify-between gap-4">
+                    <div className="mt-4 flex items-center justify-between gap-4">
                       <p className="text-xl font-semibold text-[#163328]">
                         <span className="sr-only">Price: </span>
                         KWD {room.price}
@@ -349,15 +289,15 @@ export default async function Home() {
         aria-labelledby="cabinets-heading"
         className="px-5 py-24 sm:px-8 sm:py-32 lg:px-14 lg:py-40"
       >
-        <div className="mx-auto grid max-w-[1440px] gap-14 md:grid-cols-12 md:items-center lg:gap-20">
-          <div className="md:col-span-7">
+        <div className="mx-auto grid max-w-[1440px] gap-14 md:grid-cols-12 md:items-center lg:grid-cols-[1.35fr_1fr] lg:gap-20">
+          <div className="md:col-span-7 lg:col-span-1">
             <ImagePlaceholder
               label="coordinated wall bed cabinetry with shelves and wardrobes"
-              className="aspect-[5/4] w-full"
+              className="aspect-[4/3] w-full"
             />
           </div>
 
-          <div className="md:col-span-5 lg:pl-4">
+          <div className="md:col-span-5 lg:col-span-1 lg:pl-4">
             <p className="text-xs font-semibold tracking-[0.2em] text-[#7a563b] uppercase sm:text-sm">
               Cabinets and storage
             </p>
@@ -367,7 +307,7 @@ export default async function Home() {
             >
               Add Custom Storage.
             </h2>
-            <p className="mt-6 max-w-[450px] text-sm leading-6 text-[#6f7667] sm:text-base sm:leading-7">
+            <p className="mt-6 max-w-[450px] text-[15px] leading-6 text-[#6f7667] sm:text-[17px] sm:leading-7">
               Add matching side cabinets, shelves, and wardrobes to make the most out of your room.
             </p>
 
@@ -375,13 +315,13 @@ export default async function Home() {
               {cabinetDetails.map(([number, title, description]) => (
                 <article
                   key={number}
-                  className="grid grid-cols-[3rem_1fr] gap-4 border-b border-[#7a563b]/35 py-5 sm:grid-cols-[3.5rem_8rem_1fr]"
+                  className="grid grid-cols-[3rem_1fr] gap-4 border-b border-[#7a563b]/35 py-5 sm:grid-cols-[3.5rem_8.5rem_1fr]"
                 >
-                  <span className="text-xs tracking-[0.16em] text-[#8fa27f]">
+                  <span className="text-[0.8125rem] tracking-[0.16em] text-[#8fa27f]">
                     {number}
                   </span>
-                  <h3 className="text-sm font-medium">{title}</h3>
-                  <p className="col-start-2 text-sm leading-6 text-[#6f7667] sm:col-start-auto">
+                  <h3 className="text-[15px] font-medium">{title}</h3>
+                  <p className="col-start-2 text-[15px] leading-6 text-[#6f7667] sm:col-start-auto">
                     {description}
                   </p>
                 </article>
@@ -390,7 +330,7 @@ export default async function Home() {
 
             <button
               type="button"
-              className="mt-8 inline-flex min-h-10 items-center rounded-full bg-[#163328] px-5 py-2 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3"
+              className="mt-8 inline-flex min-h-11 items-center rounded-full bg-[#163328] px-6 py-2.5 text-[0.9375rem] font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-3"
             >
               Shop cabinetry
             </button>
@@ -498,52 +438,77 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-4 sm:px-8 lg:px-14">
-        <div className="relative mx-auto flex max-w-[1440px] items-center justify-between gap-3">
-          <a
-            href="#home"
-            aria-label="wallbeds.kw home"
-            className="flex w-fit items-center gap-2 text-[#f7f1e8]"
-          >
-            <Image
-              src={logoImage}
-              alt=""
-              width={20}
-              height={20}
-              className="h-5 w-5 brightness-0 invert"
-            />
-            <span className="text-sm font-semibold tracking-[-0.02em]">
-              wallbeds.kw
-            </span>
-          </a>
+      <footer className="border-t border-[#f7f1e8]/15 bg-[#163328] px-5 py-5 sm:px-8 lg:px-14">
+        <div className="mx-auto max-w-[1440px]">
+          <div className="flex items-center justify-between gap-4">
+            <a
+              href="#home"
+              aria-label="wallbeds.kw home"
+              className="flex w-fit shrink-0 items-center gap-2 text-[#f7f1e8]"
+            >
+              <Image
+                src={logoImage}
+                alt=""
+                width={18}
+                height={18}
+                className="h-[1.125rem] w-[1.125rem] brightness-0 invert"
+              />
+              <span className="text-sm font-semibold tracking-[-0.02em]">
+                wallbeds.kw
+              </span>
+            </a>
+
+            <nav
+              aria-label="Footer navigation"
+              className="hidden min-w-0 items-center justify-center gap-3 text-[0.8125rem] font-medium text-[#f7f1e8] lg:flex xl:gap-4 xl:text-sm"
+            >
+              {["Shop", "Our work", "Book a measurement"].map(
+                (label, index, labels) => (
+                  <span key={label} className="contents">
+                    <button
+                      type="button"
+                      className="whitespace-nowrap transition-colors hover:text-[#c8d6bf]"
+                    >
+                      {label}
+                    </button>
+                    {index < labels.length - 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-5 w-px shrink-0 bg-[#f7f1e8]/25"
+                      />
+                    ) : null}
+                  </span>
+                ),
+              )}
+            </nav>
+
+            <a
+              href="tel:+96596923300"
+              className="shrink-0 whitespace-nowrap text-[0.6875rem] font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4 sm:text-sm"
+            >
+              +965 9692 3300
+            </a>
+          </div>
 
           <nav
-            aria-label="Footer navigation"
-            className="hidden min-w-0 items-center justify-center gap-6 text-sm font-medium text-[#f7f1e8] sm:absolute sm:left-1/2 sm:flex sm:-translate-x-1/2"
+            aria-label="Mobile footer navigation"
+            className="mt-5 flex items-center justify-center gap-4 border-t border-[#f7f1e8]/15 pt-4 text-sm font-medium text-[#f7f1e8] lg:hidden"
           >
-            <button
-              type="button"
-              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
-            >
+            <button type="button" className="transition-colors hover:text-[#c8d6bf]">
               Shop
             </button>
-            <button
-              type="button"
-              className="cursor-pointer whitespace-nowrap underline decoration-[#8fa27f] decoration-2 underline-offset-4 transition-colors hover:text-[#c8d6bf]"
-            >
+            <span
+              aria-hidden="true"
+              className="h-5 w-px shrink-0 bg-[#f7f1e8]/25"
+            />
+            <button type="button" className="transition-colors hover:text-[#c8d6bf]">
               Book a measurement
             </button>
           </nav>
-
-          <a
-            href="tel:+96596923300"
-            className="justify-self-end whitespace-nowrap text-[0.6875rem] font-medium text-[#f7f1e8] underline decoration-[#8fa27f] decoration-2 underline-offset-4 sm:text-sm"
-          >
-            +965 9692 3300
-          </a>
         </div>
       </footer>
 
-    </main>
+      </main>
+    </>
   );
 }

@@ -34,18 +34,19 @@ export default function LifestyleScenes() {
 
   return (
     <section
+      id="lifestyle-scenes"
       aria-labelledby="lifestyle-scenes-heading"
       className="px-5 pt-8 pb-24 sm:px-8 sm:pt-12 sm:pb-32 lg:px-14 lg:pt-12 lg:pb-36"
     >
-      <div className="mx-auto grid max-w-[1440px] gap-10 md:grid-cols-12 md:items-stretch lg:gap-16">
+      <div className="mx-auto grid max-w-[1440px] gap-10 md:grid-cols-12 md:items-stretch lg:grid-cols-[8fr_5fr] lg:gap-16">
         <div
           id="lifestyle-scene-panel"
           role="tabpanel"
           aria-label={scene.imageLabel}
-          className="landing-image-placeholder aspect-[10/7] w-full md:col-span-7 lg:col-span-8"
+          className="landing-image-placeholder aspect-[4/3] w-full md:col-span-7 lg:col-span-1"
         />
 
-        <div className="flex flex-col md:col-span-5 lg:col-span-4">
+        <div className="flex flex-col md:col-span-5 lg:col-span-1">
           <h2
             id="lifestyle-scenes-heading"
             className="max-w-[560px] text-4xl leading-[1.06] font-medium text-balance sm:text-5xl lg:text-6xl"

@@ -119,7 +119,7 @@ export default function InstalledWorkCarousel() {
             type="button"
             className="order-2 inline-flex min-h-12 w-fit items-center rounded-full bg-[#163328] px-6 py-3 text-sm font-semibold text-[#f7f1e8] transition-colors hover:bg-[#2a4a3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#163328] focus-visible:ring-offset-4 focus-visible:ring-offset-[#b6c3ad] sm:order-1"
           >
-            View our gallery
+            See our work
           </button>
 
           <div className="order-1 flex w-full items-center justify-between gap-3 sm:order-2 sm:w-auto sm:justify-start">
