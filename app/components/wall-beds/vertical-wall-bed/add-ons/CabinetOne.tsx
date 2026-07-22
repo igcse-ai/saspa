@@ -36,11 +36,13 @@ const CABINET_LABEL_SCALE = [0.54, 0.18, 1] as const;
 export const CABINET_ONE_HEIGHT = 2.14;
 
 const DEFAULT_CABINET_COMPARTMENT_COUNT = 5;
+const STANDALONE_WARDROBE_HANGER_REFERENCE_HEIGHT = 2;
 export const HANGING_RAIL_DROP_FROM_CABINET_CEILING = 0.05;
 const HANGING_RAIL_TUBE_RADIUS = 0.007;
 const HANGING_RAIL_END_INSET = 0.045;
 const HANGING_RAIL_SIDE_INSET = 0.025;
 const HANGING_RAIL_BASE_RADIUS = 0.014;
+const WARDROBE_HANGING_RAIL_BASE_RADIUS = 0.022;
 const HANGING_RAIL_BASE_HEIGHT = 0.003;
 const WIDE_HANGER_X_OFFSET_RATIO = 0.225;
 const CLOTHES_HANGER_WIDTH_SCALE = 0.42 / 0.31;
@@ -379,53 +381,14 @@ function WardrobeHangingRail({
       HANGING_RAIL_TUBE_RADIUS -
       HANGING_RAIL_SIDE_INSET,
   );
-  const railCurve = useMemo(() => {
-    const curve = new THREE.CurvePath<THREE.Vector3>();
-    const endInset = Math.min(
-      HANGING_RAIL_END_INSET,
-      railHalfWidth * 0.3,
-    );
-    const leftTop = new THREE.Vector3(
-      -railHalfWidth,
-      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
-      0,
-    );
-    const leftRail = new THREE.Vector3(-railHalfWidth + endInset, 0, 0);
-    const rightRail = new THREE.Vector3(railHalfWidth - endInset, 0, 0);
-    const rightTop = new THREE.Vector3(
-      railHalfWidth,
-      HANGING_RAIL_DROP_FROM_CABINET_CEILING,
-      0,
-    );
-
-    curve.add(
-      new THREE.CubicBezierCurve3(
-        leftTop,
-        new THREE.Vector3(
-          -railHalfWidth,
-          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
-          0,
-        ),
-        new THREE.Vector3(-railHalfWidth + endInset * 0.32, 0, 0),
-        leftRail,
+  const railCurve = useMemo(
+    () =>
+      new THREE.LineCurve3(
+        new THREE.Vector3(-railHalfWidth, 0, 0),
+        new THREE.Vector3(railHalfWidth, 0, 0),
       ),
-    );
-    curve.add(new THREE.LineCurve3(leftRail, rightRail));
-    curve.add(
-      new THREE.CubicBezierCurve3(
-        rightRail,
-        new THREE.Vector3(railHalfWidth - endInset * 0.32, 0, 0),
-        new THREE.Vector3(
-          railHalfWidth,
-          HANGING_RAIL_DROP_FROM_CABINET_CEILING * 0.35,
-          0,
-        ),
-        rightTop,
-      ),
-    );
-
-    return curve;
-  }, [railHalfWidth]);
+    [railHalfWidth],
+  );
 
   return (
     <group position={position}>
@@ -451,17 +414,13 @@ function WardrobeHangingRail({
           key={`wardrobe-hanging-rail-base-${side}`}
           castShadow
           receiveShadow
-          position={[
-            side * railHalfWidth,
-            HANGING_RAIL_DROP_FROM_CABINET_CEILING -
-              HANGING_RAIL_BASE_HEIGHT / 2,
-            0,
-          ]}
+          position={[side * railHalfWidth, 0, 0]}
+          rotation={[0, 0, Math.PI / 2]}
         >
           <cylinderGeometry
             args={[
-              HANGING_RAIL_BASE_RADIUS,
-              HANGING_RAIL_BASE_RADIUS,
+              WARDROBE_HANGING_RAIL_BASE_RADIUS,
+              WARDROBE_HANGING_RAIL_BASE_RADIUS,
               HANGING_RAIL_BASE_HEIGHT,
               32,
             ]}
@@ -558,8 +517,17 @@ export function Cabinet({
             width * WIDE_HANGER_X_OFFSET_RATIO,
           ]
         : [0];
+  const hangerCabinetHeight =
+    standalone && (variant === "cabinet-2" || variant === "cabinet-3")
+      ? Math.min(
+          cabinetHeight,
+          STANDALONE_WARDROBE_HANGER_REFERENCE_HEIGHT,
+        )
+      : cabinetHeight;
   const hangerY =
-    interiorTop - HANGING_RAIL_DROP_FROM_CABINET_CEILING;
+    hangerCabinetHeight -
+    panelThickness -
+    HANGING_RAIL_DROP_FROM_CABINET_CEILING;
   const hangerBackZ = -cabinet.depth / 2 + backThickness;
   const hangerCenterZ =
     hangerBackZ + (cabinet.depth - backThickness) / 2;

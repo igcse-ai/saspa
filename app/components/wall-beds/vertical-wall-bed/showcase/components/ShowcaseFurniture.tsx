@@ -145,9 +145,13 @@ export function createCabinetAddOns(
               hasDoor={topCabinet.doorStyle === "full"}
               height={topCabinetHeight}
               horizontalSeparatorCount={
-                isHorizontalSingleStandard || isHorizontalBookshelf
-                  ? 2
-                  : undefined
+                isHorizontalBookshelf
+                  ? bed.size === "twin"
+                    ? 1
+                    : 2
+                  : isHorizontalSingleStandard
+                    ? 2
+                    : undefined
               }
               isOpen={areDoorsOpen}
               label={showNames && index === 0 ? topCabinet.name : undefined}
@@ -196,4 +200,3 @@ export function createCabinetAddOns(
 
   return [...sideCabinetAddOns, topCabinetAddOn];
 }
-

@@ -22,7 +22,6 @@ import {
   TOP_CORNER_CAMERA_MIN_BACK_OFFSET,
   TOP_CORNER_CAMERA_MIN_POLAR_ANGLE,
   type CameraBounds,
-  type WallBedSceneFocusWall,
   type WallBedSceneWall,
 } from "./scene-config";
 
@@ -129,39 +128,47 @@ function clampCameraToRoomBounds(
   orbitControls.object.lookAt(orbitControls.target);
 }
 
+function isCameraAtDefaultView(
+  position: THREE.Vector3,
+  target: THREE.Vector3,
+  defaultPosition: THREE.Vector3,
+  defaultTarget: THREE.Vector3,
+) {
+  const epsilonSquared = CAMERA_BOUNDARY_EPSILON ** 2;
+
+  return (
+    position.distanceToSquared(defaultPosition) <= epsilonSquared &&
+    target.distanceToSquared(defaultTarget) <= epsilonSquared
+  );
+}
+
 type CameraControlsProps = {
   cameraBounds: CameraBounds;
-  cameraDefaultDistanceRatio: number;
   cameraInitialPosition: readonly [number, number, number];
   cameraMaxDistance: number;
   cameraMinDistance: number;
   cameraTarget: readonly [number, number, number];
   cameraZoomResetKey: number;
   isTopCornerViewActive: boolean;
-  normalViewFocusWall: WallBedSceneFocusWall;
   topCornerCameraPosition: readonly [number, number, number];
   topCornerCameraTarget: readonly [number, number, number];
 };
 
 export function CameraControls({
   cameraBounds,
-  cameraDefaultDistanceRatio,
   cameraInitialPosition,
   cameraMaxDistance,
   cameraMinDistance,
   cameraTarget,
   cameraZoomResetKey,
   isTopCornerViewActive,
-  normalViewFocusWall,
   topCornerCameraPosition,
   topCornerCameraTarget,
 }: CameraControlsProps) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
-  const cameraDefaultDistanceRatioRef = useRef(cameraDefaultDistanceRatio);
   const cameraZoomResetKeyRef = useRef(cameraZoomResetKey);
   const isTopCornerViewActiveRef = useRef(isTopCornerViewActive);
-  const normalViewFocusWallRef = useRef(normalViewFocusWall);
   const transitionProgress = useRef(1);
   const transitionStartPosition = useRef(
     new THREE.Vector3(...cameraInitialPosition),
@@ -341,19 +348,31 @@ export function CameraControls({
     const nextNormalViewTarget = new THREE.Vector3(...cameraTarget);
     const shouldPreserveDistanceForZoomReset =
       cameraZoomResetKeyRef.current !== cameraZoomResetKey;
-    const hasNormalViewFocusChanged =
-      normalViewFocusWallRef.current !== normalViewFocusWall;
-    const hasCameraDefaultDistanceRatioChanged =
-      cameraDefaultDistanceRatioRef.current !== cameraDefaultDistanceRatio;
     const hasNormalViewChanged =
       !normalView.position.equals(nextNormalViewPosition) ||
       !normalView.target.equals(nextNormalViewTarget);
     const hasTopCornerViewChanged =
       !topCornerView.position.equals(nextTopCornerCameraPosition) ||
       !topCornerView.target.equals(nextTopCornerCameraTarget);
+    const isTransitionActive = transitionProgress.current < 1;
+    const currentViewPosition = isTransitionActive
+      ? transitionEndPosition.current
+      : camera.position;
+    const currentViewTarget = isTransitionActive
+      ? transitionEndTarget.current
+      : orbitControls?.target;
+    const currentDefaultView = isTopCornerViewActiveRef.current
+      ? topCornerView
+      : normalView;
+    const isInDefaultView =
+      currentViewTarget !== undefined &&
+      isCameraAtDefaultView(
+        currentViewPosition,
+        currentViewTarget,
+        currentDefaultView.position,
+        currentDefaultView.target,
+      );
 
-    normalViewFocusWallRef.current = normalViewFocusWall;
-    cameraDefaultDistanceRatioRef.current = cameraDefaultDistanceRatio;
     normalView.position.copy(nextNormalViewPosition);
     normalView.target.copy(nextNormalViewTarget);
     normalView.minDistance = cameraMinDistance;
@@ -367,15 +386,21 @@ export function CameraControls({
       return;
     }
 
-    if (transitionProgress.current < 1) {
-      if (isTopCornerViewActiveRef.current && hasTopCornerViewChanged) {
+    if (isTransitionActive) {
+      if (
+        isInDefaultView &&
+        isTopCornerViewActiveRef.current &&
+        hasTopCornerViewChanged
+      ) {
         transitionEndPosition.current.copy(topCornerView.position);
         transitionEndTarget.current.copy(topCornerView.target);
       } else if (
+        isInDefaultView &&
         !isTopCornerViewActiveRef.current &&
         hasNormalViewChanged
       ) {
-        startViewTransition(normalView.position, normalView.target);
+        transitionEndPosition.current.copy(normalView.position);
+        transitionEndTarget.current.copy(normalView.target);
       }
 
       return;
@@ -393,7 +418,7 @@ export function CameraControls({
       orbitControls.target.copy(topCornerView.target);
       updateTopCornerControlBoundaryAngles(orbitControls);
 
-      if (hasTopCornerViewChanged) {
+      if (hasTopCornerViewChanged && isInDefaultView) {
         startViewTransition(topCornerView.position, topCornerView.target);
       } else if (isCameraOutsideBounds(camera.position, cameraBounds)) {
         startViewTransition(
@@ -419,10 +444,7 @@ export function CameraControls({
       orbitControls.target.copy(normalView.target);
       updateControlBoundaryAngles(orbitControls);
 
-      if (
-        hasNormalViewFocusChanged ||
-        hasCameraDefaultDistanceRatioChanged
-      ) {
+      if (hasNormalViewChanged && isInDefaultView) {
         startViewTransition(normalView.position, normalView.target);
       }
     }
@@ -432,13 +454,11 @@ export function CameraControls({
   }, [
     camera,
     cameraBounds,
-    cameraDefaultDistanceRatio,
     cameraInitialPosition,
     cameraMaxDistance,
     cameraMinDistance,
     cameraTarget,
     cameraZoomResetKey,
-    normalViewFocusWall,
     startViewTransition,
     topCornerCameraMaxDistance,
     topCornerCameraMinDistance,
@@ -470,6 +490,18 @@ export function CameraControls({
     const endPosition = isTransitionActive
       ? transitionEndPosition.current
       : camera.position;
+
+    if (
+      !isCameraAtDefaultView(
+        endPosition,
+        endTarget,
+        defaultView.position,
+        defaultView.target,
+      )
+    ) {
+      return;
+    }
+
     const endOffset = endPosition.clone().sub(endTarget);
 
     if (endOffset.lengthSq() <= CAMERA_BOUNDARY_EPSILON ** 2) {

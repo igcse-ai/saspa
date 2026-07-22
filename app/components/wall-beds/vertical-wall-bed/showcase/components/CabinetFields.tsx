@@ -415,6 +415,10 @@ export function OverbedOptionIcon({
     isStandard && bed.orientation === "horizontal" && bed.size === "single";
   const isHorizontalTwinStandard =
     isStandard && bed.orientation === "horizontal" && bed.size === "twin";
+  const isHorizontalTwinBookshelf =
+    type === "bookshelf-overbed" &&
+    bed.orientation === "horizontal" &&
+    bed.size === "twin";
   const standardColumnCount =
     bed.orientation === "vertical"
       ? bed.size === "queen"
@@ -469,7 +473,7 @@ export function OverbedOptionIcon({
       {type === "bookshelf-overbed" ? (
         <>
           {verticalDividers(3)}
-          {horizontalDividers(3)}
+          {horizontalDividers(isHorizontalTwinBookshelf ? 2 : 3)}
         </>
       ) : isStandard ? (
         <>
@@ -525,4 +529,3 @@ export function OverbedOptionIcon({
     </svg>
   );
 }
-

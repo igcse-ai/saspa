@@ -148,14 +148,12 @@ export function WallBedScene({
         >
           <CameraControls
             cameraBounds={cameraBounds}
-            cameraDefaultDistanceRatio={cameraDefaultDistanceRatio}
             cameraInitialPosition={cameraInitialPosition}
             cameraMaxDistance={roomLayout.cameraMaxDistance}
             cameraMinDistance={roomLayout.cameraMinDistance}
             cameraTarget={roomLayout.cameraTarget}
             cameraZoomResetKey={cameraZoomResetKey}
             isTopCornerViewActive={isTopCornerViewActive}
-            normalViewFocusWall={normalViewFocusWall}
             topCornerCameraPosition={roomLayout.topCornerCameraPosition}
             topCornerCameraTarget={roomLayout.topCornerCameraTarget}
           />

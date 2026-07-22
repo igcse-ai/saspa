@@ -76,6 +76,31 @@ export function useViewerFitBounds({
   const wallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
               const fitBeds =
                 beds.length > 0 ? beds : [createDefaultBed(1, 0, "single")];
+              const usesStandaloneCabinetFraming =
+                beds.length > 0 &&
+                beds.every((bed) => Boolean(bed.standaloneCabinet));
+              const defaultWallBedCameraReference = createDefaultBed(
+                0,
+                0,
+                "single",
+              );
+              const defaultWallBedReferenceDimensions = getBedDimensions(
+                defaultWallBedCameraReference,
+              );
+              const defaultWallBedReferenceWidth = usesStandaloneCabinetFraming
+                ? getBedInterval(defaultWallBedCameraReference).width
+                : 0;
+              const defaultWallBedReferenceForegroundZ =
+                usesStandaloneCabinetFraming
+                  ? getOpenBedForegroundZ(
+                      defaultWallBedReferenceDimensions,
+                      getWallBedZ(defaultWallBedReferenceDimensions),
+                    )
+                  : WALL_BED_SCENE_LAYOUT.wallSurfaceZ;
+              const defaultWallBedReferenceMaxY = usesStandaloneCabinetFraming
+                ? WALL_BED_SCENE_LAYOUT.contentYOffset +
+                  getBedAssemblyHeight(defaultWallBedCameraReference)
+                : Number.NEGATIVE_INFINITY;
               const hasSideWallBeds = fitBeds.some((bed) => bed.wallId !== "wall-a");
               const occupiedWallCount = [
                 occupiedWalls.wallA,
@@ -107,15 +132,24 @@ export function useViewerFitBounds({
                       safeRoomDimensions.depth,
                       wallAVisualWidth,
                     )
-                  : wallAVisualWidth;
+                  : Math.max(
+                      wallAVisualWidth,
+                      defaultWallBedReferenceWidth,
+                    );
               const wallAForegroundZ =
-                wallAFitBeds.length > 0
-                  ? Math.max(...wallAFitBeds.map((bed) => {
-                      const dimensions = getBedDimensions(bed);
+                Math.max(
+                  wallAFitBeds.length > 0
+                    ? Math.max(...wallAFitBeds.map((bed) => {
+                        const dimensions = getBedDimensions(bed);
 
-                      return getOpenBedForegroundZ(dimensions, getWallBedZ(dimensions));
-                    }))
-                  : WALL_BED_SCENE_LAYOUT.wallSurfaceZ;
+                        return getOpenBedForegroundZ(
+                          dimensions,
+                          getWallBedZ(dimensions),
+                        );
+                      }))
+                    : WALL_BED_SCENE_LAYOUT.wallSurfaceZ,
+                  defaultWallBedReferenceForegroundZ,
+                );
               const foregroundZ = Math.max(
                 wallAForegroundZ,
                 hasSideWallBeds
@@ -128,6 +162,7 @@ export function useViewerFitBounds({
                     WALL_BED_SCENE_LAYOUT.contentYOffset +
                     getBedAssemblyHeight(bed),
                 ),
+                defaultWallBedReferenceMaxY,
               );
 
               return {
@@ -149,5 +184,4 @@ export function useViewerFitBounds({
 
   return { occupiedWalls, wallBedFitBounds };
 }
-
 

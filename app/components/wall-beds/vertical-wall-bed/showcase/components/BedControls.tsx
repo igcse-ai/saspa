@@ -575,7 +575,7 @@ export function BedControls({
         }
       }}
     >
-      {canAddBed ? "Add bed" : "Insufficient space"}
+      {canAddBed ? "Add wall bed" : "Insufficient space"}
     </button>
   );
 

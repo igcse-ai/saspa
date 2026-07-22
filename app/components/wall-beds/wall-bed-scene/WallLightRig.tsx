@@ -220,13 +220,16 @@ export function WallLightRig({
   roomHalfWidth,
   roomHeight,
 }: WallLightRigProps) {
+  const resolvedPrimaryLightWall =
+    primaryLightWall ?? lightWalls[0] ?? "wall-a";
+
   return (
     <>
       {lightWalls.map((wall) =>
         wall === "wall-a" ? (
           <WallALightRig
             key={wall}
-            hasCenteredLights={wall === primaryLightWall}
+            hasCenteredLights={wall === resolvedPrimaryLightWall}
             roomCenterZ={roomCenterZ}
             roomHalfWidth={roomHalfWidth}
             roomHeight={roomHeight}
@@ -234,7 +237,7 @@ export function WallLightRig({
         ) : (
           <SideWallLightRig
             key={wall}
-            hasCenteredLights={wall === primaryLightWall}
+            hasCenteredLights={wall === resolvedPrimaryLightWall}
             roomCenterZ={roomCenterZ}
             roomHalfWidth={roomHalfWidth}
             roomHeight={roomHeight}
