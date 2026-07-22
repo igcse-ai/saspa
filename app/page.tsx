@@ -91,23 +91,26 @@ const roomConfigurations = [
   {
     number: "01",
     title: "Vertical",
-    description: "A full bed that folds upward.",
     price: 225,
     label: "vertical wall bed shown closed and open",
   },
   {
     number: "02",
     title: "Horizontal",
-    description: "Suited to wider walls and compact rooms.",
     price: 225,
     label: "horizontal wall bed shown closed and open",
   },
   {
     number: "03",
     title: "Simple",
-    description: "A more affordable, lighter design.",
     price: 70,
     label: "simple wall bed shown closed and open",
+  },
+  {
+    number: "04",
+    title: "Bunk",
+    price: 225,
+    label: "bunk wall bed shown closed and open",
   },
 ];
 
@@ -126,7 +129,7 @@ const faqItems = [
   {
     question: "Which wall bed style should I choose?",
     answer:
-      "Vertical beds suit rooms with more wall height, horizontal beds work well across wider walls, and our Simple style offers a lighter, more affordable option.",
+      "Vertical beds suit rooms with more wall height, horizontal beds work well across wider walls, our Simple style offers a lighter, more affordable option, and Bunk provides two sleeping levels in one unit.",
   },
   {
     question: "Can I add cabinets and storage?",
@@ -242,7 +245,7 @@ export default async function Home() {
             Our Wall Bed Styles.
           </h2>
 
-          <div className="mt-10 grid gap-x-7 gap-y-9 sm:mt-14 md:grid-cols-3 lg:gap-x-8">
+          <div className="mt-10 grid gap-x-7 gap-y-9 sm:mt-14 sm:grid-cols-2 xl:grid-cols-4 xl:gap-x-8">
             {roomConfigurations.map((room) => (
               <article
                 key={room.number}
@@ -251,7 +254,7 @@ export default async function Home() {
               >
                 <ImagePlaceholder
                   label={room.label}
-                  className="aspect-[4/3] w-full"
+                  className="aspect-square w-full"
                 />
                 <div className="mt-4 grid grid-cols-[2.5rem_1fr] gap-3 border-t border-[#7a563b]/35 pt-3">
                   <span className="text-xs tracking-[0.16em] text-[#7a563b]">
@@ -261,9 +264,6 @@ export default async function Home() {
                     <h3 className="text-xl font-medium sm:text-2xl">
                       {room.title}
                     </h3>
-                    <p className="mt-2 text-[15px] leading-6 text-[#6f7667]">
-                      {room.description}
-                    </p>
                     <div className="mt-4 flex items-center justify-between gap-4">
                       <p className="text-xl font-semibold text-[#163328]">
                         <span className="sr-only">Price: </span>
