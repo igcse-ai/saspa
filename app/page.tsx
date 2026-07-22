@@ -115,9 +115,9 @@ const roomConfigurations = [
 ];
 
 const cabinetDetails = [
-  ["01", "Wardrobes", "Storage space for clothes."],
-  ["02", "Shelves", "Storage space for books and objects."],
-  ["03", "Upper cabinets", "Storage space above the bed."],
+  ["01", "Wardrobes", "Storage for clothes."],
+  ["02", "Shelves", "Storage for books and objects."],
+  ["03", "Upper cabinets", "Storage above the bed."],
 ];
 
 const faqItems = [
