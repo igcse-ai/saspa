@@ -112,9 +112,10 @@ export default function SiteHeader() {
     const collapseBoundary = document.getElementById("lifestyle-scenes");
 
     if (!collapseBoundary) return;
+    const boundary = collapseBoundary;
 
     function updateHeaderVisibility() {
-      const shouldCollapse = window.scrollY + 100 >= collapseBoundary.offsetTop;
+      const shouldCollapse = window.scrollY + 100 >= boundary.offsetTop;
 
       setHeaderCollapsed(shouldCollapse);
       if (shouldCollapse) setShopMenuOpen(false);
