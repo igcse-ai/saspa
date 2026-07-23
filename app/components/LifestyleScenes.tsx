@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 const scenes = [
@@ -28,9 +29,14 @@ const scenes = [
   },
 ];
 
-export default function LifestyleScenes() {
+export default function LifestyleScenes({
+  imageSrcs,
+}: {
+  imageSrcs: Array<string | null>;
+}) {
   const [activeScene, setActiveScene] = useState(0);
   const scene = scenes[activeScene];
+  const imageSrc = imageSrcs[activeScene] ?? null;
 
   return (
     <section
@@ -44,7 +50,17 @@ export default function LifestyleScenes() {
           role="tabpanel"
           aria-label={scene.imageLabel}
           className="landing-image-placeholder aspect-[4/3] w-full min-[60rem]:aspect-square wide-desktop-landscape:aspect-[4/3]"
-        />
+        >
+          {imageSrc ? (
+            <Image
+              src={imageSrc}
+              alt={scene.imageLabel}
+              fill
+              sizes="(max-width: 959px) calc(100vw - 2.5rem), (max-width: 1279px) 52vw, 62vw"
+              className="object-cover"
+            />
+          ) : null}
+        </div>
 
         <div className="flex flex-col">
           <h2

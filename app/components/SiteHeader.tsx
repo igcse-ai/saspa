@@ -71,17 +71,37 @@ function KuwaitFlag() {
   );
 }
 
-function ShopPreview({ title }: { title: string }) {
+function ShopPreview({
+  imageSrc,
+  title,
+}: {
+  imageSrc: string | null;
+  title: string;
+}) {
   return (
     <div
       role="img"
-      aria-label={`Image placeholder for ${title}`}
-      className="aspect-[4/3] w-full rounded-lg border border-[#163328]/10 bg-white shadow-[inset_0_0_0_1px_rgba(22,51,40,0.02)]"
-    />
+      aria-label={imageSrc ? title : `Image placeholder for ${title}`}
+      className="relative aspect-[4/3] w-full overflow-hidden rounded-none border-0 bg-white shadow-none"
+    >
+      {imageSrc ? (
+        <Image
+          src={imageSrc}
+          alt={title}
+          fill
+          sizes="(max-width: 639px) 30vw, 18rem"
+          className="object-cover"
+        />
+      ) : null}
+    </div>
   );
 }
 
-export default function SiteHeader() {
+export default function SiteHeader({
+  shopPreviewImageSrcs,
+}: {
+  shopPreviewImageSrcs: Array<string | null>;
+}) {
   const [shopMenuOpen, setShopMenuOpen] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const shopMenuRef = useRef<HTMLDivElement>(null);
@@ -220,13 +240,16 @@ export default function SiteHeader() {
                 </div>
 
                 <div className="grid grid-cols-3 divide-x divide-[#163328]/12 px-1 py-3 sm:px-3 sm:py-5 xl:px-5 xl:py-6">
-                  {shopGroups.map((group) => (
+                  {shopGroups.map((group, index) => (
                     <article
                       key={group.title}
                       className="min-w-0 px-2 sm:px-4 xl:px-5"
                     >
                       <button type="button" className="w-full text-left">
-                        <ShopPreview title={group.title} />
+                        <ShopPreview
+                          title={group.title}
+                          imageSrc={shopPreviewImageSrcs[index] ?? null}
+                        />
                         <div className="mt-2 flex items-center justify-between gap-1 sm:mt-4 sm:gap-4">
                           <p className="min-w-0 text-[0.7rem] font-semibold tracking-[-0.02em] sm:text-xl xl:text-2xl">
                             {group.title}

@@ -8,7 +8,7 @@ import InstalledWorkCarousel from "./components/InstalledWorkCarousel";
 import LifestyleScenes from "./components/LifestyleScenes";
 import SiteHeader from "./components/SiteHeader";
 
-const LANDING_IMAGE_DIR = "landing-hero";
+const LANDING_IMAGE_ROOT = "landing-page";
 const LANDING_IMAGE_EXTENSIONS = new Set([
   ".avif",
   ".jpg",
@@ -17,8 +17,13 @@ const LANDING_IMAGE_EXTENSIONS = new Set([
   ".webp",
 ]);
 
-function getLandingImageSrc() {
-  const imageDirectory = join(process.cwd(), "public", LANDING_IMAGE_DIR);
+function getLandingImageSrc(...directorySegments: string[]) {
+  const imageDirectory = join(
+    process.cwd(),
+    "public",
+    LANDING_IMAGE_ROOT,
+    ...directorySegments,
+  );
 
   if (!existsSync(imageDirectory)) {
     return null;
@@ -30,27 +35,32 @@ function getLandingImageSrc() {
     )
     .sort((a, b) => a.localeCompare(b))[0];
 
-  return imageFile ? `/${LANDING_IMAGE_DIR}/${imageFile}` : null;
+  return imageFile
+    ? `/${[LANDING_IMAGE_ROOT, ...directorySegments, imageFile].join("/")}`
+    : null;
 }
 
 function LandingImage({
+  alt,
   className,
   imageSrc,
   sizes,
 }: {
+  alt: string;
   className: string;
   imageSrc: string | null;
   sizes: string;
 }) {
   return (
     <div
-      aria-label="Reserved space for a horizontal product detail"
-      className={`overflow-hidden rounded-md bg-white ${className}`}
+      role={imageSrc ? undefined : "img"}
+      aria-label={imageSrc ? undefined : `Image placeholder: ${alt}`}
+      className={`landing-image-placeholder ${className}`}
     >
       {imageSrc ? (
         <Image
           src={imageSrc}
-          alt="wallbeds.kw wall bed detail"
+          alt={alt}
           fill
           sizes={sizes}
           className="object-cover"
@@ -60,58 +70,62 @@ function LandingImage({
   );
 }
 
-function ImagePlaceholder({
-  className = "",
-  label,
-}: {
-  className?: string;
-  label: string;
-}) {
-  return (
-    <div
-      role="img"
-      aria-label={`Image placeholder: ${label}`}
-      className={`landing-image-placeholder ${className}`}
-    />
-  );
-}
-
-const proofPoints = [
-  {
-    value: "13 years",
-    detail: "of wall bed experience",
-  },
-  {
-    value: "300+",
-    detail: "wall beds installed across Kuwait",
-  },
-];
-
 const roomConfigurations = [
   {
     number: "01",
     title: "Vertical",
     price: 225,
     label: "vertical wall bed shown closed and open",
+    imageFolder: "01-vertical-wall-bed",
   },
   {
     number: "02",
     title: "Horizontal",
     price: 225,
     label: "horizontal wall bed shown closed and open",
+    imageFolder: "02-horizontal-wall-bed",
   },
   {
     number: "03",
     title: "Simple",
     price: 70,
     label: "simple wall bed shown closed and open",
+    imageFolder: "03-simple-wall-bed",
   },
   {
     number: "04",
     title: "Bunk",
     price: 225,
     label: "bunk wall bed shown closed and open",
+    imageFolder: "04-bunk-wall-bed",
   },
+];
+
+const lifestyleSceneImageFolders = [
+  "01-home-gym",
+  "02-gathering-space",
+  "03-movie-night",
+  "04-walk-in-wardrobe",
+  "05-staff-room",
+];
+
+const installationImageFolders = [
+  "01-master-bedroom-queen-vertical-two-shelves",
+  "02-kids-bedroom-twin-horizontal-upper-cabinet",
+  "03-staff-bedroom-horizontal-simple-shelf",
+  "04-guest-bedroom-queen-vertical-twin-horizontal-upper-cabinet",
+  "05-staff-bedroom-single-horizontal-wardrobe",
+  "06-spare-bedroom-twin-vertical-two-wardrobes",
+  "07-master-bedroom-queen-horizontal-upper-cabinet-wardrobe",
+  "08-spare-bedroom-vertical-simple-three-shelves",
+  "09-kids-bedroom-two-twin-horizontal-shared-wardrobe",
+  "10-guest-bedroom-single-vertical-wardrobe-shelf",
+];
+
+const shopMenuImageFolders = [
+  "01-wall-beds",
+  "02-cabinetry",
+  "03-mattresses",
 ];
 
 const cabinetDetails = [
@@ -164,11 +178,20 @@ const faqItems = [
 
 export default async function Home() {
   await connection();
-  const landingImageSrc = getLandingImageSrc();
+  const landingImageSrc = getLandingImageSrc("hero-wall-bed-detail");
+  const lifestyleSceneImageSrcs = lifestyleSceneImageFolders.map((folder) =>
+    getLandingImageSrc("lifestyle-scenes", folder),
+  );
+  const installationImageSrcs = installationImageFolders.map((folder) =>
+    getLandingImageSrc("recent-installations", folder),
+  );
+  const shopMenuImageSrcs = shopMenuImageFolders.map((folder) =>
+    getLandingImageSrc("shop-menu-previews", folder),
+  );
 
   return (
     <>
-      <SiteHeader />
+      <SiteHeader shopPreviewImageSrcs={shopMenuImageSrcs} />
 
       <main className="relative flex-1 bg-background text-[#163328]">
       <section
@@ -190,18 +213,14 @@ export default async function Home() {
               </div>
 
               <div className="order-3 w-full max-w-[440px] min-[60rem]:mt-8 wide-desktop-landscape:mt-9">
-                <div className="grid grid-cols-2 gap-6">
-                  {proofPoints.map((point) => (
-                    <article key={point.value}>
-                      <p className="text-xl leading-none font-semibold text-[#163328] sm:text-2xl">
-                        {point.value}
-                      </p>
-                      <p className="mt-2 max-w-[11rem] text-xs leading-5 text-[#6f7667] sm:text-sm">
-                        {point.detail}
-                      </p>
-                    </article>
-                  ))}
-                </div>
+                <article>
+                  <p className="text-xl leading-none font-semibold text-[#163328] sm:text-2xl">
+                    13 years
+                  </p>
+                  <p className="mt-2 max-w-[11rem] text-xs leading-5 text-[#6f7667] sm:text-sm">
+                    of wall bed experience
+                  </p>
+                </article>
 
                 <button
                   type="button"
@@ -214,6 +233,7 @@ export default async function Home() {
 
             <div className="order-2 w-full max-w-[34rem] justify-self-center min-[60rem]:order-none min-[60rem]:col-start-2 min-[60rem]:row-start-1 min-[60rem]:max-w-[40rem] min-[60rem]:justify-self-end wide-desktop-landscape:max-w-[44rem]">
               <LandingImage
+                alt="wallbeds.kw wall bed detail"
                 imageSrc={landingImageSrc}
                 sizes="(max-width: 959px) min(100vw - 2.5rem, 544px), (max-width: 1279px) 48vw, 704px"
                 className="relative aspect-[4/3] w-full"
@@ -227,7 +247,7 @@ export default async function Home() {
         <div className="mx-auto max-w-[1440px] border-t border-[#7a563b]/35" />
       </div>
 
-      <LifestyleScenes />
+      <LifestyleScenes imageSrcs={lifestyleSceneImageSrcs} />
 
       <section
         id="possibilities"
@@ -252,8 +272,13 @@ export default async function Home() {
                 id={`${room.title.toLowerCase()}-wall-beds`}
                 className="scroll-mt-28"
               >
-                <ImagePlaceholder
-                  label={room.label}
+                <LandingImage
+                  alt={room.label}
+                  imageSrc={getLandingImageSrc(
+                    "wall-bed-styles",
+                    room.imageFolder,
+                  )}
+                  sizes="(max-width: 735px) calc(100vw - 2.5rem), (max-width: 991px) 45vw, (max-width: 1279px) 30vw, 22vw"
                   className="aspect-square w-full"
                 />
                 <div className="mt-4 grid grid-cols-[2.5rem_1fr] gap-3 border-t border-[#7a563b]/35 pt-3">
@@ -291,8 +316,10 @@ export default async function Home() {
       >
         <div className="mx-auto grid max-w-[1440px] gap-10 sm:gap-12 min-[60rem]:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] min-[60rem]:items-center wide-desktop-landscape:grid-cols-[1.35fr_1fr] wide-desktop-landscape:gap-20">
           <div>
-            <ImagePlaceholder
-              label="coordinated wall bed cabinetry with shelves and wardrobes"
+            <LandingImage
+              alt="coordinated wall bed cabinetry with shelves and wardrobes"
+              imageSrc={getLandingImageSrc("cabinetry-feature")}
+              sizes="(max-width: 959px) calc(100vw - 2.5rem), 58vw"
               className="aspect-[4/3] w-full min-[60rem]:aspect-square wide-desktop-landscape:aspect-[4/3]"
             />
           </div>
@@ -343,7 +370,7 @@ export default async function Home() {
         aria-labelledby="gallery-heading"
         className="bg-[#b6c3ad] px-5 py-20 text-[#163328] sm:px-8 sm:py-24 lg:px-10 lg:py-28 wide-desktop-landscape:px-14 wide-desktop-landscape:py-40"
       >
-        <InstalledWorkCarousel />
+        <InstalledWorkCarousel imageSrcs={installationImageSrcs} />
       </section>
 
       <section

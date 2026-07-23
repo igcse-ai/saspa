@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 const projects = [
@@ -69,9 +70,14 @@ function slideNumber(index: number) {
   return String(index + 1).padStart(2, "0");
 }
 
-export default function InstalledWorkCarousel() {
+export default function InstalledWorkCarousel({
+  imageSrcs,
+}: {
+  imageSrcs: Array<string | null>;
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const project = projects[activeIndex];
+  const imageSrc = imageSrcs[activeIndex] ?? null;
 
   function showProject(index: number) {
     setActiveIndex(Math.min(Math.max(index, 0), projects.length - 1));
@@ -84,7 +90,17 @@ export default function InstalledWorkCarousel() {
         role="tabpanel"
         aria-label={project.label}
         className="landing-image-placeholder aspect-[4/3] w-full min-[60rem]:aspect-square wide-desktop-landscape:aspect-[4/3]"
-      />
+      >
+        {imageSrc ? (
+          <Image
+            src={imageSrc}
+            alt={project.label}
+            fill
+            sizes="(max-width: 959px) calc(100vw - 2.5rem), (max-width: 1279px) 52vw, 56vw"
+            className="object-cover"
+          />
+        ) : null}
+      </div>
 
       <div className="flex flex-col">
         <p className="text-xs font-semibold tracking-[0.2em] text-[#415a4e] uppercase sm:text-sm">
