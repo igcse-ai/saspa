@@ -83,8 +83,8 @@ export const CAMERA_WALL_FIT_PADDING =
 export const CAMERA_MIN_DISTANCE_RATIO =
   CAMERA_MIN_DISTANCE / CAMERA_MAX_DISTANCE;
 export const MOBILE_CAMERA_MEDIA_QUERY =
-  "(max-width: 63.999rem), (orientation: portrait)";
-export const MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO = 0.88;
+  "(max-width: 55.999rem), (orientation: portrait)";
+export const MOBILE_CAMERA_MAX_DISTANCE_RATIO = 1.15;
 export const MOBILE_NAME_LABEL_SCALE_MULTIPLIER = 1.18;
 export const ROOM_COLORS = {
   wall: "#ddd8d0",

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { WALL_BED_SCENE_LAYOUT, type WallBedRoomDimensions, type WallBedSceneFitBounds } from "../../../WallBedScene";
 import { useVerticalWallBedControls } from "../../use-vertical-wall-bed";
-import { MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT, OPEN_BED_CAMERA_VERTICAL_CLEARANCE } from "../domain/constants";
+import { OPEN_BED_CAMERA_VERTICAL_CLEARANCE } from "../domain/constants";
 import { getBedAssemblyHeight, getBedDimensions, getBedInterval, getOpenBedForegroundZ, getWallBedZ } from "../domain/geometry";
 import { createDefaultBed } from "../domain/model";
 import type { WallBedConfig } from "../domain/types";
@@ -18,10 +18,6 @@ export function useViewerState(beds: WallBedConfig[]) {
   const [showNames, setShowNames] = useState(true);
 
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
-
-  const [mobileCanvasHeightPercent, setMobileCanvasHeightPercent] = useState(
-              MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT,
-            );
 
   const hasCabinetDoors = useMemo(
               () =>
@@ -42,12 +38,10 @@ export function useViewerState(beds: WallBedConfig[]) {
     hasCabinetDoors,
     isOpen,
     isTopCornerViewActive,
-    mobileCanvasHeightPercent,
     open,
     setAreCabinetDoorsOpen,
     setCameraZoomResetKey,
     setIsTopCornerViewActive,
-    setMobileCanvasHeightPercent,
     setShowMeasurements,
     setShowNames,
     showMeasurements,
@@ -64,6 +58,18 @@ export function useViewerFitBounds({
   beds,
   roomDimensions: safeRoomDimensions,
 }: ViewerFitBoundsOptions) {
+  // Mobile framing uses the same bed reference before and after furniture is
+  // added, so changing the tray's contents cannot change its default zoom.
+  const mobileWallBedFitBounds = useMemo<WallBedSceneFitBounds>(() => {
+    const reference = createDefaultBed(0, 0, "single");
+    const dimensions = getBedDimensions(reference);
+    return {
+      foregroundZ: getOpenBedForegroundZ(dimensions, getWallBedZ(dimensions)),
+      maxY: WALL_BED_SCENE_LAYOUT.contentYOffset + getBedAssemblyHeight(reference),
+      minY: WALL_BED_SCENE_LAYOUT.floorWorldY - OPEN_BED_CAMERA_VERTICAL_CLEARANCE,
+      width: getBedInterval(reference).width,
+    };
+  }, []);
   const occupiedWalls = useMemo(
               () => ({
                 wallA: beds.some((bed) => bed.wallId === "wall-a"),
@@ -182,6 +188,6 @@ export function useViewerFitBounds({
               safeRoomDimensions.width,
             ]);
 
-  return { occupiedWalls, wallBedFitBounds };
+  return { mobileWallBedFitBounds, occupiedWalls, wallBedFitBounds };
 }
 

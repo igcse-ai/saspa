@@ -1,8 +1,9 @@
 import { type BedOrientation, type BedSizeAvailabilityByOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type OverbedSwapAvailability, type SideCabinetHeight, type SideCabinetPlacement, type SideCabinetPlacementAvailability, type SimpleBedSizeAvailability, type WallAvailability, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
 import { type HorizontalOverbedCabinetType, type SimpleWallBedSize, type VerticalWallBedSize } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import type { CollapseControlProps } from "./CollapsibleControls";
 
-export type BedControlCardProps = {
+export type BedControlCardProps = CollapseControlProps & {
   bed: WallBedConfig;
   bedTextures: BedTextureOption[];
   cabinetPlacementAvailabilityByCabinetId: ReadonlyMap<

@@ -174,7 +174,7 @@ export function AdaptiveRoomDimensionInput({
       <input
         ref={inputRef}
         className="h-6 min-w-0 border-0 bg-transparent p-0 text-center font-sans font-semibold leading-none text-[#30483b] outline-none placeholder:text-[#98a491] sm:h-[1.65rem] desktop-landscape:h-7"
-        inputMode="text"
+        inputMode="decimal"
         size={1}
         type="text"
         value={value}
@@ -222,7 +222,7 @@ export function RoomDimensionControls({
       role="group"
       aria-label="Room measurements in centimeters"
     >
-      <div className="ml-auto grid w-[90%] min-w-0 grid-cols-3 items-start gap-x-1 sm:gap-x-1.5">
+      <div className="grid w-full min-w-0 grid-cols-3 items-start gap-3 sm:gap-4">
         {ROOM_DIMENSION_FIELDS.map((field) => {
           const fieldValidation = validation[field.id];
           const isInvalid =
@@ -237,14 +237,9 @@ export function RoomDimensionControls({
               }`}
             >
               <span className={ROOM_DIMENSION_LABEL_CLASS}>
-                <span className="desktop-landscape:hidden">
-                  {field.mobileLabel}
-                </span>
-                <span className="hidden desktop-landscape:inline">
-                  {field.label}
-                </span>
+                {field.label}
               </span>
-              <span className="row-start-2 inline-flex h-10 w-full max-w-[5.25rem] min-w-0 items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-1.5 sm:h-11 sm:px-2">
+              <span data-setting-field className="row-start-2 inline-flex h-11 w-full min-w-0 items-center justify-center rounded-full bg-[#fdfcf8] px-2">
                 <AdaptiveRoomDimensionInput
                   value={inputValues[field.id]}
                   ariaLabel={`${field.label} in centimeters`}

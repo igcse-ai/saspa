@@ -26,6 +26,7 @@ export function useShowcaseController(initialSceneCode?: string) {
 
   const [beds, setBeds] = useState<WallBedConfig[]>(initialScene.beds);
   const [isFirstFurnitureReady, setIsFirstFurnitureReady] = useState(false);
+  if (beds.length === 0 && isFirstFurnitureReady) setIsFirstFurnitureReady(false);
   const markFirstFurnitureReady = useCallback(() => {
     setIsFirstFurnitureReady(true);
   }, []);
@@ -37,12 +38,10 @@ export function useShowcaseController(initialSceneCode?: string) {
     hasCabinetDoors,
     isOpen,
     isTopCornerViewActive,
-    mobileCanvasHeightPercent,
     open,
     setAreCabinetDoorsOpen,
     setCameraZoomResetKey,
     setIsTopCornerViewActive,
-    setMobileCanvasHeightPercent,
     setShowMeasurements,
     setShowNames,
     showMeasurements,
@@ -93,12 +92,6 @@ export function useShowcaseController(initialSceneCode?: string) {
           });
 
   useEffect(() => {
-    if (beds.length === 0) {
-      setIsFirstFurnitureReady(false);
-    }
-  }, [beds.length]);
-
-  useEffect(() => {
               if (!hasCabinetDoors) {
                 setAreCabinetDoorsOpen(false);
               }
@@ -115,7 +108,7 @@ export function useShowcaseController(initialSceneCode?: string) {
               [beds, safeRoomDimensions],
             );
 
-  const { occupiedWalls, wallBedFitBounds } = useViewerFitBounds({
+  const { mobileWallBedFitBounds, occupiedWalls, wallBedFitBounds } = useViewerFitBounds({
     beds,
     roomDimensions: safeRoomDimensions,
   });
@@ -197,10 +190,10 @@ export function useShowcaseController(initialSceneCode?: string) {
             isFirstFurnitureReady,
             isParameterDragScrolling,
             isTopCornerViewActive,
-            mobileCanvasHeightPercent,
             markFirstFurnitureReady,
             moveParameterDragScroll,
             nextBedPlacement,
+            mobileWallBedFitBounds,
             occupiedWalls,
             open,
             parameterPanelRef,
@@ -213,7 +206,6 @@ export function useShowcaseController(initialSceneCode?: string) {
             selectedBedTextureUrl,
             setAreCabinetDoorsOpen,
             setIsTopCornerViewActive,
-            setMobileCanvasHeightPercent,
             setShowMeasurements,
             setShowNames,
             showMeasurements,

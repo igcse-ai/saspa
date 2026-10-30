@@ -38,19 +38,18 @@ export const OPEN_CLOSE_BUTTON_CLASS =
   "relative z-10 rounded-full text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export const ROOM_DIMENSION_LABEL_CLASS =
-  "row-start-1 mb-1 h-3.5 w-full whitespace-nowrap text-center font-sans text-[0.68rem] font-semibold leading-none text-[#596d60] desktop-landscape:h-4 desktop-landscape:text-[0.68rem]";
+  "row-start-1 mb-1 h-3.5 w-full whitespace-nowrap text-center font-sans text-[0.68rem] font-semibold leading-none text-[#596d60] desktop-landscape:h-4 desktop-landscape:text-[0.8rem]";
 
 export const BED_CONTROL_FIELD_CLASS =
-  "flex h-11 min-w-0 w-full items-center justify-between rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-2 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus:border-[#8ca084] focus:ring-2 focus:ring-[#dfe8dc] sm:px-3";
+  "flex h-11 min-w-0 w-full items-center justify-between rounded-full border border-transparent bg-[#fdfcf8] px-2 font-sans text-[0.82rem] font-bold text-[#30483b] outline-none transition-colors hover:bg-[#f8faf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8ca084] sm:px-3";
 
 export const BED_PARAMETER_LABEL_CLASS =
   "block min-w-0 whitespace-nowrap text-center font-sans text-[clamp(0.58rem,3vw,0.72rem)] font-bold leading-tight text-[#596d60] sm:text-xs";
 
-export const BED_CARD_TITLE_CLASS =
-  "font-sans text-[0.95rem] font-bold leading-tight text-[#22352b]";
-
 export const CABINET_CARD_TITLE_CLASS =
   "font-sans text-[0.9rem] font-bold leading-tight text-[#22352b]";
+
+export const BED_CARD_TITLE_CLASS = CABINET_CARD_TITLE_CLASS;
 
 export const BED_CARD_TITLE_MAX_FONT_SIZE_PX = 15.2;
 
@@ -155,14 +154,6 @@ export const TEXTURE_PALETTE_PREFERRED_MAX_HEIGHT_PX = 352;
 export const PARAMETER_DRAG_SCROLL_IGNORE_SELECTOR =
   'a, button, input, label, select, textarea, [contenteditable="true"], [role="button"], [role="option"]';
 
-export const MOBILE_CANVAS_DEFAULT_HEIGHT_PERCENT = 40;
-
-export const MOBILE_CANVAS_MIN_HEIGHT_PERCENT = 25;
-
-export const MOBILE_CANVAS_MAX_HEIGHT_PERCENT = 65;
-
-export const MOBILE_CANVAS_KEYBOARD_STEP_PERCENT = 2;
-
 export const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
   single: 225,
   twin: 275,
@@ -171,13 +162,12 @@ export const WALL_BED_BASE_PRICE_BY_SIZE_KWD = {
 } satisfies Record<VerticalWallBedSize, number>;
 
 export const ROOM_DIMENSION_FIELDS = [
-  { id: "width", label: "Width", mobileLabel: "W" },
-  { id: "depth", label: "Depth", mobileLabel: "L" },
-  { id: "height", label: "Height", mobileLabel: "H" },
+  { id: "width", label: "Room width" },
+  { id: "depth", label: "Room depth" },
+  { id: "height", label: "Room height" },
 ] as const satisfies ReadonlyArray<{
   id: RoomDimensionId;
   label: string;
-  mobileLabel: string;
 }>;
 
 export const WALL_OPTIONS = [

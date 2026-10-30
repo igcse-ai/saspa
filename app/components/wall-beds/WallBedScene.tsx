@@ -22,7 +22,7 @@ import {
 } from "./wall-bed-scene/SceneStatus";
 import {
   CAMERA_FOV_DEGREES,
-  MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO,
+  MOBILE_CAMERA_MAX_DISTANCE_RATIO,
   SCENE_CONTENT_SCALE,
   SCENE_CONTENT_Y_OFFSET,
   WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
@@ -50,6 +50,7 @@ type WallBedSceneProps = {
   controls?: ReactNode;
   controlsClassName?: string;
   fitBounds?: WallBedSceneFitBounds;
+  mobileFitBounds?: WallBedSceneFitBounds;
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
   primaryLightWall?: WallBedSceneWall;
@@ -66,6 +67,7 @@ export function WallBedScene({
   controls,
   controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
   fitBounds,
+  mobileFitBounds,
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   onContentReady,
@@ -82,7 +84,10 @@ export function WallBedScene({
     height: roomHeight,
     width: roomWidth,
   } = roomDimensions;
-  const normalViewFocusWall = getNormalViewFocusWall(occupiedWalls);
+  const isEmptyRoom = !occupiedWalls.wallA && !occupiedWalls.wallB && !occupiedWalls.wallC;
+  const normalViewFocusWall = isMobileCameraViewport && isEmptyRoom
+    ? "wall-a"
+    : getNormalViewFocusWall(occupiedWalls);
   const roomLayout = useMemo(
     () =>
       createRoomLayout(
@@ -91,18 +96,19 @@ export function WallBedScene({
           height: roomHeight,
           width: roomWidth,
         },
-        fitBounds,
+        isMobileCameraViewport && mobileFitBounds ? mobileFitBounds : fitBounds,
         normalViewFocusWall,
       ),
-    [fitBounds, normalViewFocusWall, roomDepth, roomHeight, roomWidth],
+    [fitBounds, isMobileCameraViewport, mobileFitBounds, normalViewFocusWall, roomDepth, roomHeight, roomWidth],
   );
   const cameraBounds = useMemo(
     () => createCameraBounds(roomLayout.roomHalfWidth, occupiedWalls),
     [occupiedWalls, roomLayout.roomHalfWidth],
   );
   const cameraDefaultDistanceRatio = isMobileCameraViewport
-    ? MOBILE_CAMERA_DEFAULT_DISTANCE_RATIO
+    ? MOBILE_CAMERA_MAX_DISTANCE_RATIO
     : 1;
+  const cameraMaxDistance = roomLayout.cameraMaxDistance * cameraDefaultDistanceRatio;
   const cameraInitialPosition = useMemo(
     () =>
       getCameraPositionAtDistanceRatio(
@@ -149,7 +155,7 @@ export function WallBedScene({
           <CameraControls
             cameraBounds={cameraBounds}
             cameraInitialPosition={cameraInitialPosition}
-            cameraMaxDistance={roomLayout.cameraMaxDistance}
+            cameraMaxDistance={cameraMaxDistance}
             cameraMinDistance={roomLayout.cameraMinDistance}
             cameraTarget={roomLayout.cameraTarget}
             cameraZoomResetKey={cameraZoomResetKey}

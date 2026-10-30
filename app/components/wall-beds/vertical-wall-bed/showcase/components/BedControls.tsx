@@ -1,11 +1,12 @@
-import { BED_CARD_TITLE_CLASS, BED_CARD_TITLE_MAX_FONT_SIZE_PX, BED_PARAMETER_LABEL_CLASS, OFFSET_STEP_CM } from "../domain/constants";
+import { BED_CARD_TITLE_CLASS, BED_PARAMETER_LABEL_CLASS, OFFSET_STEP_CM } from "../domain/constants";
 import { getWallLabel, isSideCabinet, isSimpleVerticalSideAccessory, isTopCabinet } from "../domain/model";
 import { findNextStandaloneCabinetPlacement, getBedSizeAvailabilityByOrientation, getBedWallAvailability, getCabinetPlacementAvailability, getCabinetSidePlacementAvailability, getCabinetSwapAvailability, getOverbedAdditionAvailability, getOverbedSwapAvailability, getSimpleBedSizeAvailability, getStandaloneCabinetTypePlacement } from "../domain/transitions";
 import { type BedOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type ConfigurationMode, type SideCabinetHeight, type SideCabinetPlacement, type StandaloneCabinetHeight, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
 import { AddCabinetDropdown, StandaloneCabinetAddDropdown } from "./AddCabinetDropdowns";
 import { CabinetControlSection, SimpleVerticalSideAccessoryControlSection, TopCabinetControlSection } from "./CabinetControlSections";
 import { type BedControlCardProps } from "./control-types";
-import { AdaptiveOffsetInput, AdaptivePillLabel, ArrowIcon, CloseIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptiveOffsetInput, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AnimatedCollapse, CollapsibleTitle, RemoveControl, useCollapsibleItems } from "./CollapsibleControls";
 import { StandaloneCabinetControlCard } from "./StandaloneCabinetControls";
 import { TexturePicker, WallBedTypeDropdown, WallSelectorDropdown } from "./WallBedFields";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
@@ -14,6 +15,8 @@ import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedSc
 import { useMemo, useState } from "react";
 
 export function BedControlCard({
+  isExpanded,
+  onExpandedChange,
   bed,
   bedTextures,
   cabinetPlacementAvailabilityByCabinetId,
@@ -46,6 +49,7 @@ export function BedControlCard({
   useStackedLayout,
   wallAvailability,
 }: BedControlCardProps) {
+  const cabinetCollapse = useCollapsibleItems(bed.cabinets.map((cabinet) => cabinet.id));
   const offsetInputId = `bed-${bed.id}-offset-input`;
   const offsetErrorId = `bed-${bed.id}-offset-error`;
   const [isCabinetDoorDropdownOpen, setIsCabinetDoorDropdownOpen] =
@@ -58,267 +62,266 @@ export function BedControlCard({
 
   return (
     <article
-      className={`relative flex min-h-[9rem] w-full flex-col gap-3 rounded-[1.65rem] border border-[#d4decf] bg-[#f7f5ef] px-2 py-4 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:min-h-[9.25rem] sm:px-4 desktop-landscape:px-[2.125rem] ${
-        isTypeDropdownOpen ||
+      data-showcase-card={bed.id}
+      data-cabinet-ids={bed.cabinets.map((cabinet) => cabinet.id).join(",")}
+      data-collapsed={!isExpanded}
+      data-sizing-key={`${bed.orientation}:${bed.size}`}
+      className={`relative flex w-full flex-col rounded-[1.65rem] border-0 bg-[#f7f5ef] px-2 py-3 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:px-4 desktop-landscape:px-[2.125rem] desktop-landscape:py-4 ${isTypeDropdownOpen ||
         isCabinetDropdownOpen ||
         isCabinetDoorDropdownOpen ||
         isCabinetSwapOpen ||
         isTextureDropdownOpen ||
         isWallDropdownOpen
-          ? "z-[2000]"
-          : "z-0"
-      }`}
-    >
-      <button
-        className="absolute right-0 top-0 z-40 flex h-6 w-6 translate-x-1/2 -translate-y-1/2 items-center justify-center text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background desktop-landscape:h-7 desktop-landscape:w-7 desktop-landscape:translate-x-[65%] desktop-landscape:-translate-y-[65%] desktop-landscape:rounded-full desktop-landscape:border desktop-landscape:border-[#d6ddd1] desktop-landscape:bg-[#fdfcf8] desktop-landscape:hover:border-[#c8b6ad] desktop-landscape:hover:bg-[#f3e9e3]"
-        type="button"
-        aria-label={`Remove ${bed.name}`}
-        onClick={() => onRemove(bed.id)}
-      >
-        <CloseIcon />
-      </button>
-
-      <div className="absolute left-2 top-2 z-30">
-        <WallSelectorDropdown
-          availability={wallAvailability}
-          bedName={bed.name}
-          value={bed.wallId}
-          onChange={(wallId) => onWallChange(bed.id, wallId)}
-          onOpenChange={setIsWallDropdownOpen}
-        />
-      </div>
-      <div className="absolute right-3 top-2 z-30">
-        <TexturePicker
-          label={`${bed.name} color`}
-          textures={bedTextures}
-          value={selectedTextureUrl}
-          onChange={onTextureChange}
-          onOpenChange={setIsTextureDropdownOpen}
-        />
-      </div>
-
-      <div
-        className={`flex min-h-9 min-w-0 items-center justify-center px-[5.75rem] sm:px-[7.75rem] ${BED_CARD_TITLE_CLASS}`}
-      >
-        <AdaptivePillLabel
-          maxFontSize={BED_CARD_TITLE_MAX_FONT_SIZE_PX}
-          text={bed.name}
-        />
-      </div>
-
-      <div
-        className={`relative mt-2 grid w-full self-center gap-1.5 sm:gap-2.5 ${
-          useStackedLayout
-            ? "grid-cols-1"
-            : "grid-cols-2"
+        ? "z-[2000]"
+        : "z-0"
         }`}
-      >
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
-          <WallBedTypeDropdown
-            bedName={bed.name}
-            orientation={bed.orientation}
-            size={bed.size}
-            sizeAvailabilityByOrientation={sizeAvailabilityByOrientation}
-            useStackedLayout={useStackedLayout}
-            onOpenChange={setIsTypeDropdownOpen}
-            onTypeChange={(orientation, size) =>
-              onTypeChange(bed.id, orientation, size)
-            }
-          />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label
-            className={BED_PARAMETER_LABEL_CLASS}
-            htmlFor={offsetInputId}
-          >
-            Position From left wall
-          </label>
-          <span
-            className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 transition-colors sm:gap-1.5 sm:px-1.5 ${
-              offsetError
-                ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
-                : "border-[#ccd9c8] focus-within:border-[#8ca084]"
-            }`}
-          >
-            <button
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
-              type="button"
-              aria-label={`Decrease ${bed.name} position`}
-              onClick={() => onOffsetStep(bed.id, -OFFSET_STEP_CM)}
-            >
-              <ArrowIcon direction="left" />
-            </button>
-            <AdaptiveOffsetInput
-              id={offsetInputId}
-              value={offsetInputValue}
-              ariaDescribedBy={offsetError ? offsetErrorId : undefined}
-              ariaLabel={`${bed.name} position in centimeters on ${getWallLabel(
-                bed.wallId,
-              )}`}
-              isInvalid={Boolean(offsetError)}
-              onBlur={() => onOffsetInputBlur(bed.id)}
-              onChange={(value) => onOffsetInputChange(bed.id, value)}
+    >
+      <RemoveControl name={bed.name} isExpanded={isExpanded} onRemove={() => onRemove(bed.id)} />
+      <div data-showcase-core className="flex flex-col">
+        <div className={`grid min-h-9 items-center gap-1 desktop-landscape:-mx-[1.625rem] ${isExpanded ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
+          <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-start">
+            <WallSelectorDropdown
+              availability={wallAvailability}
+              bedName={bed.name}
+              value={bed.wallId}
+              onChange={(wallId) => onWallChange(bed.id, wallId)}
+              onOpenChange={setIsWallDropdownOpen}
             />
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
-              cm
-            </span>
-            <button
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
-              type="button"
-              aria-label={`Increase ${bed.name} position`}
-              onClick={() => onOffsetStep(bed.id, OFFSET_STEP_CM)}
-            >
-              <ArrowIcon direction="right" />
-            </button>
-          </span>
-          {offsetError ? (
-            <span
-              id={offsetErrorId}
-              className="block px-2 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
-              role="status"
-            >
-              {offsetError}
-            </span>
-          ) : null}
+          </div>
+          <CollapsibleTitle name={bed.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-9 ${isExpanded ? "px-1" : "px-10"} ${BED_CARD_TITLE_CLASS}`} />
+          <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-end">
+            <TexturePicker
+              label={`${bed.name} color`}
+              textures={bedTextures}
+              value={selectedTextureUrl}
+              onChange={onTextureChange}
+              onOpenChange={setIsTextureDropdownOpen}
+            />
+          </div>
         </div>
+        <AnimatedCollapse isExpanded={isExpanded}>
+          <div data-showcase-primary className="flex flex-col gap-3 pt-4">
+            <div
+              className={`relative grid w-full self-center gap-1.5 sm:gap-2.5 ${useStackedLayout
+                ? "grid-cols-1"
+                : "grid-cols-2"
+                }`}
+            >
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
+                <WallBedTypeDropdown
+                  bedName={bed.name}
+                  orientation={bed.orientation}
+                  size={bed.size}
+                  sizeAvailabilityByOrientation={sizeAvailabilityByOrientation}
+                  useStackedLayout={useStackedLayout}
+                  onOpenChange={setIsTypeDropdownOpen}
+                  onTypeChange={(orientation, size) =>
+                    onTypeChange(bed.id, orientation, size)
+                  }
+                />
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <label
+                  className={BED_PARAMETER_LABEL_CLASS}
+                  htmlFor={offsetInputId}
+                >
+                  Position from left wall
+                </label>
+                <span
+                  data-setting-field
+                  aria-invalid={Boolean(offsetError) || undefined}
+                  className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 transition-colors sm:gap-1.5 sm:px-1.5 ${offsetError
+                    ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]"
+                    : "border-[#ccd9c8] focus-within:border-[#8ca084]"
+                    }`}
+                >
+                  <button
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
+                    type="button"
+                    aria-label={`Decrease ${bed.name} position`}
+                    onClick={() => onOffsetStep(bed.id, -OFFSET_STEP_CM)}
+                  >
+                    <ArrowIcon direction="left" />
+                  </button>
+                  <AdaptiveOffsetInput
+                    id={offsetInputId}
+                    value={offsetInputValue}
+                    ariaDescribedBy={offsetError ? offsetErrorId : undefined}
+                    ariaLabel={`${bed.name} position in centimeters on ${getWallLabel(
+                      bed.wallId,
+                    )}`}
+                    isInvalid={Boolean(offsetError)}
+                    onBlur={() => onOffsetInputBlur(bed.id)}
+                    onChange={(value) => onOffsetInputChange(bed.id, value)}
+                  />
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
+                    cm
+                  </span>
+                  <button
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] transition-colors hover:bg-[#eef3eb] hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:h-8 sm:w-8"
+                    type="button"
+                    aria-label={`Increase ${bed.name} position`}
+                    onClick={() => onOffsetStep(bed.id, OFFSET_STEP_CM)}
+                  >
+                    <ArrowIcon direction="right" />
+                  </button>
+                </span>
+                {offsetError ? (
+                  <span
+                    id={offsetErrorId}
+                    className="block px-2 text-center font-sans text-[0.68rem] font-bold leading-tight text-[#9a463a]"
+                    role="status"
+                  >
+                    {offsetError}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            {bed.size === "simple" ? (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className={BED_PARAMETER_LABEL_CLASS}>Size</span>
+                <PaletteSegmentedToggle
+                  ariaLabel={`${bed.name} frame size in centimeters`}
+                  compact
+                  value={bed.simpleSize}
+                  options={SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => ({
+                    id: option.id,
+                    label:
+                      bed.orientation === "horizontal"
+                        ? `${option.lengthCm} x ${option.widthCm}`
+                        : `${option.widthCm} x ${option.lengthCm}`,
+                    disabled: !simpleSizeAvailability[option.id],
+                    disabledDescription: "Insufficient space",
+                  }))}
+                  onChange={(simpleSize) =>
+                    onSimpleSizeChange(bed.id, simpleSize)
+                  }
+                />
+              </div>
+            ) : null}
+
+          </div>
+        </AnimatedCollapse>
       </div>
+      {bed.cabinets.length > 0 ? <AnimatedCollapse isExpanded={isExpanded}><div className="flex flex-col gap-3 pt-3">
+        {bed.cabinets.map((cabinet) =>
+          cabinet.placement === "top" ? (
+            <TopCabinetControlSection
+              isExpanded={cabinetCollapse.isExpanded(cabinet.id)}
+              onExpandedChange={() => cabinetCollapse.toggle(cabinet.id)}
+              key={cabinet.id}
+              bed={bed}
+              cabinet={cabinet}
+              overbedSwapAvailability={
+                overbedSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
+                  "top-cabinet": false,
+                  "bookshelf-overbed": false,
+                  "split-overbed": false,
+                  "bridge-overbed": false,
+                  "wall-shelf": false,
+                  "split-wall-shelf": false,
+                }
+              }
+              onDoorStyleChange={(cabinetId, doorStyle) =>
+                onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
+              }
+              onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
+              onSwap={(cabinetId, overbedType) =>
+                onOverbedSwap(bed.id, cabinetId, overbedType)
+              }
+              onSwapOpenChange={setIsCabinetSwapOpen}
+            />
+          ) : isSimpleVerticalSideAccessory(cabinet) ? (
+            <SimpleVerticalSideAccessoryControlSection
+              isExpanded={cabinetCollapse.isExpanded(cabinet.id)}
+              onExpandedChange={() => cabinetCollapse.toggle(cabinet.id)}
+              key={cabinet.id}
+              availability={
+                cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
+                  "cabinet-1": cabinet.type === "cabinet-1",
+                  "cabinet-2": cabinet.type === "cabinet-2",
+                  "cabinet-3": false,
+                }
+              }
+              cabinet={cabinet}
+              onOpenChange={setIsCabinetSwapOpen}
+              onPlacementChange={(placement) =>
+                onCabinetPlacementChange(bed.id, cabinet.id, placement)
+              }
+              onRemove={() => onCabinetRemove(bed.id, cabinet.id)}
+              onSwap={(cabinetId, cabinetType) =>
+                onCabinetSwap(bed.id, cabinetId, cabinetType)
+              }
+              placementAvailability={
+                cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
+                  left: cabinet.placement === "left",
+                  right: cabinet.placement === "right",
+                }
+              }
+            />
+          ) : (
+            <CabinetControlSection
+              isExpanded={cabinetCollapse.isExpanded(cabinet.id)}
+              onExpandedChange={() => cabinetCollapse.toggle(cabinet.id)}
+              key={cabinet.id}
+              bed={bed}
+              cabinet={cabinet}
+              cabinetPlacementAvailability={
+                cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
+                  left: cabinet.placement === "left",
+                  right: cabinet.placement === "right",
+                }
+              }
+              cabinetSwapAvailability={
+                cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
+                  "cabinet-1": false,
+                  "cabinet-2": false,
+                  "cabinet-3": false,
+                }
+              }
+              onDoorStyleChange={(cabinetId, doorStyle) =>
+                onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
+              }
+              onDoorOpenChange={setIsCabinetDoorDropdownOpen}
+              onHeightChange={(cabinetId, height) =>
+                onCabinetHeightChange(bed.id, cabinetId, height)
+              }
+              onPlacementChange={(cabinetId, placement) =>
+                onCabinetPlacementChange(bed.id, cabinetId, placement)
+              }
+              onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
+              onSwap={(cabinetId, cabinetType) =>
+                onCabinetSwap(bed.id, cabinetId, cabinetType)
+              }
+              onSwapOpenChange={setIsCabinetSwapOpen}
+              onWidthChange={(cabinetId, widthCm) =>
+                onCabinetWidthChange(bed.id, cabinetId, widthCm)
+              }
+              thumbnails={thumbnails.cabinets[cabinet.placement]}
+              useStackedLayout={useStackedLayout}
+            />
+          ),
+        )}
 
-      {bed.size === "simple" ? (
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className={BED_PARAMETER_LABEL_CLASS}>Size</span>
-          <PaletteSegmentedToggle
-            ariaLabel={`${bed.name} frame size in centimeters`}
-            compact
-            value={bed.simpleSize}
-            options={SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => ({
-              id: option.id,
-              label:
-                bed.orientation === "horizontal"
-                  ? `${option.lengthCm} x ${option.widthCm}`
-                  : `${option.widthCm} x ${option.lengthCm}`,
-              disabled: !simpleSizeAvailability[option.id],
-              disabledDescription: "Insufficient space",
-            }))}
-            onChange={(simpleSize) =>
-              onSimpleSizeChange(bed.id, simpleSize)
+      </div></AnimatedCollapse> : null}
+      <AnimatedCollapse isExpanded={isExpanded}>
+        <div data-showcase-addition className="pt-3">
+          <AddCabinetDropdown
+            bed={bed}
+            bedName={bed.name}
+            onAddCabinet={(cabinetType, placement, overbedType) =>
+              onAddCabinet(bed.id, cabinetType, placement, overbedType)
             }
+            onOpenChange={setIsCabinetDropdownOpen}
+            overbedAvailability={overbedAdditionAvailability}
+            placementAvailabilityByType={cabinetPlacementAvailabilityByType}
+            thumbnails={thumbnails.cabinets}
           />
         </div>
-      ) : null}
-
-      {bed.cabinets.map((cabinet) =>
-        cabinet.placement === "top" ? (
-          <TopCabinetControlSection
-            key={cabinet.id}
-            bed={bed}
-            cabinet={cabinet}
-            overbedSwapAvailability={
-              overbedSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
-                "top-cabinet": false,
-                "bookshelf-overbed": false,
-                "split-overbed": false,
-                "bridge-overbed": false,
-                "wall-shelf": false,
-                "split-wall-shelf": false,
-              }
-            }
-            onDoorStyleChange={(cabinetId, doorStyle) =>
-              onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
-            }
-            onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
-            onSwap={(cabinetId, overbedType) =>
-              onOverbedSwap(bed.id, cabinetId, overbedType)
-            }
-            onSwapOpenChange={setIsCabinetSwapOpen}
-          />
-        ) : isSimpleVerticalSideAccessory(cabinet) ? (
-          <SimpleVerticalSideAccessoryControlSection
-            key={cabinet.id}
-            availability={
-              cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
-                "cabinet-1": cabinet.type === "cabinet-1",
-                "cabinet-2": cabinet.type === "cabinet-2",
-                "cabinet-3": false,
-              }
-            }
-            cabinet={cabinet}
-            onOpenChange={setIsCabinetSwapOpen}
-            onPlacementChange={(placement) =>
-              onCabinetPlacementChange(bed.id, cabinet.id, placement)
-            }
-            onRemove={() => onCabinetRemove(bed.id, cabinet.id)}
-            onSwap={(cabinetId, cabinetType) =>
-              onCabinetSwap(bed.id, cabinetId, cabinetType)
-            }
-            placementAvailability={
-              cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
-                left: cabinet.placement === "left",
-                right: cabinet.placement === "right",
-              }
-            }
-          />
-        ) : (
-          <CabinetControlSection
-            key={cabinet.id}
-            bed={bed}
-            cabinet={cabinet}
-            cabinetPlacementAvailability={
-              cabinetPlacementAvailabilityByCabinetId.get(cabinet.id) ?? {
-                left: cabinet.placement === "left",
-                right: cabinet.placement === "right",
-              }
-            }
-            cabinetSwapAvailability={
-              cabinetSwapAvailabilityByCabinetId.get(cabinet.id) ?? {
-                "cabinet-1": false,
-                "cabinet-2": false,
-                "cabinet-3": false,
-              }
-            }
-            onDoorStyleChange={(cabinetId, doorStyle) =>
-              onCabinetDoorStyleChange(bed.id, cabinetId, doorStyle)
-            }
-            onDoorOpenChange={setIsCabinetDoorDropdownOpen}
-            onHeightChange={(cabinetId, height) =>
-              onCabinetHeightChange(bed.id, cabinetId, height)
-            }
-            onPlacementChange={(cabinetId, placement) =>
-              onCabinetPlacementChange(bed.id, cabinetId, placement)
-            }
-            onRemove={(cabinetId) => onCabinetRemove(bed.id, cabinetId)}
-            onSwap={(cabinetId, cabinetType) =>
-              onCabinetSwap(bed.id, cabinetId, cabinetType)
-            }
-            onSwapOpenChange={setIsCabinetSwapOpen}
-            onWidthChange={(cabinetId, widthCm) =>
-              onCabinetWidthChange(bed.id, cabinetId, widthCm)
-            }
-            thumbnails={thumbnails.cabinets[cabinet.placement]}
-            useStackedLayout={useStackedLayout}
-          />
-        ),
-      )}
-
-      {bed.cabinets.length > 0 ? (
-        <div
-          className="my-2 border-t-2 border-[#d4decf]"
-          aria-hidden="true"
-        />
-      ) : null}
-
-      <AddCabinetDropdown
-        bed={bed}
-        bedName={bed.name}
-        onAddCabinet={(cabinetType, placement, overbedType) =>
-          onAddCabinet(bed.id, cabinetType, placement, overbedType)
-        }
-        onOpenChange={setIsCabinetDropdownOpen}
-        overbedAvailability={overbedAdditionAvailability}
-        placementAvailabilityByType={cabinetPlacementAvailabilityByType}
-        thumbnails={thumbnails.cabinets}
-      />
+      </AnimatedCollapse>
     </article>
   );
 }
@@ -440,6 +443,7 @@ export function BedControls({
   thumbnails,
   useStackedLayout,
 }: BedControlsProps) {
+  const bedCollapse = useCollapsibleItems(beds.map((bed) => bed.id));
   const cabinetPlacementAvailabilityByBedId = useMemo(
     () =>
       new Map(
@@ -546,14 +550,14 @@ export function BedControls({
             WALL_BED_CABINET_OPTIONS.map((option) => [
               option.id,
               cabinetGroup.standaloneCabinet?.type === option.id ||
-                Boolean(
-                  getStandaloneCabinetTypePlacement(
-                    beds,
-                    cabinetGroup,
-                    option.id,
-                    roomDimensions,
-                  ),
+              Boolean(
+                getStandaloneCabinetTypePlacement(
+                  beds,
+                  cabinetGroup,
+                  option.id,
+                  roomDimensions,
                 ),
+              ),
             ]),
           ) as CabinetSwapAvailability,
         ] as const),
@@ -562,11 +566,10 @@ export function BedControls({
   );
   const addBedButton = (
     <button
-      className={`h-12 w-full rounded-full border px-3 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-        canAddBed
-          ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] hover:bg-[#eef3eb]"
-          : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
-      }`}
+      className={`h-12 w-full rounded-full border px-3 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${canAddBed
+        ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] hover:bg-[#eef3eb]"
+        : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
+        }`}
       type="button"
       aria-disabled={!canAddBed}
       onClick={() => {
@@ -580,12 +583,14 @@ export function BedControls({
   );
 
   return (
-    <section className="flex w-full max-w-[32rem] flex-col gap-3 desktop-landscape:max-w-[36rem]">
-      <div className="flex flex-col gap-3">
+    <section data-showcase-furniture className="flex w-full max-w-[32rem] flex-col gap-4 desktop-landscape:max-w-[36rem]">
+      <div className="flex flex-col gap-6 empty:hidden">
         {beds.map((bed) => {
           if (mode === "cabinets") {
             return (
               <StandaloneCabinetControlCard
+                isExpanded={bedCollapse.isExpanded(bed.id)}
+                onExpandedChange={() => bedCollapse.toggle(bed.id)}
                 key={bed.id}
                 bed={bed}
                 bedTextures={bedTextures}
@@ -640,6 +645,8 @@ export function BedControls({
 
           return (
             <BedControlCard
+              isExpanded={bedCollapse.isExpanded(bed.id)}
+              onExpandedChange={() => bedCollapse.toggle(bed.id)}
               key={bed.id}
               bed={bed}
               bedTextures={bedTextures}
@@ -710,23 +717,25 @@ export function BedControls({
         })}
       </div>
 
-      {beds.length === 0 ? (
-        <div className="grid grid-cols-2 gap-3">
-          {addBedButton}
+      <div data-showcase-add-furniture>
+        {beds.length === 0 ? (
+          <div className="grid grid-cols-2 gap-3">
+            {addBedButton}
+            <StandaloneCabinetAddDropdown
+              availability={standaloneCabinetAdditionAvailability}
+              compactParent
+              onAdd={onAddStandaloneCabinet}
+            />
+          </div>
+        ) : mode === "cabinets" ? (
           <StandaloneCabinetAddDropdown
             availability={standaloneCabinetAdditionAvailability}
-            compactParent
             onAdd={onAddStandaloneCabinet}
           />
-        </div>
-      ) : mode === "cabinets" ? (
-        <StandaloneCabinetAddDropdown
-          availability={standaloneCabinetAdditionAvailability}
-          onAdd={onAddStandaloneCabinet}
-        />
-      ) : (
-        addBedButton
-      )}
+        ) : (
+          addBedButton
+        )}
+      </div>
     </section>
   );
 }

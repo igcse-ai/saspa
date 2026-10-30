@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@custom-variant desktop-landscape (@media (min-width: 64rem) and (orientation: landscape));
+@custom-variant desktop-landscape (@media (min-width: 56rem) and (orientation: landscape));
 @custom-variant wide-desktop-landscape (@media (min-width: 80rem) and (orientation: landscape));
 
 :root {
@@ -113,18 +113,4 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: #797979;
   background-clip: content-box;
-}
-
-@media (orientation: landscape) and (min-width: 64rem) and (max-width: 100rem) and (max-aspect-ratio: 5/3) {
-  .wall-bed-scene-shell {
-    width: 46vw;
-    height: 90svh;
-    aspect-ratio: auto;
-  }
-}
-
-@media (orientation: landscape) and (min-width: 80rem) and (max-width: 100rem) and (max-aspect-ratio: 5/3) {
-  .wall-bed-scene-shell {
-    width: 48vw;
-  }
 }

@@ -70,11 +70,11 @@ export function WallSelectorDropdown({
   return (
     <div
       ref={rootRef}
-      className="relative w-[5.25rem] min-w-0 max-w-full sm:w-[7.25rem]"
+      className="relative w-max min-w-0 max-w-full"
     >
       <button
         ref={buttonRef}
-        className="group flex h-9 w-full min-w-0 cursor-pointer items-center gap-1 px-0 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5"
+        className="group flex h-9 w-full min-w-0 cursor-pointer items-center gap-1 px-0 font-sans text-[0.82rem] font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -167,7 +167,7 @@ export type TexturePalettePosition = {
 };
 
 export function TexturePicker({
-  className = "w-[5.25rem] max-w-full sm:w-[7.25rem]",
+  className = "w-max max-w-full",
   label,
   onChange,
   onOpenChange,
@@ -301,7 +301,7 @@ export function TexturePicker({
     <div className={`relative min-w-0 ${className}`}>
       <button
         ref={buttonRef}
-        className="flex h-9 w-full min-w-0 cursor-pointer items-center justify-end gap-1 px-1 font-sans text-xs font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5 sm:px-2"
+        className="flex h-9 w-full min-w-0 cursor-pointer items-center justify-end gap-1 px-1 font-sans text-[0.82rem] font-bold leading-none text-[#30483b] transition-colors hover:text-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-1.5 sm:px-2"
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"

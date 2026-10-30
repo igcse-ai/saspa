@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   width: "device-width",
-  initialScale: 0.8,
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 type DesignScenePageProps = {
@@ -26,7 +27,7 @@ export default async function DesignScenePage({
   }
 
   return (
-    <main className="relative h-svh flex-1 overflow-hidden bg-background">
+    <main className="relative h-dvh flex-1 overflow-hidden bg-background">
       <VerticalWallBedShowcase initialSceneCode={code?.[0]} />
     </main>
   );

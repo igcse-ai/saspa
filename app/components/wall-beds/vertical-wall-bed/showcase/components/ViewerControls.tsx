@@ -1,6 +1,6 @@
-import { COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, MOBILE_CANVAS_KEYBOARD_STEP_PERCENT, MOBILE_CANVAS_MAX_HEIGHT_PERCENT, MOBILE_CANVAS_MIN_HEIGHT_PERCENT, MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, OPEN_CLOSE_BUTTON_CLASS } from "../domain/constants";
+import { COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, OPEN_CLOSE_BUTTON_CLASS } from "../domain/constants";
 import { AdaptivePillLabel } from "./ControlPrimitives";
-import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, useCallback, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 export type OpenCloseToggleProps = {
   compact?: boolean;
@@ -24,12 +24,12 @@ export function OpenCloseToggle({
 
   return (
     <div
-      className={`relative grid w-full grid-cols-2 overflow-hidden rounded-full border border-[#d3ddd0] bg-[#fdfcf8] font-sans font-semibold text-[#30483b] ${
+      className={`relative grid w-full grid-cols-2 overflow-hidden rounded-full border border-transparent bg-[#fdfcf8] font-sans font-semibold text-[#30483b] ${
         compact
           ? roomy
-            ? "h-10 text-[0.78rem]"
-            : "h-10 text-[0.76rem]"
-          : "h-[clamp(2.4rem,7cqw,3.5rem)] text-[clamp(0.72rem,2cqw,1rem)] desktop-landscape:h-[clamp(2.15rem,6.5cqw,3.25rem)] desktop-landscape:text-[clamp(0.68rem,1.8cqw,0.95rem)]"
+            ? "h-11 text-[0.78rem]"
+            : "h-11 text-[0.76rem]"
+          : "h-11 text-[clamp(0.72rem,2cqw,0.95rem)]"
       }`}
       role="group"
       aria-label={`${itemLabel === "bed" ? "Bed" : "Door"} position`}
@@ -132,7 +132,6 @@ export type BedAndDoorControlsProps = {
   areDoorsOpen: boolean;
   closeBed: () => void;
   closeDoors: () => void;
-  desktop?: boolean;
   hasCabinetDoors: boolean;
   isBedOpen: boolean;
   openBed: () => void;
@@ -144,7 +143,6 @@ export function BedAndDoorControls({
   areDoorsOpen,
   closeBed,
   closeDoors,
-  desktop = false,
   hasCabinetDoors,
   isBedOpen,
   openBed,
@@ -152,42 +150,26 @@ export function BedAndDoorControls({
   showBedControl = true,
 }: BedAndDoorControlsProps) {
   const hasMultipleControls = hasCabinetDoors && showBedControl;
-  const toggleWidthClassName = hasMultipleControls
-    ? desktop
-      ? "w-[10.5rem] shrink-0"
-      : "w-[49%] max-w-[10rem] shrink-0"
-    : "w-[clamp(10.5rem,31cqw,14.5rem)] shrink-0 desktop-landscape:w-[clamp(9.75rem,27cqw,13.75rem)]";
-
   return (
-    <div
-      className={`flex items-center gap-1.5 sm:gap-2 ${
-        hasMultipleControls
-          ? desktop
-            ? "w-auto justify-center gap-3"
-            : "w-full justify-between"
-          : "w-auto justify-center"
-      }`}
-    >
+    <div className={`flex w-full max-w-[14.5rem] flex-col items-center gap-2 sm:flex-row sm:justify-center ${hasMultipleControls ? "sm:max-w-[22rem]" : ""}`}>
+      {showBedControl ? (
+        <div className="w-full min-w-0 sm:flex-1">
+          <OpenCloseToggle
+            compact={hasCabinetDoors}
+            isOpen={isBedOpen}
+            open={openBed}
+            close={closeBed}
+          />
+        </div>
+      ) : null}
       {hasCabinetDoors ? (
-        <div className={toggleWidthClassName}>
+        <div className="w-full min-w-0 sm:flex-1">
           <OpenCloseToggle
             compact
             isOpen={areDoorsOpen}
             itemLabel="door"
-            roomy={desktop}
             open={openDoors}
             close={closeDoors}
-          />
-        </div>
-      ) : null}
-      {showBedControl ? (
-        <div className={toggleWidthClassName}>
-          <OpenCloseToggle
-            compact={hasCabinetDoors}
-            isOpen={isBedOpen}
-            roomy={desktop && hasCabinetDoors}
-            open={openBed}
-            close={closeBed}
           />
         </div>
       ) : null}
@@ -236,195 +218,63 @@ export type SceneVisibilityControlsProps = {
   onNamesChange: (isChecked: boolean) => void;
 };
 
-export type MobileCanvasResizeState = {
-  pointerId: number;
-  startHeightPercent: number;
-  startY: number;
-  viewportHeight: number;
-};
-
-export function SceneVisibilityControls({
+export function SceneVisibilityMenu({
   isMeasurementsChecked,
   isNamesChecked,
   onMeasurementChange,
   onNamesChange,
 }: SceneVisibilityControlsProps) {
-  return (
-    <div className="flex w-full max-w-[32rem] items-center justify-between gap-3 px-1 desktop-landscape:max-w-[36rem] desktop-landscape:gap-4">
-      <SceneVisibilityToggle
-        compactOnMobile
-        isChecked={isMeasurementsChecked}
-        label="Show measurements"
-        onChange={onMeasurementChange}
-      />
-      <SceneVisibilityToggle
-        compactOnMobile
-        isChecked={isNamesChecked}
-        label="Show names"
-        onChange={onNamesChange}
-      />
-    </div>
-  );
-}
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
-export type MobileCanvasResizeHandleProps = {
-  canvasHeightPercent: number;
-  onCanvasHeightChange: (heightPercent: number) => void;
-};
-
-export function clampMobileCanvasHeightPercent(heightPercent: number) {
-  return Math.min(
-    MOBILE_CANVAS_MAX_HEIGHT_PERCENT,
-    Math.max(MOBILE_CANVAS_MIN_HEIGHT_PERCENT, heightPercent),
-  );
-}
-
-export function MobileCanvasResizeHandle({
-  canvasHeightPercent,
-  onCanvasHeightChange,
-}: MobileCanvasResizeHandleProps) {
-  const resizeStateRef = useRef<MobileCanvasResizeState | null>(null);
-  const [isResizing, setIsResizing] = useState(false);
-
-  const startResize = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse" && event.button !== 0) {
-        return;
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOutside = (event: PointerEvent | FocusEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        setIsOpen(false);
       }
-
-      resizeStateRef.current = {
-        pointerId: event.pointerId,
-        startHeightPercent: canvasHeightPercent,
-        startY: event.clientY,
-        viewportHeight: Math.max(
-          1,
-          window.visualViewport?.height ?? window.innerHeight,
-        ),
-      };
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setIsResizing(true);
-      event.preventDefault();
-    },
-    [canvasHeightPercent],
-  );
-  const moveResize = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const resizeState = resizeStateRef.current;
-
-      if (!resizeState || resizeState.pointerId !== event.pointerId) {
-        return;
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        buttonRef.current?.focus();
       }
-
-      const deltaPercent =
-        ((event.clientY - resizeState.startY) / resizeState.viewportHeight) *
-        100;
-
-      onCanvasHeightChange(
-        clampMobileCanvasHeightPercent(
-          resizeState.startHeightPercent + deltaPercent,
-        ),
-      );
-      event.preventDefault();
-    },
-    [onCanvasHeightChange],
-  );
-  const endResize = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const resizeState = resizeStateRef.current;
-
-      if (!resizeState || resizeState.pointerId !== event.pointerId) {
-        return;
-      }
-
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-
-      resizeStateRef.current = null;
-      setIsResizing(false);
-    },
-    [],
-  );
-  const resizeWithKeyboard = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      let nextHeightPercent: number | null = null;
-
-      if (event.key === "ArrowUp") {
-        nextHeightPercent =
-          canvasHeightPercent - MOBILE_CANVAS_KEYBOARD_STEP_PERCENT;
-      } else if (event.key === "ArrowDown") {
-        nextHeightPercent =
-          canvasHeightPercent + MOBILE_CANVAS_KEYBOARD_STEP_PERCENT;
-      } else if (event.key === "Home") {
-        nextHeightPercent = MOBILE_CANVAS_MIN_HEIGHT_PERCENT;
-      } else if (event.key === "End") {
-        nextHeightPercent = MOBILE_CANVAS_MAX_HEIGHT_PERCENT;
-      }
-
-      if (nextHeightPercent === null) {
-        return;
-      }
-
-      event.preventDefault();
-      onCanvasHeightChange(
-        clampMobileCanvasHeightPercent(nextHeightPercent),
-      );
-    },
-    [canvasHeightPercent, onCanvasHeightChange],
-  );
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
 
   return (
-    <div
-      className="relative flex h-6 shrink-0 touch-none select-none items-center justify-center outline-none desktop-landscape:hidden sm:h-8"
-      role="separator"
-      aria-label="Resize 3D viewer and control panel"
-      aria-orientation="horizontal"
-      aria-valuemax={MOBILE_CANVAS_MAX_HEIGHT_PERCENT}
-      aria-valuemin={MOBILE_CANVAS_MIN_HEIGHT_PERCENT}
-      aria-valuenow={Math.round(canvasHeightPercent)}
-      tabIndex={0}
-      title="Drag to resize the 3D viewer"
-      onKeyDown={resizeWithKeyboard}
-      onLostPointerCapture={endResize}
-      onPointerCancel={endResize}
-      onPointerDown={startResize}
-      onPointerMove={moveResize}
-      onPointerUp={endResize}
-    >
-      <span
-        className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center gap-10"
-        aria-hidden="true"
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="flex h-11 w-11 items-center justify-center rounded-full border border-transparent bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]"
+        aria-label="Display options"
+        title="Display options"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={() => setIsOpen((value) => !value)}
       >
-        <span
-          className={`h-px flex-1 transition-colors ${
-            isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
-          }`}
-        />
-        <span
-          className={`h-px flex-1 transition-colors ${
-            isResizing ? "bg-[#8ca084]" : "bg-[#ccd9c8]"
-          }`}
-        />
-      </span>
-      <span
-        className={`relative z-10 flex h-6 w-6 cursor-row-resize items-center justify-center transition-colors ${
-          isResizing ? "text-[#30483b]" : "text-[#405a49]"
-        }`}
-        aria-hidden="true"
-      >
-        <svg
-          className="h-4 w-4"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m8 8 4-4 4 4" />
-          <path d="m8 16 4 4 4-4" />
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2" />
+          <circle cx="13" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="16" cy="18" r="2" />
         </svg>
-      </span>
+      </button>
+      {isOpen ? (
+        <div id={panelId} className="absolute left-0 top-[calc(100%+0.5rem)] z-40 flex w-60 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-[#ccd9c8] bg-[#fdfcf8] p-4 shadow-[0_12px_32px_rgba(34,53,43,0.15)]" role="group" aria-label="Display options">
+          <SceneVisibilityToggle isChecked={isMeasurementsChecked} label="Show measurements" onChange={onMeasurementChange} />
+          <SceneVisibilityToggle isChecked={isNamesChecked} label="Show names" onChange={onNamesChange} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -446,14 +296,14 @@ export function TopCornerCameraButton({
     <button
       className={`flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         small
-          ? "h-10 w-10 desktop-landscape:h-12 desktop-landscape:w-12"
+          ? "h-11 w-11"
           : compact
             ? "h-10 w-10"
             : "h-12 w-12 sm:h-14 sm:w-14"
       } ${
         isActive
-          ? "border-[#8ca084] bg-[#dfe8dc] text-[#22352b]"
-          : "border-[#d3ddd0] bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
+          ? "border-transparent bg-[#dfe8dc] text-[#22352b]"
+          : "border-transparent bg-[#fdfcf8] text-[#405a49] hover:bg-[#eef3eb]"
       }`}
       type="button"
       aria-label={
@@ -467,7 +317,7 @@ export function TopCornerCameraButton({
       <svg
         className={
           small
-            ? "h-5 w-5 desktop-landscape:h-6 desktop-landscape:w-6"
+            ? "h-5 w-5"
             : compact
               ? "h-5 w-5"
               : "h-6 w-6 sm:h-7 sm:w-7"

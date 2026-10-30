@@ -1,8 +1,9 @@
 import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
-import { BUILD_RECEIPT_BEVEL_STYLE, BUILD_RECEIPT_EXPORT_SCALE, type BuildReceiptSvg, createBuildReceiptSvg } from "./receipt-model";
+import { BUILD_RECEIPT_EXPORT_SCALE, type BuildReceiptBedPosition, type BuildReceiptSvg, createBuildReceiptSvg } from "./receipt-model";
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
-import { type CSSProperties, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CloseIcon } from "../components/ControlPrimitives";
 
 export type BuildReceiptOverlayProps = {
   beds: WallBedConfig[];
@@ -10,6 +11,15 @@ export type BuildReceiptOverlayProps = {
   onClose: () => void;
   roomDimensions: WallBedRoomDimensions;
 };
+
+export function BlueprintIcon() {
+  return (
+    <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 4h16v16H4zM4 10h9V4M13 10v10M13 15h7" />
+      <path d="M7 7h3M16 7h1M7 14v3" />
+    </svg>
+  );
+}
 
 export function ReceiptIcon() {
   return (
@@ -90,6 +100,7 @@ export function downloadBuildReceiptImage(receipt: BuildReceiptSvg, filename: st
       URL.revokeObjectURL(downloadUrl);
     }, "image/png");
   };
+  image.onerror = () => URL.revokeObjectURL(objectUrl);
   image.src = objectUrl;
 }
 
@@ -99,123 +110,63 @@ export function BuildReceiptOverlay({
   onClose,
   roomDimensions,
 }: BuildReceiptOverlayProps) {
-  const receipts = useMemo(
-    () =>
-      configurationMode === "cabinets"
-        ? [
-            {
-              alt: "Wardrobe room blueprint with room dimensions and furniture table",
-              filename: "wardrobe-blueprint.png",
-              label: "wardrobe",
-              receipt: createBuildReceiptSvg(
-                beds,
-                roomDimensions,
-                "closed",
-                configurationMode,
-              ),
-            },
-          ]
-        : [
-            {
-              alt: "Open wall bed room blueprint with room dimensions and bed cabinet table",
-              filename: "wall-bed-blueprint-open.png",
-              label: "open",
-              receipt: createBuildReceiptSvg(
-                beds,
-                roomDimensions,
-                "open",
-                configurationMode,
-              ),
-            },
-            {
-              alt: "Closed wall bed room blueprint with room dimensions and bed cabinet table",
-              filename: "wall-bed-blueprint-closed.png",
-              label: "closed",
-              receipt: createBuildReceiptSvg(
-                beds,
-                roomDimensions,
-                "closed",
-                configurationMode,
-              ),
-            },
-          ],
-    [beds, configurationMode, roomDimensions],
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [bedPosition, setBedPosition] = useState<BuildReceiptBedPosition>("open");
+  const isWardrobe = configurationMode === "cabinets";
+  const position = isWardrobe ? "closed" : bedPosition;
+  const receipt = useMemo(
+    () => createBuildReceiptSvg(beds, roomDimensions, position, configurationMode),
+    [beds, configurationMode, position, roomDimensions],
   );
-  const panelStyle = {
-    ...BUILD_RECEIPT_BEVEL_STYLE,
-    aspectRatio: `${receipts[0].receipt.width} / ${receipts[0].receipt.height}`,
-  } satisfies CSSProperties;
+  const filename = isWardrobe ? "wardrobe-blueprint.png" : `wall-bed-blueprint-${position}.png`;
 
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
-    document.addEventListener("keydown", closeOnEscape);
-
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
-  if (typeof document === "undefined") {
-    return null;
-  }
+  if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[2500] overflow-y-auto bg-black/75 px-4 py-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Room blueprint receipt"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_1.5rem)] max-w-[48rem] overflow-hidden rounded-3xl border border-[#d8e2d4] bg-[#f6f3ed] p-0 text-[#22352b] shadow-2xl backdrop:bg-black/65 sm:max-h-[calc(100dvh_-_3rem)]"
+      aria-labelledby="room-blueprint-title"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div
-        className="relative z-10 flex min-h-[calc(100svh-3rem)] w-full flex-col items-center justify-center gap-4 py-12"
-      >
-        <div
-          className={`grid w-full grid-cols-1 items-start gap-x-4 gap-y-20 ${
-            receipts.length === 1
-              ? "max-w-[34rem]"
-              : "max-w-[34rem] wide-desktop-landscape:max-w-[70rem] wide-desktop-landscape:grid-cols-2 wide-desktop-landscape:gap-y-4"
-          }`}
-        >
-          {receipts.map((receiptItem) => (
-            <div
-              key={`receipt-${receiptItem.label}`}
-              className="relative min-w-0"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <button
-                className="absolute bottom-[calc(100%+0.5rem)] left-1/2 z-10 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-[#fdfcf8] px-4 font-sans text-sm font-bold capitalize text-[#22352b] shadow-[0_12px_34px_rgba(0,0,0,0.24)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-black/60"
-                type="button"
-                onClick={() =>
-                  downloadBuildReceiptImage(
-                    receiptItem.receipt,
-                    receiptItem.filename,
-                  )
-                }
-              >
-                <DownloadIcon />
-                <span>Export {receiptItem.label}</span>
-              </button>
-
-              <div
-                className="w-full overflow-hidden bg-[#fdfcf8] p-2 shadow-[0_28px_90px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.9)] ring-1 ring-white/35"
-                style={panelStyle}
-              >
-                <img
-                  className="block h-full w-full select-none object-fill"
-                  src={receiptItem.receipt.dataUrl}
-                  alt={receiptItem.alt}
-                  draggable={false}
-                />
-              </div>
+      <div className="flex max-h-[calc(100dvh_-_2rem)] flex-col sm:max-h-[calc(100dvh_-_3rem)]">
+        <header className="flex shrink-0 items-center justify-between gap-4 px-4 pt-3 sm:px-6 sm:pt-4">
+          <h2 id="room-blueprint-title" className="font-sans text-base font-bold sm:text-lg">Room blueprint</h2>
+          <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[#e8ede3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]" type="button" aria-label="Close blueprint" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </header>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 pb-4 pt-2 sm:px-6">
+          {!isWardrobe ? (
+            <div className="relative grid h-11 grid-cols-2 overflow-hidden rounded-full border border-[#ccd9c8] bg-[#fdfcf8] p-1 font-sans text-xs font-semibold sm:text-sm" role="group" aria-label="Blueprint bed position">
+              <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%_-_0.25rem)] rounded-full bg-[#30483b] transition-transform duration-300 ease-out motion-reduce:transition-none ${bedPosition === "closed" ? "translate-x-full" : "translate-x-0"}`} />
+              {(["open", "closed"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={bedPosition === value} onClick={() => setBedPosition(value)} className={`relative z-10 rounded-full px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${bedPosition === value ? "text-[#fdfcf8]" : "text-[#30483b] hover:text-[#22352b]"}`}>
+                  {value === "open" ? "Opened" : "Closed"}
+                </button>
+              ))}
             </div>
-          ))}
+          ) : <span className="font-sans text-sm font-semibold text-[#596d60]">Wardrobe plan</span>}
+          <button className="ml-auto flex h-11 items-center justify-center gap-2 rounded-full bg-[#30483b] px-4 font-sans text-xs font-semibold text-[#fdfcf8] hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 sm:text-sm" type="button" onClick={() => downloadBuildReceiptImage(receipt, filename)}>
+            <DownloadIcon />
+            <span>Download PNG</span>
+          </button>
+        </div>
+        <div className="min-h-0 overflow-auto overscroll-contain border-t border-[#d8e2d4] bg-[#e8e9e2] p-2 sm:p-4">
+          {/* Generated SVG uses a data URL and retains its native proportions. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mx-auto block h-auto w-full rounded-xl bg-[#fdfcf8] shadow-sm" src={receipt.dataUrl} width={receipt.width} height={receipt.height} alt={`${isWardrobe ? "Wardrobe" : position === "open" ? "Opened wall bed" : "Closed wall bed"} room blueprint with room measurements and furniture dimensions`} draggable={false} />
         </div>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }
