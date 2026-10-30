@@ -1,4 +1,4 @@
-import { AdaptivePillLabel, CloseIcon } from "../components/ControlPrimitives";
+import { AdaptivePillLabel } from "../components/ControlPrimitives";
 import { createOrderReviewSummary, formatKwdPrice } from "../domain/pricing";
 import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
 import { BlueprintIcon, BuildReceiptOverlay, ReceiptIcon } from "./BuildReceiptOverlay";
@@ -20,7 +20,7 @@ export function PricePaySection({
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isBlueprintOpen, setIsBlueprintOpen] = useState(false);
-  const reviewCloseRef = useRef<HTMLButtonElement>(null);
+  const reviewPanelRef = useRef<HTMLDivElement>(null);
   const orderReview = useMemo(() => createOrderReviewSummary(beds), [beds]);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function PricePaySection({
       return;
     }
 
-    reviewCloseRef.current?.focus();
+    reviewPanelRef.current?.focus({ preventScroll: true });
 
     const closeIfOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
@@ -106,16 +106,15 @@ export function PricePaySection({
 
           {isReviewOpen ? (
             <div
+              ref={reviewPanelRef}
               id="wall-bed-order-review"
-              className="absolute bottom-[calc(100%+0.65rem)] right-0 z-[1200] flex max-h-[calc(100dvh_-_7rem)] w-full flex-col rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+              className="absolute bottom-[calc(100%+0.65rem)] right-0 z-[1200] flex max-h-[calc(100dvh_-_7rem)] w-full flex-col rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_42px_rgba(48,72,59,0.18)] outline-none"
               role="dialog"
               aria-label="Order receipt"
+              tabIndex={-1}
             >
-              <div className="mb-2 flex shrink-0 items-center justify-between gap-3 px-1">
+              <div className="mb-2 shrink-0 px-1">
                 <h2 className="font-sans text-sm font-bold text-[#22352b]">Order receipt</h2>
-                <button ref={reviewCloseRef} className="flex h-9 w-9 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084]" type="button" aria-label="Close receipt" onClick={() => { setIsReviewOpen(false); reviewButtonRef.current?.focus(); }}>
-                  <CloseIcon />
-                </button>
               </div>
               <div className="max-h-[min(18rem,45dvh)] min-h-0 overflow-y-auto pr-1 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]">
                 {orderReview.bedItems.length > 0 ? (

@@ -10,6 +10,8 @@ export const BUILD_RECEIPT_IMAGE_WIDTH = 980;
 
 export const BUILD_RECEIPT_IMAGE_PADDING = 64;
 
+export const BUILD_RECEIPT_BLUEPRINT_TITLE_GAP = 58;
+
 export const BUILD_RECEIPT_BLUEPRINT_MAX_DEPTH = 720;
 
 export const BUILD_RECEIPT_ROOM_DIMENSION_TABLE_HEIGHT = 124;
@@ -22,7 +24,7 @@ export const BUILD_RECEIPT_EXPORT_SCALE = 2;
 
 export const BUILD_RECEIPT_GRID_SQUARE_METERS = 0.2;
 
-export const BUILD_RECEIPT_GRID_LABEL = "20x20 cm²";
+export const BUILD_RECEIPT_GRID_LABEL = "20 cm²";
 
 export const BUILD_RECEIPT_BED_ROW_TINT_SATURATION = 45;
 
@@ -536,8 +538,10 @@ export function createBuildReceiptSvg(
     42 +
     BUILD_RECEIPT_BED_TABLE_HEADER_HEIGHT +
     Math.max(1, furnitureRows.length) * BUILD_RECEIPT_BED_TABLE_ROW_HEIGHT;
+  const blueprintTitleY = BUILD_RECEIPT_IMAGE_PADDING - 34;
+  const blueprintY = blueprintTitleY + BUILD_RECEIPT_BLUEPRINT_TITLE_GAP;
   const imageHeight =
-    BUILD_RECEIPT_IMAGE_PADDING +
+    blueprintY +
     blueprintHeight +
     42 +
     BUILD_RECEIPT_ROOM_DIMENSION_TABLE_HEIGHT +
@@ -545,7 +549,6 @@ export function createBuildReceiptSvg(
     bedTableHeight +
     BUILD_RECEIPT_IMAGE_PADDING;
   const blueprintX = contentX + (contentWidth - blueprintWidth) / 2;
-  const blueprintY = BUILD_RECEIPT_IMAGE_PADDING;
   const roomTableY = blueprintY + blueprintHeight + 42;
   const bedTableY =
     roomTableY + BUILD_RECEIPT_ROOM_DIMENSION_TABLE_HEIGHT + 34;
@@ -569,13 +572,12 @@ export function createBuildReceiptSvg(
         ? "Wardrobe"
         : "Wardrobes"
       : `${bedTitleNoun} ${bedPositionTitle}`;
-  const blueprintTitleY = blueprintY - 34;
   const gridSquareSize = blueprintScale * BUILD_RECEIPT_GRID_SQUARE_METERS;
   const gridLegendSquareSize = Math.min(Math.max(gridSquareSize, 22), 32);
   const gridLegendEqualsGap = 12;
   const gridLegendEqualsWidth = 18;
-  const gridLegendLabelGap = 12;
-  const gridLegendLabelWidth = 121;
+  const gridLegendLabelGap = 8;
+  const gridLegendLabelWidth = 80;
   const gridLegendEqualsX = gridLegendSquareSize + gridLegendEqualsGap;
   const gridLegendLabelX =
     gridLegendEqualsX +
@@ -783,6 +785,7 @@ export function createBuildReceiptSvg(
         .plan-label { fill: #111111; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
         .table-title { fill: #111111; font-family: Arial, sans-serif; font-size: 26px; font-weight: 700; }
         .table-head { fill: #111111; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
+        .wall-label { font-size: 22px; }
         .table-value { fill: #111111; font-family: Arial, sans-serif; font-size: 20px; font-weight: 600; }
         .table-small { font-size: 17px; }
         .footer-note { fill: #344238; font-family: Arial, sans-serif; font-size: 17px; font-weight: 600; }
@@ -796,10 +799,10 @@ export function createBuildReceiptSvg(
       <rect x="${blueprintX}" y="${blueprintY}" width="${blueprintWidth}" height="${blueprintHeight}" fill="none" stroke="#111111" stroke-width="3" />
       <text x="${contentX + contentWidth / 2}" y="${blueprintTitleY}" class="table-title" text-anchor="middle">Room blueprint - ${blueprintTitleSubject}</text>
       ${gridLegend}
-      <text x="${blueprintX + blueprintWidth / 2}" y="${blueprintY - 8}" class="table-head" text-anchor="middle">Wall A</text>
+      <text x="${blueprintX + blueprintWidth / 2}" y="${blueprintY - 8}" class="table-head wall-label" text-anchor="middle">Wall A</text>
       ${rectMarkup}
-      <text x="${blueprintX + blueprintWidth + 18}" y="${blueprintY + blueprintHeight / 2}" class="table-head" text-anchor="middle" transform="rotate(90 ${blueprintX + blueprintWidth + 18} ${blueprintY + blueprintHeight / 2})">Wall B</text>
-      <text x="${blueprintX - 18}" y="${blueprintY + blueprintHeight / 2}" class="table-head" text-anchor="middle" transform="rotate(-90 ${blueprintX - 18} ${blueprintY + blueprintHeight / 2})">Wall C</text>
+      <text x="${blueprintX + blueprintWidth + 18}" y="${blueprintY + blueprintHeight / 2}" class="table-head wall-label" text-anchor="middle" transform="rotate(90 ${blueprintX + blueprintWidth + 18} ${blueprintY + blueprintHeight / 2})">Wall B</text>
+      <text x="${blueprintX - 18}" y="${blueprintY + blueprintHeight / 2}" class="table-head wall-label" text-anchor="middle" transform="rotate(-90 ${blueprintX - 18} ${blueprintY + blueprintHeight / 2})">Wall C</text>
       ${roomDimensionTable}
       ${bedTable}
       <text x="${contentX + contentWidth / 2}" y="${imageHeight - 30}" class="footer-note" text-anchor="middle">Position distance is measured from the left side of the wall</text>
