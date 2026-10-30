@@ -51,7 +51,7 @@ export function ShowcaseViewer({ controller, isSheetCollapsed }: ShowcaseViewerP
       <WallBedScene
         cameraZoomResetKey={cameraZoomResetKey}
         className="h-full min-h-0 bg-[#fbfaf7]"
-        controlsClassName="inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-20 flex justify-center px-[4.25rem] desktop-landscape:top-4 desktop-landscape:px-[4.5rem]"
+        controlsClassName="inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-20 flex justify-center px-[3.75rem] sm:px-[4.25rem] desktop-landscape:top-4 desktop-landscape:px-[4.5rem]"
         fitBounds={wallBedFitBounds}
         mobileFitBounds={mobileWallBedFitBounds}
         mobileCameraZoom={isSheetCollapsed ? 0.9 : 1}

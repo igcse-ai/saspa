@@ -14,10 +14,6 @@
   overflow: hidden;
 }
 
-.layout[data-stacked-controls="true"] {
-  --sheet-clearance: calc(8rem + env(safe-area-inset-top, 0px));
-}
-
 .viewer {
   position: absolute;
   inset: 0 0 max(0px, calc(var(--canvas-reference-height) - 2rem));
@@ -213,8 +209,7 @@
 }
 
 @media (min-width: 40rem) {
-  .layout,
-  .layout[data-stacked-controls="true"] {
+  .layout {
     --sheet-clearance: calc(5.5rem + env(safe-area-inset-top, 0px));
   }
 

@@ -1,4 +1,4 @@
-import { COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, OPEN_CLOSE_BUTTON_CLASS } from "../domain/constants";
+import { MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX, OPEN_CLOSE_BUTTON_CLASS } from "../domain/constants";
 import { AdaptivePillLabel } from "./ControlPrimitives";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -27,8 +27,8 @@ export function OpenCloseToggle({
       className={`relative grid w-full grid-cols-2 overflow-hidden rounded-full border border-transparent bg-[#fdfcf8] font-sans font-semibold text-[#30483b] ${
         compact
           ? roomy
-            ? "h-11 text-[0.78rem]"
-            : "h-11 text-[0.76rem]"
+            ? "h-11 text-[0.6875rem] desktop-landscape:text-[0.78125rem]"
+            : "h-11 text-[0.65625rem] desktop-landscape:text-[0.75rem]"
           : "h-11 text-[clamp(0.72rem,2cqw,0.95rem)]"
       }`}
       role="group"
@@ -45,7 +45,7 @@ export function OpenCloseToggle({
           compact
             ? roomy
               ? "px-1.5"
-              : "px-1"
+              : "px-0.5 sm:px-1"
             : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
           isOpen
@@ -59,13 +59,7 @@ export function OpenCloseToggle({
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">
-            <AdaptivePillLabel
-              maxFontSize={
-                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
-                (roomy ? 1 : 0.5)
-              }
-              text={openLabel}
-            />
+            <AdaptivePillLabel text={openLabel} />
           </span>
         ) : (
           <>
@@ -86,7 +80,7 @@ export function OpenCloseToggle({
           compact
             ? roomy
               ? "px-1.5"
-              : "px-1"
+              : "px-0.5 sm:px-1"
             : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
           isOpen
@@ -100,13 +94,7 @@ export function OpenCloseToggle({
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">
-            <AdaptivePillLabel
-              maxFontSize={
-                COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
-                (roomy ? 1 : 0.5)
-              }
-              text={closeLabel}
-            />
+            <AdaptivePillLabel text={closeLabel} />
           </span>
         ) : (
           <>
@@ -149,9 +137,9 @@ export function BedAndDoorControls({
 }: BedAndDoorControlsProps) {
   const hasMultipleControls = hasCabinetDoors && showBedControl;
   return (
-    <div className={`flex w-full max-w-[14.5rem] flex-col items-center gap-2 sm:flex-row sm:justify-center ${hasMultipleControls ? "sm:max-w-[22rem]" : ""}`}>
+    <div className={`flex w-full min-w-0 items-center justify-center gap-1 sm:gap-2 ${hasMultipleControls ? "max-w-[22rem]" : "max-w-[14.5rem]"}`}>
       {showBedControl ? (
-        <div className="w-full min-w-0 sm:flex-1">
+        <div className="min-w-0 flex-1">
           <OpenCloseToggle
             compact={hasCabinetDoors}
             isOpen={isBedOpen}
@@ -161,7 +149,7 @@ export function BedAndDoorControls({
         </div>
       ) : null}
       {hasCabinetDoors ? (
-        <div className="w-full min-w-0 sm:flex-1">
+        <div className="min-w-0 flex-1">
           <OpenCloseToggle
             compact
             isOpen={areDoorsOpen}

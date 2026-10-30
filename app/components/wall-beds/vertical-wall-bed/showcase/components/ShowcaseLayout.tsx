@@ -11,7 +11,7 @@ type ShowcaseLayoutProps = {
 export function ShowcaseLayout({ controller }: ShowcaseLayoutProps) {
   const [isSheetCollapsed, setIsSheetCollapsed] = useState(false);
   return (
-    <div data-showcase-layout data-has-furniture={controller.beds.length > 0} data-sheet-collapsed={isSheetCollapsed} className={styles.layout} data-stacked-controls={controller.configurationMode === "beds" && controller.hasCabinetDoors}>
+    <div data-showcase-layout data-has-furniture={controller.beds.length > 0} data-sheet-collapsed={isSheetCollapsed} className={styles.layout}>
       <ShowcaseViewer controller={controller} isSheetCollapsed={isSheetCollapsed} />
       <ShowcaseSidebar controller={controller} onCollapsedChange={setIsSheetCollapsed} />
     </div>
