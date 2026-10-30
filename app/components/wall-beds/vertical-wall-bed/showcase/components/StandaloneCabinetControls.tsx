@@ -6,7 +6,7 @@ import { AnimatedCollapse, CollapsibleTitle, RemoveControl, useCollapsibleItems 
 import { CabinetControlSection, TopCabinetControlSection } from "./CabinetControlSections";
 import { CabinetDoorDropdown, SideCabinetOptionIcon } from "./CabinetFields";
 import { type BedControlCardProps } from "./control-types";
-import { AdaptiveOffsetInput, ArrowIcon, ChevronIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptiveOffsetInput, AdaptivePillLabel, ArrowIcon, ChevronIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
 import { scrollOpenDropdownIntoView } from "./dom-utils";
 import { TexturePicker, WallSelectorDropdown } from "./WallBedFields";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
@@ -87,10 +87,8 @@ export function StandaloneCabinetTypeDropdown({
           onOpenChange?.(nextIsOpen);
         }}
       >
-        <span className="min-w-0 flex-1 truncate px-6 text-center">
-          {getCabinetLabel(value)}
-        </span>
-        <span className="absolute right-3">
+        <AdaptivePillLabel text={getCabinetLabel(value)} />
+        <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon isOpen={isOpen} />
         </span>
       </button>
@@ -163,14 +161,14 @@ export function CabinetWidthEditor({
 
   return (
     <div
-      className={`flex h-11 min-w-0 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 ${hasError ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]" : "border-[#ccd9c8]"
+      className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 sm:gap-1.5 sm:px-1.5 ${hasError ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]" : "border-[#ccd9c8]"
         }`}
       role="group"
       aria-label={`${cabinetName} width`}
       data-invalid={hasError || undefined}
     >
       <button
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] disabled:opacity-35"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] sm:h-8 sm:w-8 disabled:opacity-35"
         type="button"
         aria-label={`Decrease ${cabinetName} width`}
         disabled={currentIndex <= 0}
@@ -179,13 +177,13 @@ export function CabinetWidthEditor({
         <ArrowIcon direction="left" />
       </button>
       <output className="min-w-0 flex-1 text-center font-sans font-semibold text-[#30483b]">
-        {widthCm}
+        <AdaptivePillLabel text={String(widthCm)} />
       </output>
-      <span className="rounded-full bg-[#eaf0e6] px-2 py-1 font-sans text-[0.7rem] font-semibold text-[#405a49]">
+      <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">
         cm
       </span>
       <button
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] disabled:opacity-35"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] sm:h-8 sm:w-8 disabled:opacity-35"
         type="button"
         aria-label={`Increase ${cabinetName} width`}
         disabled={currentIndex < 0 || currentIndex >= widthOptions.length - 1}
@@ -304,7 +302,7 @@ export function StandaloneCabinetControlCard({
         <AnimatedCollapse isExpanded={isExpanded}>
           <div data-showcase-primary className="flex flex-col gap-3 pt-4">
             <div className={`relative grid w-full gap-2.5 ${useStackedLayout ? "grid-cols-1" : "grid-cols-2"}`}>
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div data-showcase-preview-field className="flex min-w-0 flex-col gap-1.5">
                 <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
                 <StandaloneCabinetTypeDropdown
                   availability={mainTypeAvailability}
@@ -315,13 +313,13 @@ export function StandaloneCabinetControlCard({
                 />
               </div>
 
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div data-showcase-preview-field className="flex min-w-0 flex-col gap-1.5">
                 <label className={BED_PARAMETER_LABEL_CLASS} htmlFor={offsetInputId}>
                   Position from left wall
                 </label>
-                <span data-setting-field aria-invalid={Boolean(offsetError) || undefined} className={`flex h-11 min-w-0 items-center gap-1 rounded-full border bg-[#fdfcf8] px-1.5 ${offsetError ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]" : "border-[#ccd9c8]"}`}>
+                <span data-setting-field aria-invalid={Boolean(offsetError) || undefined} className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border bg-[#fdfcf8] px-1 sm:gap-1.5 sm:px-1.5 ${offsetError ? "border-[#b86a5d] ring-2 ring-[#e9c7c0]" : "border-[#ccd9c8]"}`}>
                   <button
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] sm:h-8 sm:w-8"
                     type="button"
                     aria-label={`Decrease ${cabinetGroup.name} position`}
                     onClick={() => onOffsetStep(cabinetGroup.id, -OFFSET_STEP_CM)}
@@ -336,9 +334,9 @@ export function StandaloneCabinetControlCard({
                     onBlur={() => onOffsetInputBlur(cabinetGroup.id)}
                     onChange={(value) => onOffsetInputChange(cabinetGroup.id, value)}
                   />
-                  <span className="rounded-full bg-[#eaf0e6] px-2 py-1 font-sans text-[0.7rem] font-semibold text-[#405a49]">cm</span>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eaf0e6] px-1.5 py-0.5 font-sans text-[0.64rem] font-semibold text-[#405a49] sm:px-2.5 sm:py-1 sm:text-[0.7rem]">cm</span>
                   <button
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#405a49] hover:bg-[#eef3eb] sm:h-8 sm:w-8"
                     type="button"
                     aria-label={`Increase ${cabinetGroup.name} position`}
                     onClick={() => onOffsetStep(cabinetGroup.id, OFFSET_STEP_CM)}

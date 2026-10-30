@@ -7,9 +7,10 @@ import type { ShowcaseController } from "../hooks/useShowcaseController";
 
 type ShowcaseSidebarProps = {
   controller: ShowcaseController;
+  onCollapsedChange: (isCollapsed: boolean) => void;
 };
 
-export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
+export function ShowcaseSidebar({ controller, onCollapsedChange }: ShowcaseSidebarProps) {
   const {
     addBed,
     addCabinet,
@@ -54,14 +55,18 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
   } = controller;
 
   return (
-    <ShowcaseControlSheet scrollRef={parameterPanelRef} furnitureIds={beds.map((bed) => bed.id)}>
+    <ShowcaseControlSheet
+      scrollRef={parameterPanelRef}
+      furnitureIds={beds.map((bed) => bed.id)}
+      onCollapsedChange={onCollapsedChange}
+      footer={<PricePaySection beds={beds} configurationMode={configurationMode} roomDimensions={safeRoomDimensions} />}
+    >
       <div
         ref={parameterPanelRef}
-        className={`${styles.parameters} ${
-          isParameterDragScrolling
+        className={`${styles.parameters} ${isParameterDragScrolling
             ? "cursor-grabbing select-none"
             : "cursor-grab"
-        }`}
+          }`}
         onLostPointerCapture={endParameterDragScroll}
         onPointerCancel={endParameterDragScroll}
         onPointerDown={startParameterDragScroll}
@@ -117,11 +122,6 @@ export function ShowcaseSidebar({ controller }: ShowcaseSidebarProps) {
         />
       </div>
 
-      <PricePaySection
-        beds={beds}
-        configurationMode={configurationMode}
-        roomDimensions={safeRoomDimensions}
-      />
     </ShowcaseControlSheet>
   );
 }

@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { ChevronIcon, CloseIcon } from "./ControlPrimitives";
+import { AdaptivePillLabel, ChevronIcon, CloseIcon } from "./ControlPrimitives";
 import styles from "./ShowcaseLayout.module.css";
 
 export type CollapseControlProps = {
@@ -43,7 +43,7 @@ export function CollapsibleTitle({ name, isExpanded, onExpandedChange, className
   return (
     <div className={`flex min-w-0 items-center justify-center ${className}`} data-control-header>
       <button className="flex min-h-7 min-w-0 max-w-full items-center justify-center gap-1 hover:text-[#22352b] [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0" type="button" aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name}`} aria-expanded={isExpanded} onClick={onExpandedChange}>
-        <span className="truncate">{name}</span>
+        <AdaptivePillLabel text={name} />
         <ChevronIcon direction={isExpanded ? "up" : "down"} />
       </button>
     </div>

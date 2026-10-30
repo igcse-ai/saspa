@@ -149,6 +149,7 @@ type CameraControlsProps = {
   cameraMinDistance: number;
   cameraTarget: readonly [number, number, number];
   cameraZoomResetKey: number;
+  cameraZoom?: number;
   isTopCornerViewActive: boolean;
   topCornerCameraPosition: readonly [number, number, number];
   topCornerCameraTarget: readonly [number, number, number];
@@ -161,6 +162,7 @@ export function CameraControls({
   cameraMinDistance,
   cameraTarget,
   cameraZoomResetKey,
+  cameraZoom = 1,
   isTopCornerViewActive,
   topCornerCameraPosition,
   topCornerCameraTarget,
@@ -578,7 +580,13 @@ export function CameraControls({
     topCornerCameraTarget,
   ]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera: frameCamera }, delta) => {
+    // This is a small adjustment to the current view, independent of canvas size.
+    if (frameCamera.zoom !== cameraZoom) {
+      frameCamera.zoom = cameraZoom;
+      frameCamera.updateProjectionMatrix();
+    }
+
     if (!controls.current) {
       return;
     }

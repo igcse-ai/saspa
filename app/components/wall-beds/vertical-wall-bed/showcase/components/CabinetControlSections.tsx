@@ -4,7 +4,7 @@ import { getCabinetWidthOptionsCm, getStandaloneCabinetWidthOptionsCm } from "..
 import { type CabinetOptionId, type CabinetSwapAvailability, type OverbedSwapAvailability, type SideCabinetHeight, type SideCabinetPlacement, type SideCabinetPlacementAvailability, type ThumbnailUrlMap, type WallBedConfig, type WallBedSideCabinetConfig, type WallBedTopCabinetConfig } from "../domain/types";
 import { CabinetDoorDropdown, SideCabinetHeightToggle, SideCabinetPlacementToggle } from "./CabinetFields";
 import { CabinetSwapControl, OverbedSwapControl, SimpleVerticalSideAccessorySwapControl } from "./CabinetSwapControls";
-import { ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptivePillLabel, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
 import { type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, type SimpleVerticalSideAccessoryType, TOP_WALL_BED_CABINET_OPTION } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 import { useState } from "react";
@@ -229,7 +229,7 @@ export function CabinetControlSection({
                       setHasWidthError(!onWidthChange(cabinet.id, widthCm))
                     }
                   >
-                    {widthCm} cm
+                    <AdaptivePillLabel text={`${widthCm} cm`} />
                   </button>
                 ))}
               </div>

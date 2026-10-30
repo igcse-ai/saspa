@@ -2,7 +2,7 @@ import { BED_OPTION_PALETTE_CLASS } from "../domain/constants";
 import { getCabinetLabel, getOverbedLabel, getOverbedOptions } from "../domain/model";
 import { type CabinetCategory, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type OverbedSwapAvailability, type SideCabinetPlacement, type WallBedConfig, type WallBedThumbnailGroups } from "../domain/types";
 import { OverbedOptionIcon, SideCabinetOptionIcon, SideCabinetPlacementToggle, SimpleVerticalSideAccessoryIcon } from "./CabinetFields";
-import { ChevronIcon, createThumbnailPreviewStyle, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptivePillLabel, ChevronIcon, createThumbnailPreviewStyle, PaletteSegmentedToggle } from "./ControlPrimitives";
 import { scrollOpenDropdownIntoView } from "./dom-utils";
 import { type HorizontalOverbedCabinetType, SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS, type SimpleVerticalSideAccessoryType, TOP_WALL_BED_CABINET_OPTION, WALL_BED_CABINET_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -192,7 +192,7 @@ export function AddCabinetDropdown({
             openDropdown();
           }}
         >
-          <span>Add cabinet</span>
+          <AdaptivePillLabel text="Add cabinet" />
           <span className="text-[#6d7d6f]">
             <ChevronIcon isOpen={isOpen} />
           </span>
@@ -419,7 +419,7 @@ export function AddCabinetDropdown({
                   buttonRef.current?.focus();
                 }}
               >
-                {addButtonLabel}
+                <AdaptivePillLabel text={addButtonLabel} />
               </button>
             ) : null}
           </div>
@@ -429,153 +429,20 @@ export function AddCabinetDropdown({
   );
 }
 
-export type StandaloneCabinetAddDropdownProps = {
+export type StandaloneCabinetAddButtonProps = {
   availability: Record<CabinetOptionId, boolean>;
-  compactParent?: boolean;
   onAdd: (cabinetType: CabinetOptionId) => boolean;
 };
 
-export function StandaloneCabinetAddDropdown({
-  availability,
-  compactParent = false,
-  onAdd,
-}: StandaloneCabinetAddDropdownProps) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const paletteRef = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedType, setSelectedType] = useState<CabinetOptionId | null>(null);
-  const closeDropdown = useCallback(() => setIsOpen(false), []);
-
-  useLayoutEffect(() => {
-    if (isOpen) {
-      scrollOpenDropdownIntoView(paletteRef.current);
-    }
-  }, [isOpen, selectedType]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const closeIfOutside = (event: PointerEvent | FocusEvent) => {
-      const target = event.target;
-
-      if (
-        target instanceof Node &&
-        (buttonRef.current?.contains(target) || paletteRef.current?.contains(target))
-      ) {
-        return;
-      }
-
-      closeDropdown();
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeDropdown();
-        buttonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener("pointerdown", closeIfOutside);
-    document.addEventListener("focusin", closeIfOutside);
-    document.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-      document.removeEventListener("pointerdown", closeIfOutside);
-      document.removeEventListener("focusin", closeIfOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [closeDropdown, isOpen]);
-
+export function StandaloneCabinetAddButton({ availability, onAdd }: StandaloneCabinetAddButtonProps) {
   return (
-    <div className={`relative min-w-0 ${isOpen ? "z-[2100]" : "z-0"}`}>
-      <button
-        ref={buttonRef}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-sm font-bold text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        type="button"
-        aria-expanded={isOpen}
-        aria-haspopup="dialog"
-        onClick={() => {
-          if (isOpen) {
-            closeDropdown();
-          } else {
-            setSelectedType(null);
-            setIsOpen(true);
-          }
-        }}
-      >
-        <span>Add wardrobe</span>
-        <span className="text-[#6d7d6f]">
-          <ChevronIcon isOpen={isOpen} />
-        </span>
-      </button>
-
-      {isOpen ? (
-        <div
-          ref={paletteRef}
-          className={`${BED_OPTION_PALETTE_CLASS} ${
-            compactParent
-              ? "right-0 w-[calc(200%+0.75rem)]"
-              : "inset-x-0"
-          }`}
-          role="dialog"
-          aria-label="Choose a cabinet model"
-        >
-          <div className="grid grid-cols-3 gap-2">
-            {WALL_BED_CABINET_OPTIONS.map((option) => {
-              const isAvailable = availability[option.id];
-              const isSelected = selectedType === option.id;
-
-              return (
-                <button
-                  key={option.id}
-                  className={`min-w-0 rounded-xl p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${
-                    isSelected ? "bg-[#dfe8dc]" : "hover:bg-[#eef3eb]"
-                  } ${
-                    isAvailable
-                      ? "text-[#30483b]"
-                      : "cursor-not-allowed text-[#899487] opacity-65"
-                  }`}
-                  type="button"
-                  aria-disabled={!isAvailable || undefined}
-                  aria-pressed={isSelected}
-                  disabled={!isAvailable}
-                  onClick={() => setSelectedType(option.id)}
-                >
-                  <span
-                    className="flex w-full items-center justify-center rounded-lg border border-[#c4d0bc] bg-white"
-                    style={{ aspectRatio: "4 / 5" }}
-                    aria-hidden="true"
-                  >
-                    <SideCabinetOptionIcon type={option.id} />
-                  </span>
-                  <span className="mt-1.5 block break-words text-center font-sans text-[0.64rem] font-bold leading-tight">
-                    {option.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedType ? (
-            <button
-              className="mt-3 h-11 w-full rounded-full border border-[#30483b] bg-[#30483b] px-4 font-sans text-sm font-bold text-[#fdfcf8] transition-colors hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fdfcf8]"
-              type="button"
-              onClick={() => {
-                if (!onAdd(selectedType)) {
-                  return;
-                }
-
-                closeDropdown();
-                buttonRef.current?.focus();
-              }}
-            >
-              Add {getCabinetLabel(selectedType)}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    <button
+      className="flex h-12 w-full items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-sm font-bold text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+      type="button"
+      disabled={!availability["cabinet-3"]}
+      onClick={() => onAdd("cabinet-3")}
+    >
+      <AdaptivePillLabel text="Add cabinet" />
+    </button>
   );
 }
-

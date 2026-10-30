@@ -1,4 +1,4 @@
-import { CloseIcon } from "../components/ControlPrimitives";
+import { AdaptivePillLabel, CloseIcon } from "../components/ControlPrimitives";
 import { createOrderReviewSummary, formatKwdPrice } from "../domain/pricing";
 import { type ConfigurationMode, type WallBedConfig } from "../domain/types";
 import { BlueprintIcon, BuildReceiptOverlay, ReceiptIcon } from "./BuildReceiptOverlay";
@@ -76,8 +76,10 @@ export function PricePaySection({
               aria-haspopup="dialog"
               onClick={() => setIsReviewOpen((value) => !value)}
             >
-              <ReceiptIcon />
-              <span>Receipt</span>
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1 [&_svg]:shrink-0 sm:gap-2">
+                <ReceiptIcon />
+                <AdaptivePillLabel text="Receipt" />
+              </span>
             </button>
             <button
               className="flex min-w-0 items-center justify-center gap-1 rounded-r-full border-l border-[#d8e2d4] px-1 hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] [&_svg]:h-4 [&_svg]:w-4 sm:gap-2 sm:[&_svg]:h-5 sm:[&_svg]:w-5"
@@ -88,8 +90,10 @@ export function PricePaySection({
                 setIsBlueprintOpen(true);
               }}
             >
-              <BlueprintIcon />
-              <span>Blueprint</span>
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1 [&_svg]:shrink-0 sm:gap-2">
+                <BlueprintIcon />
+                <AdaptivePillLabel text="Blueprint" />
+              </span>
             </button>
           </div>
           <button
@@ -97,7 +101,7 @@ export function PricePaySection({
             type="button"
             onClick={() => setIsReviewOpen(false)}
           >
-            Continue
+            <AdaptivePillLabel text="Continue" />
           </button>
 
           {isReviewOpen ? (

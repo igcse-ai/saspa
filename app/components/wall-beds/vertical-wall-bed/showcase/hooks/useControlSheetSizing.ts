@@ -13,7 +13,7 @@ export function useControlSheetSizing({
   scrollRef,
   handleRef,
 }: ControlSheetSizingRefs) {
-  const sizesRef = useRef({ minimum: 0, maximum: 0 });
+  const sizesRef = useRef({ collapsed: 0, minimum: 0, maximum: 0 });
 
   useLayoutEffect(() => {
     const bounds = boundsRef.current;
@@ -73,13 +73,14 @@ export function useControlSheetSizing({
         const style = getComputedStyle(element);
         return parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
       };
-      // Cache the unfolded base controls by layout/type. Attachments and fold
-      // animations must never change the minimum, even while they are moving.
+      // Cache natural heights so folding cards never moves the sheet stops.
+      // Both furniture modes use the same header and first settings row for
+      // their default height; extra options only contribute to the maximum.
       const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const coreHeight = (card: HTMLElement) => {
+      const coreHeight = (card: HTMLElement, extent: "full" | "preview" = "full") => {
         const style = getComputedStyle(card);
         const expandedPadding = Number(style.getPropertyValue("--card-expanded-padding-rem")) * rootFontSize;
-        const key = `${Math.round(card.getBoundingClientRect().width)}:${style.paddingLeft}:${expandedPadding}:${card.dataset.sizingKey}`;
+        const key = `${extent}:${Math.round(card.getBoundingClientRect().width)}:${style.paddingLeft}:${expandedPadding}:${card.dataset.sizingKey}`;
         const cached = baseCardHeights.get(key);
         if (cached !== undefined) return cached;
         const core = card.querySelector<HTMLElement>("[data-showcase-core]");
@@ -87,9 +88,14 @@ export function useControlSheetSizing({
         const primary = core?.querySelector<HTMLElement>("[data-showcase-primary]");
         const addition = card.querySelector<HTMLElement>("[data-showcase-addition]");
         const addButton = addition?.querySelector<HTMLButtonElement>("button");
-        const height = (header?.getBoundingClientRect().height ?? 0) +
-          (primary?.getBoundingClientRect().height ?? 0) +
-          (addButton?.getBoundingClientRect().height ?? 0) + (addition ? verticalPadding(addition) : 0) +
+        const previewFields = Array.from(primary?.querySelectorAll<HTMLElement>("[data-showcase-preview-field]") ?? []);
+        const primaryHeight = extent === "full"
+          ? primary?.getBoundingClientRect().height ?? 0
+          : primary
+            ? verticalPadding(primary) + Math.max(0, ...previewFields.map((field) => field.getBoundingClientRect().height))
+            : 0;
+        const additionHeight = (addButton?.getBoundingClientRect().height ?? 0) + (addition ? verticalPadding(addition) : 0);
+        const height = (header?.getBoundingClientRect().height ?? 0) + primaryHeight + additionHeight +
           expandedPadding * 2 + borderHeight(card);
         baseCardHeights.set(key, height);
         return height;
@@ -115,7 +121,7 @@ export function useControlSheetSizing({
       const addFurniture = furniture.querySelector<HTMLElement>("[data-showcase-add-furniture]");
       const furnitureGap = parseFloat(getComputedStyle(furniture).rowGap) || 0;
       const emptyExtent = furniture.getBoundingClientRect().bottom - room.getBoundingClientRect().top;
-      const collapsedContent = featuredCard ? coreHeight(featuredCard) : emptyExtent;
+      const minimumContent = featuredCard ? coreHeight(featuredCard, "preview") : emptyExtent;
       const expandedContent = cards.length
         ? room.getBoundingClientRect().height + scrollGap +
           cards.reduce((height, card) => height + fullCardHeight(card), 0) +
@@ -126,17 +132,20 @@ export function useControlSheetSizing({
         verticalPadding(scroll) + actions.getBoundingClientRect().height +
         (sheet ? borderHeight(sheet) : 0);
       const availableHeight = bounds.clientHeight;
-      const minimum = Math.min(availableHeight, Math.ceil(chrome + collapsedContent));
+      const minimum = Math.min(availableHeight, Math.ceil(chrome + minimumContent));
+      // Collapse only the settings viewport; checkout keeps its full height.
+      const collapsed = Math.min(minimum, Math.ceil(chrome - verticalPadding(scroll)));
       const maximum = Math.max(minimum, Math.min(availableHeight, Math.ceil(chrome + expandedContent)));
       const previous = sizesRef.current;
 
-      if (minimum !== previous.minimum || maximum !== previous.maximum ||
+      if (collapsed !== previous.collapsed || minimum !== previous.minimum || maximum !== previous.maximum ||
           layout.style.getPropertyValue("--sheet-peek") !== `${minimum}px`) {
-        sizesRef.current = { minimum, maximum };
+        sizesRef.current = { collapsed, minimum, maximum };
+        layout.style.setProperty("--sheet-collapsed", `${collapsed}px`);
         layout.style.setProperty("--sheet-peek", `${minimum}px`);
         layout.style.setProperty("--sheet-expanded", `${maximum}px`);
       }
-      handle.disabled = maximum - minimum < 1;
+      handle.disabled = maximum - collapsed < 1;
       if (focusTarget) {
         const version = ++focusVersion;
         const animations = [...scroll.getAnimations({ subtree: true }), ...(sheet?.getAnimations() ?? [])]
@@ -199,6 +208,7 @@ export function useControlSheetSizing({
       if (handle.parentElement) delete handle.parentElement.dataset.focusingCard;
       layout.style.removeProperty("--sheet-peek");
       layout.style.removeProperty("--sheet-expanded");
+      layout.style.removeProperty("--sheet-collapsed");
     };
   }, [boundsRef, handleRef, scrollRef, sidebarRef]);
 

@@ -64,7 +64,6 @@ export function OpenCloseToggle({
                 COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
                 (roomy ? 1 : 0.5)
               }
-              minFontSize={6.5}
               text={openLabel}
             />
           </span>
@@ -106,7 +105,6 @@ export function OpenCloseToggle({
                 COMPACT_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX +
                 (roomy ? 1 : 0.5)
               }
-              minFontSize={6.5}
               text={closeLabel}
             />
           </span>

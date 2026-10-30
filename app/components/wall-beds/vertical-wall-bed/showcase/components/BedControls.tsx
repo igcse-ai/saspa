@@ -2,10 +2,10 @@ import { BED_CARD_TITLE_CLASS, BED_PARAMETER_LABEL_CLASS, OFFSET_STEP_CM } from 
 import { getWallLabel, isSideCabinet, isSimpleVerticalSideAccessory, isTopCabinet } from "../domain/model";
 import { findNextStandaloneCabinetPlacement, getBedSizeAvailabilityByOrientation, getBedWallAvailability, getCabinetPlacementAvailability, getCabinetSidePlacementAvailability, getCabinetSwapAvailability, getOverbedAdditionAvailability, getOverbedSwapAvailability, getSimpleBedSizeAvailability, getStandaloneCabinetTypePlacement } from "../domain/transitions";
 import { type BedOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type ConfigurationMode, type SideCabinetHeight, type SideCabinetPlacement, type StandaloneCabinetHeight, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
-import { AddCabinetDropdown, StandaloneCabinetAddDropdown } from "./AddCabinetDropdowns";
+import { AddCabinetDropdown, StandaloneCabinetAddButton } from "./AddCabinetDropdowns";
 import { CabinetControlSection, SimpleVerticalSideAccessoryControlSection, TopCabinetControlSection } from "./CabinetControlSections";
 import { type BedControlCardProps } from "./control-types";
-import { AdaptiveOffsetInput, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptiveOffsetInput, AdaptivePillLabel, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
 import { AnimatedCollapse, CollapsibleTitle, RemoveControl, useCollapsibleItems } from "./CollapsibleControls";
 import { StandaloneCabinetControlCard } from "./StandaloneCabinetControls";
 import { TexturePicker, WallBedTypeDropdown, WallSelectorDropdown } from "./WallBedFields";
@@ -107,7 +107,7 @@ export function BedControlCard({
                 : "grid-cols-2"
                 }`}
             >
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div data-showcase-preview-field className="flex min-w-0 flex-col gap-1.5">
                 <span className={BED_PARAMETER_LABEL_CLASS}>Type</span>
                 <WallBedTypeDropdown
                   bedName={bed.name}
@@ -122,7 +122,7 @@ export function BedControlCard({
                 />
               </div>
 
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div data-showcase-preview-field className="flex min-w-0 flex-col gap-1.5">
                 <label
                   className={BED_PARAMETER_LABEL_CLASS}
                   htmlFor={offsetInputId}
@@ -578,7 +578,7 @@ export function BedControls({
         }
       }}
     >
-      {canAddBed ? "Add wall bed" : "Insufficient space"}
+      <AdaptivePillLabel text={canAddBed ? "Add wall bed" : "Insufficient space"} />
     </button>
   );
 
@@ -721,14 +721,13 @@ export function BedControls({
         {beds.length === 0 ? (
           <div className="grid grid-cols-2 gap-3">
             {addBedButton}
-            <StandaloneCabinetAddDropdown
+            <StandaloneCabinetAddButton
               availability={standaloneCabinetAdditionAvailability}
-              compactParent
               onAdd={onAddStandaloneCabinet}
             />
           </div>
         ) : mode === "cabinets" ? (
-          <StandaloneCabinetAddDropdown
+          <StandaloneCabinetAddButton
             availability={standaloneCabinetAdditionAvailability}
             onAdd={onAddStandaloneCabinet}
           />

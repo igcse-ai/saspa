@@ -51,6 +51,7 @@ type WallBedSceneProps = {
   controlsClassName?: string;
   fitBounds?: WallBedSceneFitBounds;
   mobileFitBounds?: WallBedSceneFitBounds;
+  mobileCameraZoom?: number;
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
   primaryLightWall?: WallBedSceneWall;
@@ -68,6 +69,7 @@ export function WallBedScene({
   controlsClassName = "inset-x-0 bottom-8 flex justify-center px-6",
   fitBounds,
   mobileFitBounds,
+  mobileCameraZoom = 1,
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   onContentReady,
@@ -159,6 +161,7 @@ export function WallBedScene({
             cameraMinDistance={roomLayout.cameraMinDistance}
             cameraTarget={roomLayout.cameraTarget}
             cameraZoomResetKey={cameraZoomResetKey}
+            cameraZoom={isMobileCameraViewport ? mobileCameraZoom : 1}
             isTopCornerViewActive={isTopCornerViewActive}
             topCornerCameraPosition={roomLayout.topCornerCameraPosition}
             topCornerCameraTarget={roomLayout.topCornerCameraTarget}

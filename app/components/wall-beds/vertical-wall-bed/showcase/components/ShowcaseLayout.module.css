@@ -1,4 +1,6 @@
 .layout {
+  --sidebar-inline-space: 0.75rem;
+  --sheet-handle-height: 1.5rem;
   --sheet-bottom-space: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
   --payment-controls-gap: 1rem;
   /* Keep the canvas reserve independent of footer and card spacing. */
@@ -45,7 +47,7 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  height: min(100%, calc(var(--sheet-peek) + (var(--sheet-expanded) - var(--sheet-peek)) * var(--sheet-progress, 0)));
+  height: min(100%, calc(var(--sheet-peek) + (var(--sheet-expanded) - var(--sheet-peek)) * max(0, var(--sheet-progress, 0)) + (var(--sheet-peek) - var(--sheet-collapsed, var(--sheet-peek))) * min(0, var(--sheet-progress, 0))));
   border: 1px solid #d8e2d4;
   border-bottom: 0;
   border-radius: 1.75rem 1.75rem 0 0;
@@ -63,7 +65,7 @@
 .handle {
   display: flex;
   width: 100%;
-  height: 1.5rem;
+  height: var(--sheet-handle-height);
   flex: none;
   align-items: center;
   justify-content: center;
@@ -90,6 +92,7 @@
 }
 
 .sidebar {
+  position: relative;
   display: flex;
   width: 100%;
   max-width: 42rem;
@@ -97,7 +100,7 @@
   flex: 1;
   flex-direction: column;
   align-self: center;
-  padding: 0 0.75rem var(--sheet-bottom-space);
+  padding: 0 var(--sidebar-inline-space) var(--sheet-bottom-space);
 }
 
 .parameters {
@@ -113,6 +116,12 @@
   padding: 1.5rem 0.75rem 1rem;
   overflow-anchor: none;
   scrollbar-width: none;
+}
+
+.parameterViewport {
+  display: flex;
+  min-height: 0;
+  flex: 1;
 }
 
 .parameters > * {
@@ -175,6 +184,15 @@
 }
 
 @media (max-width: 55.999rem), (orientation: portrait) {
+  .layout[data-sheet-collapsed="true"] .viewer {
+    bottom: max(0px, calc(var(--sheet-collapsed) - 1.5rem));
+  }
+
+  .sheet[data-compact="true"] .parameterViewport,
+  .layout[data-sheet-collapsed="true"] .parameterViewport {
+    overflow: clip;
+  }
+
   .layout[data-has-furniture="false"] .parameters {
     gap: 2rem;
   }
@@ -184,11 +202,11 @@
   }
 
   /* The empty tray is intrinsic; its presence never changes the viewer. */
-  .layout[data-has-furniture="false"] .sheetBounds {
+  .layout[data-has-furniture="false"] .sheetLayer[data-sheet-state="minimum"] .sheetBounds {
     top: auto;
   }
 
-  .layout[data-has-furniture="false"] .sheet {
+  .layout[data-has-furniture="false"] .sheetLayer[data-sheet-state="minimum"] .sheet {
     height: auto;
     max-height: 68dvh;
   }
@@ -201,7 +219,7 @@
   }
 
   .sidebar {
-    padding-inline: 1rem;
+    --sidebar-inline-space: 1rem;
   }
 }
 
@@ -252,6 +270,7 @@
   }
 
   .sidebar {
+    --sidebar-inline-space: 0px;
     padding: 0.75rem 0;
   }
 

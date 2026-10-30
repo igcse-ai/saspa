@@ -1,4 +1,4 @@
-import { OFFSET_INPUT_MAX_FONT_SIZE_PX, OFFSET_INPUT_MIN_FONT_SIZE_PX, PILL_LABEL_MAX_FONT_SIZE_PX, PILL_LABEL_MIN_FONT_SIZE_PX } from "../domain/constants";
+import { OFFSET_INPUT_MAX_FONT_SIZE_PX, PILL_LABEL_MAX_FONT_SIZE_PX } from "../domain/constants";
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export type ArrowIconProps = {
@@ -88,114 +88,56 @@ export function CloseIcon() {
 export type AdaptivePillLabelProps = {
   align?: "center" | "left";
   maxFontSize?: number;
-  minFontSize?: number;
   text: string;
 };
 
-export function AdaptivePillLabel({
-  align = "center",
-  maxFontSize = PILL_LABEL_MAX_FONT_SIZE_PX,
-  minFontSize = PILL_LABEL_MIN_FONT_SIZE_PX,
-  text,
-}: AdaptivePillLabelProps) {
+export function AdaptivePillLabel({ align = "center", maxFontSize, text }: AdaptivePillLabelProps) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
-  const [fontSize, setFontSize] = useState(maxFontSize);
-
-  const updateFontSize = useCallback(() => {
-    const container = containerRef.current;
-    const textElement = textRef.current;
-
-    if (!container || !textElement) {
-      return;
-    }
-
-    const availableWidth = container.clientWidth;
-
-    if (availableWidth <= 0) {
-      return;
-    }
-
-    const computedStyle = window.getComputedStyle(textElement);
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    let textWidthAtMaxFontSize = textElement.scrollWidth;
-
-    if (context) {
-      context.font = `${computedStyle.fontStyle} ${computedStyle.fontWeight} ${maxFontSize}px ${computedStyle.fontFamily}`;
-      textWidthAtMaxFontSize = context.measureText(text).width + 1;
-    }
-
-    const nextFontSize =
-      textWidthAtMaxFontSize <= availableWidth
-        ? maxFontSize
-        : Math.max(
-            minFontSize,
-            Math.min(
-              maxFontSize,
-              (availableWidth / textWidthAtMaxFontSize) *
-                maxFontSize,
-            ),
-          );
-
-    setFontSize((currentFontSize) =>
-      Math.abs(currentFontSize - nextFontSize) < 0.2
-        ? currentFontSize
-        : nextFontSize,
-    );
-  }, [maxFontSize, minFontSize, text]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
-    let animationFrameId: number | null = null;
-
-    const scheduleFontSizeUpdate = () => {
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
-
-      animationFrameId = requestAnimationFrame(() => {
-        animationFrameId = null;
-        updateFontSize();
-      });
+    const textElement = textRef.current;
+    if (!container || !textElement) return;
+    let frame: number | null = null;
+    let cancelled = false;
+    const fit = () => {
+      const maximum = maxFontSize ?? (parseFloat(getComputedStyle(container).fontSize) || PILL_LABEL_MAX_FONT_SIZE_PX);
+      textElement.style.fontSize = maximum + "px";
+      // Measure the rendered font, including its weight and letter spacing.
+      const naturalWidth = textElement.getBoundingClientRect().width;
+      // Preserve the natural width in buttons that size themselves to their
+      // labels. Fitting the text must not make those buttons shrink repeatedly.
+      container.style.width = Math.ceil(naturalWidth + 1) + "px";
+      const availableWidth = container.getBoundingClientRect().width;
+      if (availableWidth <= 0) return;
+      const size = Math.min(maximum, maximum * Math.max(0, availableWidth - 1) / Math.max(1, naturalWidth));
+      textElement.style.fontSize = Math.max(1, Math.floor(size * 100) / 100) + "px";
     };
-    const resizeObserver =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(scheduleFontSizeUpdate);
-
-    updateFontSize();
-
-    if (container) {
-      resizeObserver?.observe(container);
-    }
-
-    window.addEventListener("resize", scheduleFontSizeUpdate);
-    window.visualViewport?.addEventListener("resize", scheduleFontSizeUpdate);
-
+    const scheduleFit = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { frame = null; fit(); });
+    };
+    const observer = new ResizeObserver(scheduleFit);
+    observer.observe(container);
+    fit();
+    document.fonts.ready.then(() => { if (!cancelled) scheduleFit(); });
+    document.fonts.addEventListener("loadingdone", scheduleFit);
+    window.addEventListener("resize", scheduleFit);
+    window.visualViewport?.addEventListener("resize", scheduleFit);
     return () => {
-      if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-      }
-
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", scheduleFontSizeUpdate);
-      window.visualViewport?.removeEventListener(
-        "resize",
-        scheduleFontSizeUpdate,
-      );
+      cancelled = true;
+      if (frame !== null) cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", scheduleFit);
+      window.removeEventListener("resize", scheduleFit);
+      window.visualViewport?.removeEventListener("resize", scheduleFit);
     };
-  }, [updateFontSize]);
+  }, [maxFontSize, text]);
 
   return (
-    <span ref={containerRef} className="min-w-0 flex-1 overflow-hidden">
-      <span
-        ref={textRef}
-        className={`block truncate whitespace-nowrap leading-[1.2] ${
-          align === "left" ? "text-left" : "text-center"
-        }`}
-        style={{ fontSize: `${fontSize}px` }}
-      >
+    <span ref={containerRef} data-pill-label className={`mx-auto block min-w-0 max-w-full flex-auto overflow-hidden ${align === "left" ? "text-left" : "text-center"}`}>
+      <span ref={textRef} data-pill-text className="inline-block whitespace-nowrap align-middle leading-[1.2]" style={{ fontSize: maxFontSize }}>
         {text}
       </span>
     </span>
@@ -252,7 +194,7 @@ export function AdaptiveOffsetInput({
       textWidthAtMaxFontSize <= availableWidth
         ? OFFSET_INPUT_MAX_FONT_SIZE_PX
         : Math.max(
-            OFFSET_INPUT_MIN_FONT_SIZE_PX,
+            1,
             Math.min(
               OFFSET_INPUT_MAX_FONT_SIZE_PX,
               (availableWidth / textWidthAtMaxFontSize) *
@@ -418,8 +360,8 @@ export function PaletteSegmentedToggle<TValue extends string | number>({
             title={option.disabled ? option.disabledDescription : undefined}
             onClick={() => onChange(option.id)}
           >
-            <span className="flex min-w-0 items-center justify-center gap-1.5">
-              <span>{option.label}</span>
+            <span className="flex w-full min-w-0 items-center justify-center gap-1.5">
+              <AdaptivePillLabel text={option.label} />
               {option.icon ? (
                 <span className="shrink-0" aria-hidden="true">
                   {option.icon}

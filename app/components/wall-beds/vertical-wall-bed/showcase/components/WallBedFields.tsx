@@ -91,7 +91,7 @@ export function WallSelectorDropdown({
         }}
       >
         <span className="flex h-8 min-w-0 items-center rounded-full bg-[#eaf0e6] px-2.5 transition-colors group-hover:bg-[#dfe8dc]">
-          <span className="min-w-0 truncate text-left">{selectedLabel}</span>
+          <AdaptivePillLabel align="left" text={selectedLabel} />
         </span>
         <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon
@@ -308,7 +308,7 @@ export function TexturePicker({
         aria-label={`${label}: ${selectedTextureName}`}
         onClick={() => updateOpenState(!isOpen)}
       >
-        <span className="min-w-0 truncate text-left">Color</span>
+        <AdaptivePillLabel align="left" text="Color" />
         <span className="shrink-0 text-[#6d7d6f]">
           <ChevronIcon
             className="h-3.5 w-3.5"

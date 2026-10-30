@@ -12,9 +12,10 @@ import type { ShowcaseController } from "../hooks/useShowcaseController";
 
 type ShowcaseViewerProps = {
   controller: ShowcaseController;
+  isSheetCollapsed: boolean;
 };
 
-export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
+export function ShowcaseViewer({ controller, isSheetCollapsed }: ShowcaseViewerProps) {
   const {
     areCabinetDoorsOpen,
     beds,
@@ -53,6 +54,7 @@ export function ShowcaseViewer({ controller }: ShowcaseViewerProps) {
         controlsClassName="inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-20 flex justify-center px-[4.25rem] desktop-landscape:top-4 desktop-landscape:px-[4.5rem]"
         fitBounds={wallBedFitBounds}
         mobileFitBounds={mobileWallBedFitBounds}
+        mobileCameraZoom={isSheetCollapsed ? 0.9 : 1}
         isTopCornerViewActive={isTopCornerViewActive}
         occupiedWalls={occupiedWalls}
         onContentReady={

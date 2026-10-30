@@ -3,7 +3,7 @@ import { BUILD_RECEIPT_EXPORT_SCALE, type BuildReceiptBedPosition, type BuildRec
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CloseIcon } from "../components/ControlPrimitives";
+import { AdaptivePillLabel, CloseIcon } from "../components/ControlPrimitives";
 
 export type BuildReceiptOverlayProps = {
   beds: WallBedConfig[];
@@ -144,20 +144,20 @@ export function BuildReceiptOverlay({
             <CloseIcon />
           </button>
         </header>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 pb-4 pt-2 sm:px-6">
+        <div className="flex min-w-0 shrink-0 items-center justify-between gap-2 px-3 pb-4 pt-2 sm:px-6">
           {!isWardrobe ? (
-            <div className="relative grid h-11 grid-cols-2 overflow-hidden rounded-full border border-[#ccd9c8] bg-[#fdfcf8] p-1 font-sans text-xs font-semibold sm:text-sm" role="group" aria-label="Blueprint bed position">
+            <div className="relative grid h-11 min-w-0 max-w-[14rem] flex-1 grid-cols-2 overflow-hidden rounded-full border border-[#ccd9c8] bg-[#fdfcf8] p-1 font-sans text-xs font-semibold sm:text-sm" role="group" aria-label="Blueprint bed position">
               <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%_-_0.25rem)] rounded-full bg-[#30483b] transition-transform duration-300 ease-out motion-reduce:transition-none ${bedPosition === "closed" ? "translate-x-full" : "translate-x-0"}`} />
               {(["open", "closed"] as const).map((value) => (
-                <button key={value} type="button" aria-pressed={bedPosition === value} onClick={() => setBedPosition(value)} className={`relative z-10 rounded-full px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] ${bedPosition === value ? "text-[#fdfcf8]" : "text-[#30483b] hover:text-[#22352b]"}`}>
-                  {value === "open" ? "Opened" : "Closed"}
+                <button key={value} type="button" aria-pressed={bedPosition === value} onClick={() => setBedPosition(value)} className={`relative z-10 min-w-0 whitespace-nowrap rounded-full px-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:px-4 ${bedPosition === value ? "text-[#fdfcf8]" : "text-[#30483b] hover:text-[#22352b]"}`}>
+                  <AdaptivePillLabel text={value === "open" ? "Opened" : "Closed"} />
                 </button>
               ))}
             </div>
           ) : <span className="font-sans text-sm font-semibold text-[#596d60]">Wardrobe plan</span>}
-          <button className="ml-auto flex h-11 items-center justify-center gap-2 rounded-full bg-[#30483b] px-4 font-sans text-xs font-semibold text-[#fdfcf8] hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 sm:text-sm" type="button" onClick={() => downloadBuildReceiptImage(receipt, filename)}>
+          <button className="ml-auto flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#30483b] px-3 font-sans text-xs font-semibold text-[#fdfcf8] hover:bg-[#22352b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 sm:gap-2 sm:px-4 sm:text-sm" type="button" onClick={() => downloadBuildReceiptImage(receipt, filename)}>
             <DownloadIcon />
-            <span>Download PNG</span>
+            <AdaptivePillLabel text="Download PNG" />
           </button>
         </div>
         <div className="min-h-0 overflow-auto overscroll-contain border-t border-[#d8e2d4] bg-[#e8e9e2] p-2 sm:p-4">
