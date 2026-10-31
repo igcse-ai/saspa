@@ -19,12 +19,9 @@ export function OpenCloseToggle({
   open,
   close,
 }: OpenCloseToggleProps) {
-  const openLabel = `Open ${itemLabel}`;
-  const closeLabel = `Close ${itemLabel}`;
-  const closeFirst = itemLabel === "bed";
-  const leftLabel = closeFirst ? closeLabel : openLabel;
-  const rightLabel = closeFirst ? openLabel : closeLabel;
-  const isLeftSelected = closeFirst ? !isOpen : isOpen;
+  const leftLabel = `Close ${itemLabel}`;
+  const rightLabel = `Open ${itemLabel}`;
+  const isLeftSelected = !isOpen;
 
   return (
     <div
@@ -59,7 +56,7 @@ export function OpenCloseToggle({
         type="button"
         aria-label={leftLabel}
         aria-pressed={isLeftSelected}
-        onClick={closeFirst ? close : open}
+        onClick={close}
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">
@@ -94,7 +91,7 @@ export function OpenCloseToggle({
         type="button"
         aria-label={rightLabel}
         aria-pressed={!isLeftSelected}
-        onClick={closeFirst ? open : close}
+        onClick={open}
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">

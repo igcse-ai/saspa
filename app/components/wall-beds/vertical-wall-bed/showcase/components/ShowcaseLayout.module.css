@@ -155,6 +155,10 @@
   outline-offset: 2px;
 }
 
+.parameters [data-showcase-room-controls] input:focus-visible {
+  outline: none;
+}
+
 .parameters :is(button, input, select):focus:not(:focus-visible) {
   outline: none;
 }

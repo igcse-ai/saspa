@@ -74,7 +74,7 @@ export function CabinetSwapControl({
   return (
     <div
       ref={rootRef}
-      className={`absolute left-0 top-2 ${
+      className={`relative w-max min-w-0 max-w-full ${
         isOpen ? "z-[1200]" : "z-10"
       }`}
     >
@@ -259,7 +259,7 @@ export function SimpleVerticalSideAccessorySwapControl({
   return (
     <div
       ref={rootRef}
-      className={`absolute left-0 top-2 ${isOpen ? "z-[1200]" : "z-10"}`}
+      className={`relative w-max min-w-0 max-w-full ${isOpen ? "z-[1200]" : "z-10"}`}
     >
       <button
         ref={buttonRef}
@@ -405,7 +405,7 @@ export function OverbedSwapControl({
   return (
     <div
       ref={rootRef}
-      className={`absolute left-0 top-2 ${
+      className={`relative w-max min-w-0 max-w-full ${
         isOpen ? "z-[1200]" : "z-10"
       }`}
     >

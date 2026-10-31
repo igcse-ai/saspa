@@ -7,8 +7,28 @@ import { CabinetSwapControl, OverbedSwapControl, SimpleVerticalSideAccessorySwap
 import { AdaptivePillLabel, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
 import { type HorizontalOverbedCabinetType, isSimpleHorizontalOverbedShelfType, type SimpleVerticalSideAccessoryType, TOP_WALL_BED_CABINET_OPTION } from "@/app/components/wall-beds/vertical-wall-bed/constants";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type CollapseControlProps, AnimatedCollapse, CollapsibleTitle, RemoveControl } from "./CollapsibleControls";
+
+type CabinetSectionHeaderProps = CollapseControlProps & {
+  children: ReactNode;
+  name: string;
+  onRemove: () => void;
+};
+
+function CabinetSectionHeader({ children, isExpanded, name, onExpandedChange, onRemove }: CabinetSectionHeaderProps) {
+  return (
+    <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-1 [&_[data-pill-label]]:flex">
+      <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full self-center justify-self-start desktop-landscape:-ml-[1.625rem]">
+        {children}
+      </div>
+      <CollapsibleTitle name={name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`col-start-2 min-h-9 px-1 ${CABINET_CARD_TITLE_CLASS}`} />
+      <div className={`z-30 col-start-3 min-w-0 max-w-full justify-self-end transition-[margin-right] duration-[260ms] ease-[ease] motion-reduce:transition-none ${isExpanded ? "-mr-1" : ""}`}>
+        <RemoveControl inline name={name} onRemove={onRemove} />
+      </div>
+    </div>
+  );
+}
 
 export type SimpleVerticalSideAccessoryControlSectionProps = CollapseControlProps & {
   availability: CabinetSwapAvailability;
@@ -34,19 +54,17 @@ export function SimpleVerticalSideAccessoryControlSection({
   placementAvailability,
 }: SimpleVerticalSideAccessoryControlSectionProps) {
   return (
-    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
-      <RemoveControl cabinet name={cabinet.name} isExpanded={isExpanded} onRemove={onRemove} />
-      <div hidden={!isExpanded}>
+    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-3">
+      <CabinetSectionHeader name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} onRemove={onRemove}>
         <SimpleVerticalSideAccessorySwapControl
           availability={availability}
           cabinet={cabinet}
           onOpenChange={onOpenChange}
           onSwap={onSwap}
         />
-      </div>
-      <CollapsibleTitle name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-7 px-12 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`} />
+      </CabinetSectionHeader>
       <AnimatedCollapse isExpanded={isExpanded}><div data-showcase-cabinet-body className="flow-root">
-        <div className="mt-4">
+        <div className="mt-5">
           <SideCabinetPlacementToggle
             availability={placementAvailability}
             value={cabinet.placement}
@@ -122,9 +140,8 @@ export function CabinetControlSection({
   };
 
   return (
-    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
-      <RemoveControl cabinet name={cabinet.name} isExpanded={isExpanded} onRemove={() => onRemove(cabinet.id)} />
-      <div hidden={!isExpanded}>
+    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-3">
+      <CabinetSectionHeader name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} onRemove={() => onRemove(cabinet.id)}>
         <CabinetSwapControl
           availability={cabinetSwapAvailability}
           cabinet={cabinet}
@@ -136,11 +153,10 @@ export function CabinetControlSection({
           placementAvailability={cabinetPlacementAvailability}
           thumbnails={thumbnails}
         />
-      </div>
-      <CollapsibleTitle name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-7 ${isExpanded ? "px-20 sm:px-24" : "px-12"} ${CABINET_CARD_TITLE_CLASS}`} />
+      </CabinetSectionHeader>
       <AnimatedCollapse isExpanded={isExpanded}><div data-showcase-cabinet-body className="flow-root">
         <div
-          className={`relative mt-4 grid w-full self-center gap-1.5 sm:gap-2.5 ${useStackedLayout
+          className={`relative mt-5 grid w-full self-center gap-1.5 sm:gap-2.5 ${useStackedLayout
             ? "grid-cols-1"
             : "grid-cols-2"
             }`}
@@ -298,9 +314,8 @@ export function TopCabinetControlSection({
     !isSimpleHorizontalOverbedShelfType(cabinet.type);
 
   return (
-    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-5">
-      <RemoveControl cabinet name={cabinet.name} isExpanded={isExpanded} onRemove={() => onRemove(cabinet.id)} />
-      <div hidden={!isExpanded}>
+    <section data-showcase-cabinet={cabinet.id} data-collapsed={!isExpanded} className="relative mt-2 border-t-2 border-[#d4decf] pt-3">
+      <CabinetSectionHeader name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} onRemove={() => onRemove(cabinet.id)}>
         {!isHorizontalQueenStandard ? (
           <OverbedSwapControl
             availability={overbedSwapAvailability}
@@ -310,11 +325,10 @@ export function TopCabinetControlSection({
             onSwap={onSwap}
           />
         ) : null}
-      </div>
-      <CollapsibleTitle name={cabinet.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-7 px-12 sm:px-24 ${CABINET_CARD_TITLE_CLASS}`} />
+      </CabinetSectionHeader>
       <AnimatedCollapse isExpanded={isExpanded}><div data-showcase-cabinet-body className="flow-root">
         {hasParameters ? (
-          <div className="mt-4">
+          <div className="mt-5">
             <PaletteSegmentedToggle
               ariaLabel={`${cabinet.name} door`}
               value={cabinet.doorStyle}

@@ -239,7 +239,19 @@ export function RoomDimensionControls({
               <span className={ROOM_DIMENSION_LABEL_CLASS}>
                 {field.label}
               </span>
-              <span data-setting-field className="row-start-2 inline-flex h-11 w-full min-w-0 items-center justify-center rounded-full bg-[#fdfcf8] px-2">
+              <span
+                data-setting-field
+                className="row-start-2 inline-flex h-11 w-full min-w-0 cursor-text items-center justify-center rounded-full bg-[#fdfcf8] px-2"
+                onClick={(event) => {
+                  const input = event.currentTarget.querySelector("input");
+                  if (!input || event.target === input) return;
+
+                  // Prevent the wrapping label from forwarding another click and moving the caret.
+                  event.preventDefault();
+                  input.focus();
+                  input.setSelectionRange(input.value.length, input.value.length);
+                }}
+              >
                 <AdaptiveRoomDimensionInput
                   value={inputValues[field.id]}
                   ariaLabel={`${field.label} in centimeters`}

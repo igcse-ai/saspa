@@ -132,7 +132,7 @@ export function BuildReceiptOverlay({
   return createPortal(
     <dialog
       ref={dialogRef}
-      className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_1.5rem)] max-w-[48rem] overflow-hidden rounded-3xl border border-[#d8e2d4] bg-[#f6f3ed] p-0 text-[#22352b] shadow-2xl backdrop:bg-black/65 sm:max-h-[calc(100dvh_-_3rem)]"
+      className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_1.5rem)] max-w-[48rem] overflow-hidden rounded-3xl border border-[#d8e2d4] bg-[#f6f3ed] p-0 text-[#22352b] shadow-2xl backdrop:bg-black/65 sm:max-h-[calc(100dvh_-_3rem)] desktop-landscape:max-w-[28rem]"
       aria-labelledby="room-blueprint-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
