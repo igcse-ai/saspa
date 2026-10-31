@@ -104,7 +104,7 @@ export function WallSelectorDropdown({
       {isOpen ? (
         <div
           ref={dropdownRef}
-          className="absolute top-[calc(100%+0.45rem)] left-0 z-[1200] w-32 rounded-[1rem] border-0 bg-[#fdfcf8] p-1.5 shadow-[0_4px_12px_rgba(48,72,59,0.08)]"
+          className="absolute top-[calc(100%+0.45rem)] left-0 z-[1200] w-32 rounded-[1rem] border border-[#d8e2d4] bg-[#fdfcf8] p-1.5 shadow-[0_4px_12px_rgba(48,72,59,0.08)]"
           role="listbox"
           aria-label={`${bedName} wall options`}
         >
@@ -321,7 +321,7 @@ export function TexturePicker({
         ? createPortal(
             <div
               ref={paletteRef}
-              className="fixed z-[3000] w-[14rem] overflow-y-auto rounded-[1.15rem] border-0 bg-[#fdfcf8] p-2 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]"
+              className="fixed z-[3000] w-[14rem] overflow-y-auto rounded-[1.15rem] border border-[#d8e2d4] bg-[#fdfcf8] p-2 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]"
               style={paletteStyle}
               role="listbox"
               aria-label={`${label} options`}

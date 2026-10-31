@@ -66,7 +66,7 @@ export const CABINET_CARD_TITLE_MAX_FONT_SIZE_PX = 14.4;
 export const MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX = 20;
 
 export const BED_OPTION_PALETTE_CLASS =
-  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border-0 bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
+  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#d8e2d4] bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 
 export const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 

@@ -257,7 +257,7 @@ export function SceneVisibilityMenu({
         </svg>
       </button>
       {isOpen ? (
-        <div id={panelId} className="absolute left-0 top-[calc(100%+0.5rem)] z-40 flex w-60 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border-0 bg-[#fdfcf8] p-4" role="group" aria-label="Display options">
+        <div id={panelId} className="absolute left-0 top-[calc(100%+0.5rem)] z-40 flex w-60 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-[#d8e2d4] bg-[#fdfcf8] p-4" role="group" aria-label="Display options">
           <SceneVisibilityToggle isChecked={isMeasurementsChecked} label="Show measurements" onChange={onMeasurementChange} />
           <SceneVisibilityToggle isChecked={isNamesChecked} label="Show names" onChange={onNamesChange} />
         </div>
