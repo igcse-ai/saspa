@@ -3,8 +3,6 @@
   --sheet-handle-height: 1.5rem;
   --sheet-bottom-space: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
   --payment-controls-gap: 1rem;
-  /* Keep the canvas reserve independent of footer and card spacing. */
-  --canvas-reference-height: min(68dvh, calc(19.5rem + var(--sheet-bottom-space)));
   --sheet-peek: min(24rem, 50dvh);
   --sheet-expanded: var(--sheet-peek);
   --sheet-clearance: calc(5rem + env(safe-area-inset-top, 0px));
@@ -16,7 +14,8 @@
 
 .viewer {
   position: absolute;
-  inset: 0 0 max(0px, calc(var(--canvas-reference-height) - 2rem));
+  /* Use the default sheet height, with overlap behind its rounded corners. */
+  inset: 0 0 max(0px, calc(var(--sheet-peek) - 1.75rem));
   min-width: 0;
   overflow: hidden;
   background: #fbfaf7;
@@ -205,7 +204,7 @@
     padding-top: 1rem;
   }
 
-  /* The empty tray is intrinsic; its presence never changes the viewer. */
+  /* Let the empty tray size itself to its contents. */
   .layout[data-has-furniture="false"] .sheetLayer[data-sheet-state="minimum"] .sheetBounds {
     top: auto;
   }

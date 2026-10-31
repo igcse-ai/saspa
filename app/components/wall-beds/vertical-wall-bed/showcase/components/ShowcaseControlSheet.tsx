@@ -52,7 +52,7 @@ export function ShowcaseControlSheet({ children, footer, scrollRef, furnitureIds
   const isCompact = progress < 0 && !isDesktop;
   const isCollapsed = progress === -1 && !isDragging && !isDesktop;
 
-  // Resize the canvas once the sheet has reached its stop, never during a drag.
+  // Update collapsed framing once the sheet has reached its stop, never during a drag.
   useLayoutEffect(() => {
     if (isDragging) return;
     let cancelled = false;
