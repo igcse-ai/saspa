@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -16,6 +16,12 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "wallbeds.kw | Make More Space",
   description: "Modern wall beds made for real rooms in Kuwait.",
+};
+
+// Start mobile browsers at 90% zoom for the compact UI trial.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 0.9,
 };
 
 export default function RootLayout({

@@ -74,8 +74,8 @@ export function useControlSheetSizing({
         return parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
       };
       // Cache natural heights so folding cards never moves the sheet stops.
-      // Both furniture modes use the same header and first settings row for
-      // their default height; extra options only contribute to the maximum.
+      // Both furniture modes use the same header and first settings row as
+      // their sizing baseline; extra options only contribute to the maximum.
       const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const coreHeight = (card: HTMLElement, extent: "full" | "preview" = "full") => {
         const style = getComputedStyle(card);
@@ -121,7 +121,10 @@ export function useControlSheetSizing({
       const addFurniture = furniture.querySelector<HTMLElement>("[data-showcase-add-furniture]");
       const furnitureGap = parseFloat(getComputedStyle(furniture).rowGap) || 0;
       const emptyExtent = furniture.getBoundingClientRect().bottom - room.getBoundingClientRect().top;
-      const minimumContent = featuredCard ? coreHeight(featuredCard, "preview") : emptyExtent;
+      // Keep room for one card plus 20% at the default sheet stop.
+      const minimumContent = featuredCard
+        ? coreHeight(featuredCard, "preview") * 1.2
+        : emptyExtent;
       const expandedContent = cards.length
         ? room.getBoundingClientRect().height + scrollGap +
           cards.reduce((height, card) => height + fullCardHeight(card), 0) +
