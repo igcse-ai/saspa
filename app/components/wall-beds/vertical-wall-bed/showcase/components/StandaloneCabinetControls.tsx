@@ -1,4 +1,4 @@
-import { BED_CARD_TITLE_CLASS, BED_CONTROL_FIELD_CLASS, BED_OPTION_PALETTE_CLASS, BED_PARAMETER_LABEL_CLASS, OFFSET_STEP_CM } from "../domain/constants";
+import { BED_CARD_TITLE_CLASS, BED_CONTROL_FIELD_CLASS, BED_OPTION_PALETTE_CLASS, BED_PARAMETER_LABEL_CLASS, FURNITURE_CARD_HEADER_CLASS, OFFSET_STEP_CM, TEMPORARILY_HIDE_CARD_COLOR_PICKERS } from "../domain/constants";
 import { getCabinetLabel, getStandaloneCabinetWidthOptionsCm } from "../domain/model";
 import { type CabinetOptionId, type CabinetSwapAvailability, type StandaloneCabinetHeight, type WallBedSideCabinetConfig } from "../domain/types";
 import { AddCabinetDropdown } from "./AddCabinetDropdowns";
@@ -97,6 +97,7 @@ export function StandaloneCabinetTypeDropdown({
         <div
           ref={paletteRef}
           className={`${BED_OPTION_PALETTE_CLASS} left-0 grid w-[min(22rem,calc(100vw-3rem))] grid-cols-3 gap-2`}
+          data-type-dropdown
           role="listbox"
           aria-label={`${cabinetName} type options`}
         >
@@ -276,9 +277,11 @@ export function StandaloneCabinetControlCard({
       className={`relative flex w-full flex-col rounded-[1.65rem] border-0 bg-[#f7f5ef] px-2 py-3 shadow-[0_8px_18px_rgba(48,72,59,0.08)] sm:px-4 desktop-landscape:px-[2.125rem] desktop-landscape:py-4 ${isDropdownOpen ? "z-[2000]" : "z-0"
         }`}
     >
-      <RemoveControl name={cabinetGroup.name} isExpanded={isExpanded} onRemove={() => onRemove(cabinetGroup.id)} />
+      {!TEMPORARILY_HIDE_CARD_COLOR_PICKERS && (
+        <RemoveControl name={cabinetGroup.name} isExpanded={isExpanded} onRemove={() => onRemove(cabinetGroup.id)} />
+      )}
       <div data-showcase-core className="flex flex-col">
-        <div className={`grid min-h-9 items-center gap-1 desktop-landscape:-mx-[1.625rem] ${isExpanded ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
+        <div className={`${FURNITURE_CARD_HEADER_CLASS} ${isExpanded ? "-mt-1 mb-1" : ""} ${isExpanded || TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
           <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-start">
             <WallSelectorDropdown
               availability={wallAvailability}
@@ -288,15 +291,20 @@ export function StandaloneCabinetControlCard({
               onOpenChange={setIsDropdownOpen}
             />
           </div>
-          <CollapsibleTitle name={cabinetGroup.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-9 ${isExpanded ? "px-1" : "px-10"} ${BED_CARD_TITLE_CLASS}`} />
-          <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-end">
-            <TexturePicker
-              label={`${cabinetGroup.name} color`}
-              textures={bedTextures}
-              value={selectedTextureUrl}
-              onChange={onTextureChange}
-              onOpenChange={setIsDropdownOpen}
-            />
+          <CollapsibleTitle name={cabinetGroup.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-9 ${TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "col-start-2 px-1" : isExpanded ? "px-1" : "px-10"} ${BED_CARD_TITLE_CLASS}`} />
+          {/* TEMPORARY: keep the same X in place when collapsed; the shared flag restores the picker. */}
+          <div hidden={!isExpanded && !TEMPORARILY_HIDE_CARD_COLOR_PICKERS} className={`z-30 min-w-0 max-w-full justify-self-end ${TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "col-start-3" : "self-center"}`}>
+            {TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? (
+              <RemoveControl name={cabinetGroup.name} inline onRemove={() => onRemove(cabinetGroup.id)} />
+            ) : (
+              <TexturePicker
+                label={`${cabinetGroup.name} color`}
+                textures={bedTextures}
+                value={selectedTextureUrl}
+                onChange={onTextureChange}
+                onOpenChange={setIsDropdownOpen}
+              />
+            )}
           </div>
         </div>
         <AnimatedCollapse isExpanded={isExpanded}>

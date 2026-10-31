@@ -1,4 +1,4 @@
-import { BED_CARD_TITLE_CLASS, BED_PARAMETER_LABEL_CLASS, OFFSET_STEP_CM } from "../domain/constants";
+import { BED_CARD_TITLE_CLASS, BED_PARAMETER_LABEL_CLASS, FURNITURE_CARD_HEADER_CLASS, OFFSET_STEP_CM, TEMPORARILY_HIDE_CARD_COLOR_PICKERS } from "../domain/constants";
 import { getWallLabel, isSideCabinet, isSimpleVerticalSideAccessory, isTopCabinet } from "../domain/model";
 import { findNextStandaloneCabinetPlacement, getBedSizeAvailabilityByOrientation, getBedWallAvailability, getCabinetPlacementAvailability, getCabinetSidePlacementAvailability, getCabinetSwapAvailability, getOverbedAdditionAvailability, getOverbedSwapAvailability, getSimpleBedSizeAvailability, getStandaloneCabinetTypePlacement } from "../domain/transitions";
 import { type BedOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type ConfigurationMode, type SideCabinetHeight, type SideCabinetPlacement, type StandaloneCabinetHeight, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
@@ -76,9 +76,11 @@ export function BedControlCard({
         : "z-0"
         }`}
     >
-      <RemoveControl name={bed.name} isExpanded={isExpanded} onRemove={() => onRemove(bed.id)} />
+      {!TEMPORARILY_HIDE_CARD_COLOR_PICKERS && (
+        <RemoveControl name={bed.name} isExpanded={isExpanded} onRemove={() => onRemove(bed.id)} />
+      )}
       <div data-showcase-core className="flex flex-col">
-        <div className={`grid min-h-9 items-center gap-1 desktop-landscape:-mx-[1.625rem] ${isExpanded ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
+        <div className={`${FURNITURE_CARD_HEADER_CLASS} ${isExpanded ? "-mt-1 mb-1" : ""} ${isExpanded || TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
           <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-start">
             <WallSelectorDropdown
               availability={wallAvailability}
@@ -88,15 +90,21 @@ export function BedControlCard({
               onOpenChange={setIsWallDropdownOpen}
             />
           </div>
-          <CollapsibleTitle name={bed.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-9 ${isExpanded ? "px-1" : "px-10"} ${BED_CARD_TITLE_CLASS}`} />
-          <div hidden={!isExpanded} className="z-30 min-w-0 max-w-full justify-self-end">
-            <TexturePicker
-              label={`${bed.name} color`}
-              textures={bedTextures}
-              value={selectedTextureUrl}
-              onChange={onTextureChange}
-              onOpenChange={setIsTextureDropdownOpen}
-            />
+          <CollapsibleTitle name={bed.name} isExpanded={isExpanded} onExpandedChange={onExpandedChange} className={`min-h-9 ${TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "col-start-2 px-1" : isExpanded ? "px-1" : "px-10"} ${BED_CARD_TITLE_CLASS}`} />
+          {/* TEMPORARY: keep the same X and header columns when collapsed so it stays in place. */}
+          <div hidden={!isExpanded && !TEMPORARILY_HIDE_CARD_COLOR_PICKERS} className={`z-30 min-w-0 max-w-full justify-self-end ${TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? "col-start-3" : "self-center"}`}>
+            {/* TEMPORARY: retain the picker below so reverting the flag restores its wiring. */}
+            {TEMPORARILY_HIDE_CARD_COLOR_PICKERS ? (
+              <RemoveControl name={bed.name} inline onRemove={() => onRemove(bed.id)} />
+            ) : (
+              <TexturePicker
+                label={`${bed.name} color`}
+                textures={bedTextures}
+                value={selectedTextureUrl}
+                onChange={onTextureChange}
+                onOpenChange={setIsTextureDropdownOpen}
+              />
+            )}
           </div>
         </div>
         <AnimatedCollapse isExpanded={isExpanded}>
@@ -567,7 +575,7 @@ export function BedControls({
   const addBedButton = (
     <button
       className={`h-12 w-full rounded-full border px-3 font-sans text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${canAddBed
-        ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] hover:bg-[#eef3eb]"
+        ? "border-[#ccd9c8] bg-[#fdfcf8] text-[#30483b] hover:bg-[#eef3eb]"
         : "cursor-not-allowed border-[#e1e4dc] bg-[#efede7] text-[#9aa394]"
         }`}
       type="button"

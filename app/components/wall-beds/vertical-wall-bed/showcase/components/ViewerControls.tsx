@@ -21,6 +21,10 @@ export function OpenCloseToggle({
 }: OpenCloseToggleProps) {
   const openLabel = `Open ${itemLabel}`;
   const closeLabel = `Close ${itemLabel}`;
+  const closeFirst = itemLabel === "bed";
+  const leftLabel = closeFirst ? closeLabel : openLabel;
+  const rightLabel = closeFirst ? openLabel : closeLabel;
+  const isLeftSelected = closeFirst ? !isOpen : isOpen;
 
   return (
     <div
@@ -36,7 +40,7 @@ export function OpenCloseToggle({
     >
       <span
         className={`absolute inset-y-[8%] left-[2%] w-[48%] rounded-full bg-[#30483b] transition-transform duration-300 ease-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+          isLeftSelected ? "translate-x-0" : "translate-x-full"
         }`}
         aria-hidden="true"
       />
@@ -48,29 +52,29 @@ export function OpenCloseToggle({
               : "px-0.5 sm:px-1"
             : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
-          isOpen
+          isLeftSelected
             ? "text-[#fdfcf8] hover:text-[#fdfcf8]"
             : "text-[#30483b] hover:text-[#22352b]"
         }`}
         type="button"
-        aria-label={openLabel}
-        aria-pressed={isOpen}
-        onClick={open}
+        aria-label={leftLabel}
+        aria-pressed={isLeftSelected}
+        onClick={closeFirst ? close : open}
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">
-            <AdaptivePillLabel text={openLabel} />
+            <AdaptivePillLabel text={leftLabel} />
           </span>
         ) : (
           <>
             <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
               <AdaptivePillLabel
                 maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
-                text={openLabel}
+                text={leftLabel}
               />
             </span>
             <span className="hidden whitespace-nowrap desktop-landscape:inline">
-              {openLabel}
+              {leftLabel}
             </span>
           </>
         )}
@@ -83,29 +87,29 @@ export function OpenCloseToggle({
               : "px-0.5 sm:px-1"
             : "px-[clamp(0.5rem,1.5cqw,1rem)]"
         } ${
-          isOpen
+          isLeftSelected
             ? "text-[#30483b] hover:text-[#22352b]"
             : "text-[#fdfcf8] hover:text-[#fdfcf8]"
         }`}
         type="button"
-        aria-label={closeLabel}
-        aria-pressed={!isOpen}
-        onClick={close}
+        aria-label={rightLabel}
+        aria-pressed={!isLeftSelected}
+        onClick={closeFirst ? open : close}
       >
         {compact ? (
           <span className="flex min-w-0 flex-1">
-            <AdaptivePillLabel text={closeLabel} />
+            <AdaptivePillLabel text={rightLabel} />
           </span>
         ) : (
           <>
             <span className="flex min-w-0 flex-1 desktop-landscape:hidden">
               <AdaptivePillLabel
                 maxFontSize={MOBILE_OPEN_CLOSE_LABEL_MAX_FONT_SIZE_PX}
-                text={closeLabel}
+                text={rightLabel}
               />
             </span>
             <span className="hidden whitespace-nowrap desktop-landscape:inline">
-              {closeLabel}
+              {rightLabel}
             </span>
           </>
         )}
@@ -256,7 +260,7 @@ export function SceneVisibilityMenu({
         </svg>
       </button>
       {isOpen ? (
-        <div id={panelId} className="absolute left-0 top-[calc(100%+0.5rem)] z-40 flex w-60 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-[#ccd9c8] bg-[#fdfcf8] p-4 shadow-[0_12px_32px_rgba(34,53,43,0.15)]" role="group" aria-label="Display options">
+        <div id={panelId} className="absolute left-0 top-[calc(100%+0.5rem)] z-40 flex w-60 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border-0 bg-[#fdfcf8] p-4" role="group" aria-label="Display options">
           <SceneVisibilityToggle isChecked={isMeasurementsChecked} label="Show measurements" onChange={onMeasurementChange} />
           <SceneVisibilityToggle isChecked={isNamesChecked} label="Show names" onChange={onNamesChange} />
         </div>

@@ -51,6 +51,14 @@ export const CABINET_CARD_TITLE_CLASS =
 
 export const BED_CARD_TITLE_CLASS = CABINET_CARD_TITLE_CLASS;
 
+// Flex label wrappers expose the text baselines so different font sizes align naturally.
+export const FURNITURE_CARD_HEADER_CLASS =
+  "grid min-h-9 items-baseline gap-1 transition-[margin-top,margin-bottom] duration-[260ms] ease-[ease] motion-reduce:transition-none desktop-landscape:-mx-[1.625rem] [&_[data-pill-label]]:flex";
+
+// TEMPORARY: replace bed and wardrobe color dropdowns with an X inside each card header.
+// Set this to false to restore both color dropdowns and their original outside X positions.
+export const TEMPORARILY_HIDE_CARD_COLOR_PICKERS = true;
+
 export const BED_CARD_TITLE_MAX_FONT_SIZE_PX = 15.2;
 
 export const CABINET_CARD_TITLE_MAX_FONT_SIZE_PX = 14.4;
@@ -58,7 +66,7 @@ export const CABINET_CARD_TITLE_MAX_FONT_SIZE_PX = 14.4;
 export const MOBILE_PRICE_VALUE_MAX_FONT_SIZE_PX = 20;
 
 export const BED_OPTION_PALETTE_CLASS =
-  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_40px_rgba(48,72,59,0.16)] [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
+  "absolute top-[calc(100%+0.45rem)] z-[1100] max-h-[26rem] overflow-y-auto rounded-[1.35rem] border-0 bg-[#fdfcf8] p-3 [scrollbar-color:#b0b0b0_transparent] [scrollbar-width:thin]";
 
 export const PILL_LABEL_MAX_FONT_SIZE_PX = 13.12;
 

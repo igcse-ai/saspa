@@ -40,7 +40,8 @@ export function ShowcaseControlSheet({ children, footer, scrollRef, furnitureIds
   let progress = sheetState.progress;
   if (furnitureIds.length !== sheetState.furnitureIds.length ||
     furnitureIds.some((id, index) => id !== sheetState.furnitureIds[index])) {
-    if (furnitureIds.some((id) => !sheetState.furnitureIds.includes(id))) progress = 0;
+    // Adding furniture reveals a collapsed sheet while preserving its expanded position.
+    if (furnitureIds.some((id) => !sheetState.furnitureIds.includes(id))) progress = Math.max(0, progress);
     setSheetState({ furnitureIds, progress });
   }
   const setProgress = (next: SetStateAction<number>) => setSheetState((previous) => ({

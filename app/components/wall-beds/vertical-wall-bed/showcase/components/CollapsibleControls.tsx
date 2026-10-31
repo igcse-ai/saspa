@@ -55,22 +55,33 @@ type RemoveControlProps = {
   onRemove: () => void;
   cabinet?: boolean;
   isExpanded?: boolean;
+  // TEMPORARY: lets bed and wardrobe headers use the color dropdown's space for their X.
+  inline?: boolean;
 };
 
-export function RemoveControl({ name, onRemove, cabinet = false, isExpanded = true }: RemoveControlProps) {
+export function RemoveControl({ name, onRemove, cabinet = false, isExpanded = true, inline = false }: RemoveControlProps) {
   return (
     <button
       data-remove-control
-      className={`absolute z-40 flex h-8 w-8 items-center justify-center border-0 bg-transparent text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none [&_svg]:h-4.5 [&_svg]:w-4.5 ${cabinet
+      className={`z-40 flex h-8 w-8 items-center justify-center border-0 bg-transparent text-[#6d5f58] transition-colors hover:text-[#8c4b3f] focus-visible:outline-none [&_svg]:h-4.5 [&_svg]:w-4.5 ${inline ? "relative font-sans text-[0.9rem] leading-[1.2]" : `absolute ${cabinet
         ? `top-[1.125rem] ${isExpanded ? "-right-1" : "right-0"}`
         : isExpanded
           ? "-right-1 -top-1 translate-x-1/2 -translate-y-1/2 desktop-landscape:-right-2 desktop-landscape:-top-2"
-          : "right-2 top-1/2 -translate-y-1/2"}`}
+          : "right-2 top-1/2 -translate-y-1/2"}`}`}
       type="button"
       aria-label={`Remove ${name}`}
       onClick={onRemove}
     >
-      <CloseIcon />
+      {inline ? (
+        // Align the X with the text's capital height while retaining its icon and hit-area sizes.
+        <span className="relative h-[1cap] w-4.5">
+          <span className="absolute inset-0 flex items-center justify-center">
+            <CloseIcon />
+          </span>
+        </span>
+      ) : (
+        <CloseIcon />
+      )}
     </button>
   );
 }

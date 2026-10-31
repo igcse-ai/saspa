@@ -99,7 +99,7 @@ export function CabinetSwapControl({
       {isOpen ? (
         <div
           ref={paletteRef}
-          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-28 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-28 flex-col gap-1.5 rounded-[1rem] border-0 bg-[#fdfcf8] p-1.5"
           role="dialog"
           aria-label={`Swap ${cabinet.name} style options`}
         >
@@ -282,7 +282,7 @@ export function SimpleVerticalSideAccessorySwapControl({
       {isOpen ? (
         <div
           ref={paletteRef}
-          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-32 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-32 flex-col gap-1.5 rounded-[1rem] border-0 bg-[#fdfcf8] p-1.5"
           role="listbox"
           aria-label={`Swap ${cabinet.name} style options`}
         >
@@ -430,7 +430,7 @@ export function OverbedSwapControl({
       {isOpen ? (
         <div
           ref={paletteRef}
-          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-36 flex-col gap-1.5 rounded-[1rem] border border-[#ccd9c8] bg-[#fdfcf8] p-1.5 shadow-[0_18px_42px_rgba(48,72,59,0.18)]"
+          className="absolute left-0 top-[calc(100%+0.45rem)] flex w-36 flex-col gap-1.5 rounded-[1rem] border-0 bg-[#fdfcf8] p-1.5"
           role="listbox"
           aria-label={`Swap ${cabinet.name} style options`}
         >

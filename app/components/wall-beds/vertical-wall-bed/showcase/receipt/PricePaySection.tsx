@@ -108,7 +108,7 @@ export function PricePaySection({
             <div
               ref={reviewPanelRef}
               id="wall-bed-order-review"
-              className="absolute bottom-[calc(100%+0.65rem)] right-0 z-[1200] flex max-h-[calc(100dvh_-_7rem)] w-full flex-col rounded-[1.15rem] border border-[#ccd9c8] bg-[#fdfcf8] p-3 shadow-[0_18px_42px_rgba(48,72,59,0.18)] outline-none"
+              className="absolute bottom-[calc(100%+0.65rem)] right-0 z-[1200] flex max-h-[calc(100dvh_-_7rem)] w-full flex-col rounded-[1.15rem] border-0 bg-[#fdfcf8] p-3 outline-none"
               role="dialog"
               aria-label="Order receipt"
               tabIndex={-1}

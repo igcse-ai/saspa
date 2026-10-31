@@ -225,7 +225,7 @@ export default function SiteHeader({
                   : "pointer-events-none invisible -translate-y-1 opacity-0"
               }`}
             >
-              <div className="mx-auto max-w-[1080px] overflow-hidden rounded-2xl border border-[#163328]/12 bg-white text-left shadow-[0_24px_60px_rgba(22,51,40,0.16)]">
+              <div className="mx-auto max-w-[1080px] overflow-hidden rounded-2xl border-0 bg-white text-left">
                 <div className="flex items-center justify-between border-b border-[#163328]/12 px-4 py-3 sm:px-7 sm:py-4 xl:px-9">
                   <p className="text-base font-semibold tracking-[-0.025em] sm:text-xl xl:text-2xl">
                     Shop

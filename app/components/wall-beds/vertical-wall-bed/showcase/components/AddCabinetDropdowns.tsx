@@ -437,12 +437,12 @@ export type StandaloneCabinetAddButtonProps = {
 export function StandaloneCabinetAddButton({ availability, onAdd }: StandaloneCabinetAddButtonProps) {
   return (
     <button
-      className="flex h-12 w-full items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-sm font-bold text-[#30483b] shadow-[0_8px_18px_rgba(48,72,59,0.05)] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex h-12 w-full items-center justify-center rounded-full border border-[#ccd9c8] bg-[#fdfcf8] px-3 font-sans text-sm font-bold text-[#30483b] transition-colors hover:bg-[#eef3eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
       type="button"
       disabled={!availability["cabinet-3"]}
       onClick={() => onAdd("cabinet-3")}
     >
-      <AdaptivePillLabel text="Add cabinet" />
+      <AdaptivePillLabel text="Add wardrobe" />
     </button>
   );
 }
