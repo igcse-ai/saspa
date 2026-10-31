@@ -121,9 +121,9 @@ export function useControlSheetSizing({
       const addFurniture = furniture.querySelector<HTMLElement>("[data-showcase-add-furniture]");
       const furnitureGap = parseFloat(getComputedStyle(furniture).rowGap) || 0;
       const emptyExtent = furniture.getBoundingClientRect().bottom - room.getBoundingClientRect().top;
-      // Keep room for one and a half cards at the default sheet stop.
+      // Keep room for one card plus 35% at the default sheet stop.
       const minimumContent = featuredCard
-        ? coreHeight(featuredCard, "preview") * 1.5
+        ? coreHeight(featuredCard, "preview") * 1.35
         : emptyExtent;
       const expandedContent = cards.length
         ? room.getBoundingClientRect().height + scrollGap +
