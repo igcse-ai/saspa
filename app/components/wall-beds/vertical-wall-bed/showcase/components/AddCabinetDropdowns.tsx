@@ -104,6 +104,8 @@ export function AddCabinetDropdown({
           ? "Insufficient ceiling height"
           : "Add cabinet";
 
+  // Reveal newly opened options, but preserve the scroll position when only
+  // switching sides so the placement controls stay visible in a short sheet.
   useLayoutEffect(() => {
     if (!isOpen) {
       return;
@@ -111,7 +113,6 @@ export function AddCabinetDropdown({
 
     scrollOpenDropdownIntoView(paletteRef.current);
   }, [
-    cabinetPlacement,
     isOpen,
     selectedCabinetId,
     selectedCategory,

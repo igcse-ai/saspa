@@ -11,7 +11,7 @@ export type CollapseControlProps = {
 export function useCollapsibleItems(ids: number[]) {
   const [state, setState] = useState(() => ({
     ids,
-    expandedIds: ids.slice(-1),
+    expandedIds: ids,
   }));
   let current = state;
   if (ids.length !== state.ids.length || ids.some((id, index) => id !== state.ids[index])) {
