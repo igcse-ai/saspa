@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { WallBedRoomDimensions } from "../../../WallBedScene";
-import type { SimpleWallBedSize, VerticalWallBedSize } from "../../constants";
+import type { VerticalWallBedSize } from "../../constants";
 import { removeRecordEntry, renameBeds, renameCabinets, renameStandaloneCabinetGroups } from "../domain/model";
-import { findBedTypeChangePlacement, findBedWallPlacement, findNextBedPlacement, findSimpleBedSizeChangePlacement } from "../domain/transitions";
+import { findBedTypeChangePlacement, findBedWallPlacement, findNextBedPlacement } from "../domain/transitions";
 import type { BedOrientation, ConfigurationMode, WallBedConfig, WallId } from "../domain/types";
 
 type BedActionsOptions = {
@@ -74,48 +74,6 @@ export function useBedActions({
 
             return true;
           };
-
-  const updateSimpleBedSize = (
-    bedId: number,
-    simpleSize: SimpleWallBedSize,
-  ) => {
-    const targetBed = beds.find((bed) => bed.id === bedId);
-
-    if (!targetBed || targetBed.size !== "simple") {
-      return false;
-    }
-
-    if (targetBed.simpleSize === simpleSize) {
-      return true;
-    }
-
-    const placement = findSimpleBedSizeChangePlacement(
-      beds,
-      targetBed,
-      simpleSize,
-      safeRoomDimensions,
-    );
-
-    if (!placement) {
-      setOffsetInputErrors((currentErrors) => ({
-        ...currentErrors,
-        [bedId]: "Insufficient space.",
-      }));
-
-      return false;
-    }
-
-    setBeds(placement.beds);
-    setCameraZoomResetKey((currentKey) => currentKey + 1);
-    setOffsetInputErrors((currentErrors) =>
-      removeRecordEntry(currentErrors, bedId),
-    );
-    setOffsetInputValues((currentValues) =>
-      removeRecordEntry(currentValues, bedId),
-    );
-
-    return true;
-  };
 
   const updateBedWall = (bedId: number, wallId: WallId) => {
             const targetBed = beds.find((bed) => bed.id === bedId);
@@ -204,7 +162,6 @@ export function useBedActions({
     removeBed,
     updateBedType,
     updateBedWall,
-    updateSimpleBedSize,
   };
 }
 

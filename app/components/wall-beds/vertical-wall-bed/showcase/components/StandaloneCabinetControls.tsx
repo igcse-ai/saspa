@@ -198,9 +198,7 @@ export function CabinetWidthEditor({
 
 export type StandaloneCabinetControlCardProps = Omit<
   BedControlCardProps,
-  | "onSimpleSizeChange"
   | "onTypeChange"
-  | "simpleSizeAvailability"
   | "sizeAvailabilityByOrientation"
 > & {
   mainTypeAvailability: CabinetSwapAvailability;

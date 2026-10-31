@@ -113,9 +113,7 @@ export type SimpleVerticalSideAccessoryType =
   (typeof SIMPLE_VERTICAL_SIDE_ACCESSORY_OPTIONS)[number]["id"];
 
 export const SIMPLE_WALL_BED_SIZE_OPTIONS = [
-  { id: "70x170", widthCm: 70, lengthCm: 170 },
   { id: "80x180", widthCm: 80, lengthCm: 180 },
-  { id: "90x190", widthCm: 90, lengthCm: 190 },
 ] as const;
 
 export type SimpleWallBedSize =

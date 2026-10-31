@@ -1,16 +1,16 @@
 import { BED_CARD_TITLE_CLASS, BED_PARAMETER_LABEL_CLASS, FURNITURE_CARD_HEADER_CLASS, OFFSET_STEP_CM, TEMPORARILY_HIDE_CARD_COLOR_PICKERS } from "../domain/constants";
 import { getWallLabel, isSideCabinet, isSimpleVerticalSideAccessory, isTopCabinet } from "../domain/model";
-import { findNextStandaloneCabinetPlacement, getBedSizeAvailabilityByOrientation, getBedWallAvailability, getCabinetPlacementAvailability, getCabinetSidePlacementAvailability, getCabinetSwapAvailability, getOverbedAdditionAvailability, getOverbedSwapAvailability, getSimpleBedSizeAvailability, getStandaloneCabinetTypePlacement } from "../domain/transitions";
+import { findNextStandaloneCabinetPlacement, getBedSizeAvailabilityByOrientation, getBedWallAvailability, getCabinetPlacementAvailability, getCabinetSidePlacementAvailability, getCabinetSwapAvailability, getOverbedAdditionAvailability, getOverbedSwapAvailability, getStandaloneCabinetTypePlacement } from "../domain/transitions";
 import { type BedOrientation, type BedTextureOption, type CabinetOptionId, type CabinetPlacement, type CabinetPlacementAvailabilityByType, type CabinetSwapAvailability, type ConfigurationMode, type SideCabinetHeight, type SideCabinetPlacement, type StandaloneCabinetHeight, type WallBedConfig, type WallBedThumbnailGroups, type WallId } from "../domain/types";
 import { AddCabinetDropdown, StandaloneCabinetAddButton } from "./AddCabinetDropdowns";
 import { CabinetControlSection, SimpleVerticalSideAccessoryControlSection, TopCabinetControlSection } from "./CabinetControlSections";
 import { type BedControlCardProps } from "./control-types";
-import { AdaptiveOffsetInput, AdaptivePillLabel, ArrowIcon, PaletteSegmentedToggle } from "./ControlPrimitives";
+import { AdaptiveOffsetInput, AdaptivePillLabel, ArrowIcon } from "./ControlPrimitives";
 import { AnimatedCollapse, CollapsibleTitle, RemoveControl, useCollapsibleItems } from "./CollapsibleControls";
 import { StandaloneCabinetControlCard } from "./StandaloneCabinetControls";
 import { TexturePicker, WallBedTypeDropdown, WallSelectorDropdown } from "./WallBedFields";
 import { type CabinetDoorStyle } from "@/app/components/wall-beds/vertical-wall-bed/add-ons";
-import { type HorizontalOverbedCabinetType, SIMPLE_WALL_BED_SIZE_OPTIONS, type SimpleWallBedSize, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
+import { type HorizontalOverbedCabinetType, type VerticalWallBedSize, WALL_BED_CABINET_OPTIONS } from "@/app/components/wall-beds/vertical-wall-bed/constants";
 import { type WallBedRoomDimensions } from "@/app/components/wall-beds/WallBedScene";
 import { useMemo, useState } from "react";
 
@@ -38,12 +38,10 @@ export function BedControlCard({
   onOffsetStep,
   onOverbedSwap,
   onRemove,
-  onSimpleSizeChange,
   onTextureChange,
   onTypeChange,
   onWallChange,
   sizeAvailabilityByOrientation,
-  simpleSizeAvailability,
   selectedTextureUrl,
   thumbnails,
   useStackedLayout,
@@ -187,30 +185,6 @@ export function BedControlCard({
                 ) : null}
               </div>
             </div>
-
-            {bed.size === "simple" ? (
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <span className={BED_PARAMETER_LABEL_CLASS}>Size</span>
-                <PaletteSegmentedToggle
-                  ariaLabel={`${bed.name} frame size in centimeters`}
-                  compact
-                  value={bed.simpleSize}
-                  options={SIMPLE_WALL_BED_SIZE_OPTIONS.map((option) => ({
-                    id: option.id,
-                    label:
-                      bed.orientation === "horizontal"
-                        ? `${option.lengthCm} x ${option.widthCm}`
-                        : `${option.widthCm} x ${option.lengthCm}`,
-                    disabled: !simpleSizeAvailability[option.id],
-                    disabledDescription: "Insufficient space",
-                  }))}
-                  onChange={(simpleSize) =>
-                    onSimpleSizeChange(bed.id, simpleSize)
-                  }
-                />
-              </div>
-            ) : null}
-
           </div>
         </AnimatedCollapse>
       </div>
@@ -400,10 +374,6 @@ export type BedControlsProps = {
     overbedType: HorizontalOverbedCabinetType,
   ) => boolean;
   onRemove: (bedId: number) => void;
-  onSimpleSizeChange: (
-    bedId: number,
-    simpleSize: SimpleWallBedSize,
-  ) => boolean;
   onTypeChange: (
     bedId: number,
     orientation: BedOrientation,
@@ -442,7 +412,6 @@ export function BedControls({
   onStandaloneCabinetWidthChange,
   onOverbedSwap,
   onRemove,
-  onSimpleSizeChange,
   onTextureChange,
   onTypeChange,
   onWallChange,
@@ -698,16 +667,10 @@ export function BedControls({
               onOffsetStep={onOffsetStep}
               onOverbedSwap={onOverbedSwap}
               onRemove={onRemove}
-              onSimpleSizeChange={onSimpleSizeChange}
               onTextureChange={onTextureChange}
               onTypeChange={onTypeChange}
               onWallChange={onWallChange}
               sizeAvailabilityByOrientation={getBedSizeAvailabilityByOrientation(
-                beds,
-                bed,
-                roomDimensions,
-              )}
-              simpleSizeAvailability={getSimpleBedSizeAvailability(
                 beds,
                 bed,
                 roomDimensions,

@@ -40,7 +40,6 @@ export function ShowcaseSidebar({ controller, onCollapsedChange }: ShowcaseSideb
     updateBedTexture,
     updateBedType,
     updateBedWall,
-    updateSimpleBedSize,
     updateCabinetDoorStyle,
     updateCabinetHeight,
     updateCabinetPlacement,
@@ -111,7 +110,6 @@ export function ShowcaseSidebar({ controller, onCollapsedChange }: ShowcaseSideb
           onStandaloneCabinetWidthChange={updateStandaloneCabinetWidth}
           onOverbedSwap={swapOverbed}
           onRemove={removeBed}
-          onSimpleSizeChange={updateSimpleBedSize}
           onTextureChange={updateBedTexture}
           onTypeChange={updateBedType}
           onWallChange={updateBedWall}

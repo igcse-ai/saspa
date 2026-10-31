@@ -159,8 +159,6 @@ export type BedSizeAvailabilityByOrientation = Record<
   BedSizeAvailability
 >;
 
-export type SimpleBedSizeAvailability = Record<SimpleWallBedSize, boolean>;
-
 export type WallAvailability = Record<WallId, boolean>;
 
 export type CabinetPlacementAvailability = Record<CabinetPlacement, boolean>;

@@ -97,8 +97,8 @@ const MODE_VALUES = ["empty", "beds", "cabinets"] as const;
 const WALL_VALUES = ["wall-a", "wall-b", "wall-c"] as const;
 const ORIENTATION_VALUES = ["vertical", "horizontal"] as const;
 const SIZE_VALUES = ["single", "twin", "queen", "simple"] as const;
-const SIMPLE_SIZE_VALUES = ["70x170", "80x180", "90x190"] as const satisfies
-  readonly SimpleWallBedSize[];
+// Preserve the size indices used by existing scene codes.
+const SIMPLE_SIZE_VALUES = ["70x170", "80x180", "90x190"] as const;
 const CABINET_TYPE_VALUES = [
   "cabinet-1",
   "cabinet-2",
@@ -912,21 +912,20 @@ export function decodeSceneCode(code: string): SceneCodeState | null {
           "Bed orientation",
         );
         const size = getIndexedValue(SIZE_VALUES, reader.read(2), "Bed size");
-        const simpleSize =
-          version >= 2
-            ? getIndexedValue(
-                SIMPLE_SIZE_VALUES,
-                reader.read(2),
-                "Simple bed size",
-              )
-            : DEFAULT_SIMPLE_WALL_BED_SIZE;
+        if (version >= 2) {
+          getIndexedValue(
+            SIMPLE_SIZE_VALUES,
+            reader.read(2),
+            "Simple bed size",
+          );
+        }
 
         group = {
           attachments: [],
           kind: "bed",
           offsetCm,
           orientation,
-          simpleSize,
+          simpleSize: DEFAULT_SIMPLE_WALL_BED_SIZE,
           size,
           wallId,
         };

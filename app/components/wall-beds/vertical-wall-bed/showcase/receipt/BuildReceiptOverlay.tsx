@@ -146,7 +146,7 @@ export function BuildReceiptOverlay({
         </header>
         <div className="flex min-w-0 shrink-0 items-center justify-between gap-2 px-3 pb-4 pt-2 sm:px-6">
           {!isWardrobe ? (
-            <div className="relative grid h-11 min-w-0 max-w-[14rem] flex-1 grid-cols-2 overflow-hidden rounded-full border border-[#ccd9c8] bg-[#fdfcf8] p-1 font-sans text-xs font-semibold sm:text-sm" role="group" aria-label="Blueprint bed position">
+            <div className="relative grid h-11 min-w-0 max-w-[14rem] flex-1 grid-cols-2 overflow-hidden rounded-full bg-[#fdfcf8] p-1 font-sans text-xs font-semibold sm:text-sm" role="group" aria-label="Blueprint bed position">
               <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%_-_0.25rem)] rounded-full bg-[#30483b] transition-transform duration-300 ease-out motion-reduce:transition-none ${bedPosition === "closed" ? "translate-x-full" : "translate-x-0"}`} />
               {(["open", "closed"] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={bedPosition === value} onClick={() => setBedPosition(value)} className={`relative z-10 min-w-0 whitespace-nowrap rounded-full px-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8ca084] sm:px-4 ${bedPosition === value ? "text-[#fdfcf8]" : "text-[#30483b] hover:text-[#22352b]"}`}>
