@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { WALL_BED_CABINET_EDGE_RADIUS } from "./constants";
-import { createFrameGeometry } from "./frame-geometry";
+import { createFrameGeometry, type TrayFace } from "./frame-geometry";
 
 // A shared, tileable relief map. R stores the open pores, G the satin finish.
 // The selected product texture remains the source of the actual wood colour.
@@ -79,19 +79,20 @@ type WoodFrameProps = {
   bottom?: number;
   backThickness?: number;
   shelfLevels?: readonly number[];
+  trayFace?: TrayFace;
   textureUrl: string;
 };
 
 export function WoodFrame({
-  args, rail, bottom = rail, backThickness, shelfLevels, textureUrl,
+  args, rail, bottom = rail, backThickness, shelfLevels, trayFace, textureUrl,
 }: WoodFrameProps) {
   const finish = useLoader(WoodFinishLoader, textureUrl);
   const [width, height, depth] = args;
   const { geometry, backStart } = useMemo(
     () => createFrameGeometry(
-      width, height, depth, rail, bottom, backThickness, shelfLevels,
+      width, height, depth, rail, bottom, backThickness, shelfLevels, trayFace,
     ),
-    [width, height, depth, rail, bottom, backThickness, shelfLevels],
+    [width, height, depth, rail, bottom, backThickness, shelfLevels, trayFace],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
 
@@ -105,6 +106,10 @@ export function WoodFrame({
   ) {
     if (backThickness === undefined) return;
     this.worldToLocal(localEye.setFromMatrixPosition(camera.matrixWorld));
+    if (trayFace) {
+      if (localEye.z < -depth / 2) geometry.setDrawRange(0, backStart);
+      return;
+    }
     const outside =
       Math.abs(localEye.x) > width / 2 ||
       localEye.y > height ||

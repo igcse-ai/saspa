@@ -6,8 +6,13 @@ import type {
 } from "../vertical-wall-bed/constants";
 import {
   DEFAULT_SIMPLE_WALL_BED_SIZE,
+  OPEN_FRAME_FLOOR_CLEARANCE,
   SIMPLE_WALL_BED_SIZE_OPTIONS,
+  WALL_BED_LEG_DEPTH,
   WALL_BED_LEG_FRAME_EDGE_INSET,
+  WALL_BED_LEG_LENGTH,
+  WALL_BED_LEG_THICKNESS,
+  WALL_BED_TRAY,
 } from "../vertical-wall-bed/constants";
 
 const MODEL_SCALE = 1;
@@ -19,8 +24,6 @@ const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 
-const LEG_THICKNESS = scaled(0.01);
-const LEG_FACE_WIDTH = scaled(0.05);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.23);
 const ORIGINAL_HINGE_Z = scaled(0.13);
@@ -29,7 +32,6 @@ const BED_PANEL_THICKNESS = scaled(0.04);
 const BED_SUPPORT_THICKNESS = scaled(0.024);
 const HINGE_LAYOUT_PANEL_CENTER_Z =
   (HINGE_LAYOUT_PANEL_THICKNESS - BED_PANEL_THICKNESS) / 2;
-const OPEN_FRAME_FLOOR_CLEARANCE = scaled(0.15);
 const OPEN_FRAME_CLEARANCE_ADJUSTMENT =
   ORIGINAL_HINGE_Y -
   (HINGE_LAYOUT_PANEL_CENTER_Z + BED_PANEL_THICKNESS / 2) -
@@ -49,7 +51,7 @@ function createHorizontalWallBedDimensions(
   const cabinetHeight = scaled(heightCm / 100);
   const wallProjection = scaled(projectionCm / 100);
   const bedWidth =
-    CABINET_WIDTH - RAIL * 2 - LEG_THICKNESS * 2 - BED_SIDE_CLEARANCE;
+    CABINET_WIDTH - (RAIL + WALL_BED_LEG_THICKNESS) * 2 - BED_SIDE_CLEARANCE;
   const bedLength =
     wallProjection - CABINET_DEPTH / 2 - HINGE_Z + BED_PIVOT_OFFSET_Y;
 
@@ -76,18 +78,15 @@ function createHorizontalWallBedDimensions(
       panelThickness: BED_PANEL_THICKNESS,
       panelCenterZ: BED_PANEL_CENTER_Z,
       supportThickness: BED_SUPPORT_THICKNESS,
-      sideRailWidth: scaled(0.015),
-      footRailHeight: scaled(0.015),
-      mattressGap: scaled(0.01),
+      ...WALL_BED_TRAY,
       mattressThickness: scaled(0.2),
-      mattressDrop: 0,
     },
     leg: {
-      width: LEG_THICKNESS,
-      depth: LEG_FACE_WIDTH,
-      length: HINGE_Y - BED_PANEL_CENTER_Z,
+      width: WALL_BED_LEG_THICKNESS,
+      depth: WALL_BED_LEG_DEPTH,
+      length: WALL_BED_LEG_LENGTH,
       frameEdgeInset: WALL_BED_LEG_FRAME_EDGE_INSET,
-      mountOffsetZ: BED_PANEL_CENTER_Z,
+      mountOffsetZ: HINGE_Y - WALL_BED_LEG_LENGTH,
     },
     handle: {
       width: scaled(0.22),
@@ -103,7 +102,7 @@ function createHorizontalWallBedDimensions(
 
 export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
   pivotBoard: {
-    height: scaled(0.15),
+    height: OPEN_FRAME_FLOOR_CLEARANCE,
     thickness: scaled(0.02),
     wallGap: scaled(0.27),
   },
@@ -112,7 +111,7 @@ export const SIMPLE_HORIZONTAL_WALL_BED_DESIGN = {
     overlapBelowPivot: scaled(0.05),
   },
   footLeg: {
-    length: scaled(0.15),
+    length: OPEN_FRAME_FLOOR_CLEARANCE,
     thickness: scaled(0.02),
     insetFromBedEnd: scaled(0.15),
   },
@@ -157,11 +156,8 @@ export function createSimpleHorizontalWallBedDimensions(
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
       supportThickness: footLeg.thickness,
-      sideRailWidth: 0,
-      footRailHeight: 0,
-      mattressGap: 0,
+      ...WALL_BED_TRAY,
       mattressThickness,
-      mattressDrop: 0,
     },
     leg: {
       width: bedWidth - scaled(0.1),

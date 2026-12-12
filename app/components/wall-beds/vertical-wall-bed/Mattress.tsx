@@ -10,22 +10,16 @@ import {
 import {
   VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
-  type VerticalWallBedDimensions,
 } from "./constants";
 
 type MattressProps = {
-  dimensions: VerticalWallBedDimensions;
+  width: number;
+  length: number;
+  thickness: number;
+  position: [number, number, number];
 };
 
-export function Mattress({ dimensions }: MattressProps) {
-  const { bed } = dimensions;
-  const width = bed.width - 2 * (bed.sideRailWidth + bed.mattressGap);
-  const length = bed.length - 2 * (bed.footRailHeight + bed.mattressGap);
-  const thickness = bed.mattressThickness;
-  const centerY = bed.length / 2 - bed.pivotOffsetY;
-  const centerZ =
-    bed.panelCenterZ - bed.panelThickness / 2 - thickness / 2 + bed.mattressDrop;
-
+export function Mattress({ width, length, thickness, position }: MattressProps) {
   const fabric = useLoader(
     THREE.TextureLoader,
     VERTICAL_WALL_BED_ASSETS.mattressTextureUrl,
@@ -50,9 +44,13 @@ export function Mattress({ dimensions }: MattressProps) {
   useEffect(() => () => tape.dispose(), [tape]);
 
   return (
-    <group position={[0, centerY, centerZ]}>
+    <group position={position}>
       <mesh geometry={mattress} castShadow receiveShadow>
+        {/* Keep the fabric from bleeding through the tray at grazing angles. */}
         <meshStandardMaterial
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={24}
           vertexColors
           map={ticking}
           bumpMap={ticking}
@@ -69,6 +67,9 @@ export function Mattress({ dimensions }: MattressProps) {
           receiveShadow
         >
           <meshStandardMaterial
+            polygonOffset={end === 1}
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={24}
             color={VERTICAL_WALL_BED_COLORS.mattressTape}
             map={tape}
             bumpMap={tape}

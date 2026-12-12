@@ -9,9 +9,20 @@ const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
 export const WALL_BED_CABINET_EDGE_RADIUS = scaled(0.004);
 
-const LEG_THICKNESS = scaled(0.01);
-const LEG_FACE_WIDTH = scaled(0.05);
-export const WALL_BED_LEG_FRAME_EDGE_INSET = scaled(0.09);
+// The recess and its floor fit within the original panel thickness.
+export const WALL_BED_TRAY = {
+  railWidth: scaled(0.016),
+  mattressGap: scaled(0.003),
+  baseThickness: scaled(0.006),
+};
+
+// The open board spans 140–180 mm above the floor. Keep the folding
+// leg pivots 10 mm below its upper edge.
+export const OPEN_FRAME_FLOOR_CLEARANCE = scaled(0.14);
+export const WALL_BED_LEG_LENGTH = scaled(0.17);
+export const WALL_BED_LEG_THICKNESS = scaled(0.01);
+export const WALL_BED_LEG_DEPTH = scaled(0.045);
+export const WALL_BED_LEG_FRAME_EDGE_INSET = scaled(0.06);
 const BED_SIDE_CLEARANCE = scaled(0.004);
 const ORIGINAL_HINGE_Y = BASE_HEIGHT + scaled(0.25);
 const ORIGINAL_HINGE_Z = scaled(0.13);
@@ -20,7 +31,6 @@ const BED_PANEL_THICKNESS = scaled(0.04);
 const BED_SUPPORT_THICKNESS = scaled(0.024);
 const HINGE_LAYOUT_PANEL_CENTER_Z =
   (HINGE_LAYOUT_PANEL_THICKNESS - BED_PANEL_THICKNESS) / 2;
-const OPEN_FRAME_FLOOR_CLEARANCE = scaled(0.15);
 const OPEN_FRAME_CLEARANCE_ADJUSTMENT =
   ORIGINAL_HINGE_Y -
   (HINGE_LAYOUT_PANEL_CENTER_Z + BED_PANEL_THICKNESS / 2) -
@@ -124,7 +134,7 @@ export const DEFAULT_SIMPLE_WALL_BED_SIZE: SimpleWallBedSize = "80x180";
 function createVerticalWallBedDimensions(widthCm: number) {
   const cabinetWidth = scaled(widthCm / 100);
   const bedWidth =
-    cabinetWidth - RAIL * 2 - LEG_THICKNESS * 2 - BED_SIDE_CLEARANCE;
+    cabinetWidth - (RAIL + WALL_BED_LEG_THICKNESS) * 2 - BED_SIDE_CLEARANCE;
 
   return {
     cabinet: {
@@ -149,18 +159,15 @@ function createVerticalWallBedDimensions(widthCm: number) {
       panelThickness: BED_PANEL_THICKNESS,
       panelCenterZ: BED_PANEL_CENTER_Z,
       supportThickness: BED_SUPPORT_THICKNESS,
-      sideRailWidth: scaled(0.015),
-      footRailHeight: scaled(0.015),
-      mattressGap: scaled(0.01),
+      ...WALL_BED_TRAY,
       mattressThickness: scaled(0.2),
-      mattressDrop: 0,
     },
     leg: {
-      width: LEG_THICKNESS,
-      depth: LEG_FACE_WIDTH,
-      length: HINGE_Y - BED_PANEL_CENTER_Z,
+      width: WALL_BED_LEG_THICKNESS,
+      depth: WALL_BED_LEG_DEPTH,
+      length: WALL_BED_LEG_LENGTH,
       frameEdgeInset: WALL_BED_LEG_FRAME_EDGE_INSET,
-      mountOffsetZ: BED_PANEL_CENTER_Z,
+      mountOffsetZ: HINGE_Y - WALL_BED_LEG_LENGTH,
     },
     handle: {
       width: scaled(0.22),
@@ -192,7 +199,7 @@ export type VerticalWallBedDimensions = Omit<
 
 export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
   pivotBoard: {
-    height: scaled(0.15),
+    height: OPEN_FRAME_FLOOR_CLEARANCE,
     thickness: scaled(0.02),
     wallGap: scaled(0.27),
   },
@@ -201,7 +208,7 @@ export const SIMPLE_VERTICAL_WALL_BED_DESIGN = {
     overlapBelowPivot: scaled(0.05),
   },
   footLeg: {
-    length: scaled(0.15),
+    length: OPEN_FRAME_FLOOR_CLEARANCE,
     thickness: scaled(0.02),
     insetFromBedEnd: scaled(0.15),
   },
@@ -248,11 +255,8 @@ export function createSimpleVerticalWallBedDimensions(
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
       supportThickness: footLeg.thickness,
-      sideRailWidth: 0,
-      footRailHeight: 0,
-      mattressGap: 0,
+      ...WALL_BED_TRAY,
       mattressThickness,
-      mattressDrop: 0,
     },
     leg: {
       width: bedWidth - scaled(0.1),
