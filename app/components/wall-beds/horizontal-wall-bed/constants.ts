@@ -8,7 +8,6 @@ import {
   DEFAULT_SIMPLE_WALL_BED_SIZE,
   SIMPLE_WALL_BED_SIZE_OPTIONS,
   WALL_BED_LEG_FRAME_EDGE_INSET,
-  WALL_BED_TRAY,
 } from "../vertical-wall-bed/constants";
 
 const MODEL_SCALE = 1;
@@ -77,8 +76,11 @@ function createHorizontalWallBedDimensions(
       panelThickness: BED_PANEL_THICKNESS,
       panelCenterZ: BED_PANEL_CENTER_Z,
       supportThickness: BED_SUPPORT_THICKNESS,
-      ...WALL_BED_TRAY,
+      sideRailWidth: scaled(0.015),
+      footRailHeight: scaled(0.015),
+      mattressGap: scaled(0.01),
       mattressThickness: scaled(0.2),
+      mattressDrop: 0,
     },
     leg: {
       width: LEG_THICKNESS,
@@ -155,8 +157,11 @@ export function createSimpleHorizontalWallBedDimensions(
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
       supportThickness: footLeg.thickness,
-      ...WALL_BED_TRAY,
+      sideRailWidth: 0,
+      footRailHeight: 0,
+      mattressGap: 0,
       mattressThickness,
+      mattressDrop: 0,
     },
     leg: {
       width: bedWidth - scaled(0.1),

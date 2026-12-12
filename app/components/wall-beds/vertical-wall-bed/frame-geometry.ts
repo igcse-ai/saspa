@@ -5,7 +5,6 @@ const radius = WALL_BED_CABINET_EDGE_RADIUS;
 const roundover = radius * 0.72;
 const cornerSteps = [0, Math.PI / 4, Math.PI / 2];
 const cornerSize = cornerSteps.length;
-export type TrayFace = "plain" | "divided";
 
 // Follow the outside counterclockwise and the opening clockwise. The
 // outward normals then point into the opening at the inside corners.
@@ -43,7 +42,7 @@ function shadeSamples(low: number, high: number, levels: readonly number[] = [])
 }
 
 // The outer and inner surfaces share the front rim. A bed frame continues
-// through to a second rim. Cabinets and trays turn inward to form a solid base.
+// through to a second rim. A cabinet turns inward to form a solid back.
 export function createFrameGeometry(
   width: number,
   height: number,
@@ -52,13 +51,10 @@ export function createFrameGeometry(
   bottom: number,
   backThickness?: number,
   shelfLevels: readonly number[] = [],
-  trayFace?: TrayFace,
 ) {
   const x = width / 2;
   const inner = x - rail;
   const top = height - rail;
-  // An omitted back leaves a through-opening. Zero is a flat sheet with
-  // opposite-facing normals on the same plane, using back-face culling.
   const hasBack = backThickness !== undefined;
   const toe = bottom === 0 && hasBack;
   const opening = [
@@ -85,7 +81,7 @@ export function createFrameGeometry(
   function vertex(
     px: number, py: number, z: number,
     nx: number, ny: number, nz: number,
-    brightness = trayFace ? 0.9 : 0.9 * (1 - 0.29 * (0.5 - z / depth)),
+    brightness = 0.9 * (1 - 0.29 * (0.5 - z / depth)),
   ) {
     const id = positions.length / 3;
     positions.push(px, py, z);
@@ -122,25 +118,6 @@ export function createFrameGeometry(
     }
   }
 
-  // Preserve the centre detail on wider beds using colour alone. All of
-  // the vertices on the underside stay in the same plane.
-  function dividedFace(outline: number[]) {
-    function stripe(halfWidth: number, end: number, brightness: number) {
-      const z = -depth / 2;
-      return [
-        vertex(-halfWidth, end, z, 0, 0, -1, brightness),
-        vertex(-halfWidth, height - end, z, 0, 0, -1, brightness),
-        vertex(halfWidth, height - end, z, 0, 0, -1, brightness),
-        vertex(halfWidth, end, z, 0, 0, -1, brightness),
-      ];
-    }
-    const edge = stripe(0.0025, roundover + 0.001, 0.9);
-    const line = stripe(0.00125, roundover + 0.003, 0.15);
-    cap(outline, edge, "rear");
-    join(edge, line);
-    cap(line, [], "rear");
-  }
-
   function rim(side: -1 | 1) {
     const solid = side === -1 && hasBack;
     const openToe = toe && !solid;
@@ -164,8 +141,7 @@ export function createFrameGeometry(
       join(a.slice(split), b.slice(split));
     }
     const flat = layers[layers.length - 1];
-    if (solid && trayFace === "divided") dividedFace(flat);
-    else cap(flat.slice(0, split), flat.slice(split), side < 0 ? "rear" : "front");
+    cap(flat.slice(0, split), flat.slice(split), side < 0 ? "rear" : "front");
     const outsideEdge = layers[0];
     const insideEdge = outsideEdge.splice(openToe ? cornerSize : outer.length, inside.length);
     return { outsideEdge, insideEdge };
@@ -174,8 +150,7 @@ export function createFrameGeometry(
   const front = rim(1);
   const rear = rim(-1);
   join(rear.outsideEdge, front.outsideEdge, toe ? cornerSize - 1 : -1);
-  // When looking at the underside of the bed, the entire pocket is hidden.
-  let backStart = indices.length;
+  let backStart = Infinity;
   const toeEdge = toe ? inside.length - 1 : -1;
   if (!hasBack) {
     join(rear.insideEdge, front.insideEdge, toeEdge);
@@ -226,7 +201,7 @@ export function createFrameGeometry(
     }
 
     // The shaded centre and the curved perimeter share their boundary.
-    if (!trayFace) backStart = indices.length;
+    backStart = indices.length;
     const xs = shadeSamples(-inner, inner);
     const ys = shadeSamples(bottom, top, shelfLevels);
     const rows = ys.map((y) => xs.map((x) => vertex(x, y, z, 0, 0, 1, backShade(x, y))));

@@ -403,28 +403,27 @@ function BedFrame({
     size: VerticalWallBedSize;
   }) {
   const { bed } = dimensions;
-  const faceZ = bed.panelCenterZ + bed.panelThickness / 2;
-  const depth = bed.panelThickness;
-  const inset = bed.railWidth + bed.mattressGap;
+  const bedCenterY = panel.length / 2 - panel.pivotOffsetY;
+  const split = size === "twin" || size === "queen";
+  const joint = 0.003;
+  const width = split ? (panel.width - joint) / 2 : panel.width;
 
   return (
-    <group position={[0, -panel.pivotOffsetY, faceZ]}>
-      {/* The opening points into the cabinet when closed and up when open. */}
-      <group rotation-y={Math.PI} position-z={-depth / 2}>
-        <WoodFrame
-          args={[panel.width, panel.length, depth]}
-          rail={bed.railWidth}
-          backThickness={0}
-          trayFace={size === "twin" || size === "queen" ? "divided" : "plain"}
+    <group position={[0, bedCenterY, bed.panelCenterZ]}>
+      {(split ? [-1, 1] : [0]).map((side) => (
+        <WoodPanel
+          key={side}
+          args={[width, panel.length, bed.panelThickness]}
+          position={[side * (width + joint) / 2, 0, 0]}
           textureUrl={woodTextureUrl}
         />
-      </group>
-      <Mattress
-        width={panel.width - 2 * inset}
-        length={panel.length - 2 * inset}
-        thickness={bed.mattressThickness}
-        position={[0, panel.length / 2, -bed.mattressThickness / 2]}
-      />
+      ))}
+      {split ? (
+        <mesh position-z={bed.panelThickness / 2 - 0.004}>
+          <boxGeometry args={[joint, panel.length - 0.002, 0.002]} />
+          <meshStandardMaterial color="#5f5851" roughness={0.86} />
+        </mesh>
+      ) : null}
     </group>
   );
 }
@@ -724,6 +723,7 @@ export function VerticalWallBed({
             size={size}
             woodTextureUrl={woodTextureUrl}
           />
+          <Mattress dimensions={dimensions} />
           {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
 
           {simpleLegMountYs.map((mountY) => (
@@ -761,6 +761,7 @@ export function VerticalWallBed({
           size={size}
           woodTextureUrl={woodTextureUrl}
         />
+        <Mattress dimensions={dimensions} />
         {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
         <Handle dimensions={dimensions} />
         {[-1, 1].map((side) => (
