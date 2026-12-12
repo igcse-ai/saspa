@@ -1,6 +1,6 @@
 "use client";
 
-import { WoodPanel } from "../WoodPanel";
+import { WoodFrame, WoodPanel } from "../WoodPanel";
 import { ContactShade } from "../../wall-bed-scene/ContactShade";
 import {
   FLOOR_RAIL_DEPTH,
@@ -111,6 +111,24 @@ export function TopCabinet({
   const doorHeight = height - doorGap * 2;
   const doorZ = cabinet.depth / 2 + doorThickness / 2;
 
+  // Full-width shelves run through the unit. Stop each divider at the
+  // shelf faces so their front edges never occupy the same plane twice.
+  function divider(x: number, bottom: number, span: number, shelfCount = 0) {
+    const pitch = span / (shelfCount + 1);
+    return Array.from({ length: shelfCount + 1 }, (_, row) => {
+      const start = row * pitch + (row === 0 ? 0 : panelThickness / 2);
+      const end = (row + 1) * pitch - (row === shelfCount ? 0 : panelThickness / 2);
+      return (
+        <WoodPanel
+          key={`divider-${x}-${row}`}
+          args={[panelThickness, end - start, cabinet.depth - backThickness]}
+          position={[x, bottom + (start + end) / 2, backThickness / 2]}
+          textureUrl={woodTextureUrl}
+        />
+      );
+    });
+  }
+
   return (
     <group position={[positionX, baseY, 0]}>
       <ContactShade
@@ -118,132 +136,76 @@ export function TopCabinet({
         height={height}
         position={[0, height / 2, -cabinet.depth / 2 - FLOOR_RAIL_DEPTH]}
       />
-      <ContactShade
-        hollow
-        width={interiorWidth}
-        height={interiorHeight}
-        position={[0, height / 2, -cabinet.depth / 2 + backThickness]}
-        strength={0.19}
-      />
-      <WoodPanel
-        recessed
-        args={[interiorWidth, interiorHeight, backThickness]}
-        position={[
-          0,
-          height / 2,
-          -cabinet.depth / 2 + backThickness / 2,
-        ]}
+      <WoodFrame
+        args={[width, height, cabinet.depth]}
+        rail={panelThickness}
+        backThickness={backThickness}
         textureUrl={woodTextureUrl}
       />
 
-      {[-1, 1].map((side) => (
-        <WoodPanel
-          key={`top-cabinet-side-${side}`}
-          args={[panelThickness, height, cabinet.depth]}
-          position={[
-            side * (width / 2 - panelThickness / 2),
-            height / 2,
-            0,
-          ]}
-          textureUrl={woodTextureUrl}
-        />
-      ))}
-
-      {[-1, 1].map((edge) => (
-        <WoodPanel
-          key={`top-cabinet-horizontal-${edge}`}
-          args={[width, panelThickness, cabinet.depth]}
-          position={[
-            0,
-            edge < 0 ? panelThickness / 2 : height - panelThickness / 2,
-            0,
-          ]}
-          textureUrl={woodTextureUrl}
-        />
-      ))}
-
       {layout === "standard"
         ? Array.from({ length: resolvedSeparatorCount }, (_, index) => {
-        const isOuterQuarterSeparator =
-          resolvedSeparatorCount === 3 && (index === 0 || index === 2);
+            const isOuterQuarterSeparator =
+              resolvedSeparatorCount === 3 && (index === 0 || index === 2);
 
-        if (isOuterQuarterSeparator && outerSeparatorMode === "none") {
-          return null;
-        }
+            if (isOuterQuarterSeparator && outerSeparatorMode === "none") {
+              return null;
+            }
 
-        if (isOuterQuarterSeparator && outerSeparatorMode === "horizontal") {
-          return (
-            <WoodPanel
-              key={`top-cabinet-horizontal-separator-${index}`}
-              args={[
-                horizontalSeparatorWidth,
-                panelThickness,
-                cabinet.depth - backThickness,
-              ]}
-              position={[
-                index === 0
-                  ? -horizontalSeparatorOffsetX
-                  : horizontalSeparatorOffsetX,
-                height / 2,
-                backThickness / 2,
-              ]}
-              textureUrl={woodTextureUrl}
-            />
-          );
-        }
+            if (isOuterQuarterSeparator && outerSeparatorMode === "horizontal") {
+              return (
+                <WoodPanel
+                  key={`top-cabinet-horizontal-separator-${index}`}
+                  args={[
+                    horizontalSeparatorWidth,
+                    panelThickness,
+                    cabinet.depth - backThickness,
+                  ]}
+                  position={[
+                    index === 0
+                      ? -horizontalSeparatorOffsetX
+                      : horizontalSeparatorOffsetX,
+                    height / 2,
+                    backThickness / 2,
+                  ]}
+                  textureUrl={woodTextureUrl}
+                />
+              );
+            }
 
-        return (
-          <WoodPanel
-            key={`top-cabinet-separator-${index}`}
-            args={[
+            return divider(
+              -width / 2 + (width * (index + 1)) / compartmentColumnCount,
               panelThickness,
               interiorHeight,
-              cabinet.depth - backThickness,
-            ]}
-            position={[
-              -width / 2 +
-                (width * (index + 1)) / compartmentColumnCount,
-              height / 2,
-              backThickness / 2,
-            ]}
-            textureUrl={woodTextureUrl}
-          />
-        );
+              horizontalSeparatorCount,
+            );
           })
         : null}
 
       {layout === "standard"
         ? Array.from({ length: horizontalSeparatorCount }, (_, index) => (
-        <WoodPanel
-          key={`top-cabinet-full-horizontal-separator-${index}`}
-          args={[
-            interiorWidth,
-            panelThickness,
-            cabinet.depth - backThickness,
-          ]}
-          position={[
-            0,
-            panelThickness +
-              (interiorHeight * (index + 1)) /
-                (horizontalSeparatorCount + 1),
-            backThickness / 2,
-          ]}
-          textureUrl={woodTextureUrl}
-        />
+            <WoodPanel
+              key={`top-cabinet-full-horizontal-separator-${index}`}
+              args={[
+                interiorWidth,
+                panelThickness,
+                cabinet.depth - backThickness,
+              ]}
+              position={[
+                0,
+                panelThickness +
+                  (interiorHeight * (index + 1)) /
+                    (horizontalSeparatorCount + 1),
+                backThickness / 2,
+              ]}
+              textureUrl={woodTextureUrl}
+            />
           ))
         : null}
 
       {layout === "split" ? (
         <>
-          <WoodPanel
-            args={[
-              panelThickness,
-              interiorHeight,
-              cabinet.depth - backThickness,
-            ]}
-            position={[0, height / 2, backThickness / 2]}
-            textureUrl={woodTextureUrl}
-          />
+          {divider(0, panelThickness, interiorHeight)}
           {Array.from(
             { length: splitCompartmentCount - 1 },
             (_, index) => (
@@ -291,37 +253,10 @@ export function TopCabinet({
             position={[0, BRIDGE_SHELF_ROW_HEIGHT, backThickness / 2]}
             textureUrl={woodTextureUrl}
           />
-          {[-1, 1].map((side) => (
-            <WoodPanel
-              key={`bridge-lower-separator-${side}`}
-              args={[
-                panelThickness,
-                bridgeLowerInteriorHeight,
-                cabinet.depth - backThickness,
-              ]}
-              position={[
-                side * (interiorWidth / 6),
-                panelThickness + bridgeLowerInteriorHeight / 2,
-                backThickness / 2,
-              ]}
-              textureUrl={woodTextureUrl}
-            />
-          ))}
-          <WoodPanel
-            args={[
-              panelThickness,
-              bridgeUpperInteriorHeight,
-              cabinet.depth - backThickness,
-            ]}
-            position={[
-              0,
-              BRIDGE_SHELF_ROW_HEIGHT +
-                panelThickness / 2 +
-                bridgeUpperInteriorHeight / 2,
-              backThickness / 2,
-            ]}
-            textureUrl={woodTextureUrl}
-          />
+          {[-1, 1].map((side) =>
+            divider(side * (interiorWidth / 6), panelThickness, bridgeLowerInteriorHeight),
+          )}
+          {divider(0, BRIDGE_SHELF_ROW_HEIGHT + panelThickness / 2, bridgeUpperInteriorHeight, 1)}
           <WoodPanel
             args={[
               interiorWidth,

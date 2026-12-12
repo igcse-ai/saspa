@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { WALL_BED_CABINET_EDGE_RADIUS } from "./constants";
+import { createFrameGeometry, type TrayFace } from "./frame-geometry";
 
 // A shared, tileable relief map. R stores the open pores, G the satin finish.
 // The selected product texture remains the source of the actual wood colour.
@@ -70,6 +71,64 @@ class WoodFinishLoader extends THREE.Loader<THREE.MeshStandardMaterial> {
 }
 
 type Size = readonly [number, number, number];
+const localEye = new THREE.Vector3();
+
+type WoodFrameProps = {
+  args: Size;
+  rail: number;
+  bottom?: number;
+  backThickness?: number;
+  shelfLevels?: readonly number[];
+  trayFace?: TrayFace;
+  textureUrl: string;
+};
+
+export function WoodFrame({
+  args, rail, bottom = rail, backThickness, shelfLevels, trayFace, textureUrl,
+}: WoodFrameProps) {
+  const finish = useLoader(WoodFinishLoader, textureUrl);
+  const [width, height, depth] = args;
+  const { geometry, backStart } = useMemo(
+    () => createFrameGeometry(
+      width, height, depth, rail, bottom, backThickness, shelfLevels, trayFace,
+    ),
+    [width, height, depth, rail, bottom, backThickness, shelfLevels, trayFace],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  // At grazing angles the interior can produce stray multisample pixels
+  // through the shell. Skip it only when the exterior blocks the view.
+  function cullHiddenBack(
+    this: THREE.Mesh,
+    _renderer: THREE.WebGLRenderer,
+    _scene: THREE.Scene,
+    camera: THREE.Camera,
+  ) {
+    if (backThickness === undefined) return;
+    this.worldToLocal(localEye.setFromMatrixPosition(camera.matrixWorld));
+    if (trayFace) {
+      if (localEye.z < -depth / 2) geometry.setDrawRange(0, backStart);
+      return;
+    }
+    const outside =
+      Math.abs(localEye.x) > width / 2 ||
+      localEye.y > height ||
+      (bottom > 0 && localEye.y < 0);
+    if (outside && localEye.z < depth / 2 - rail) geometry.setDrawRange(0, backStart);
+  }
+
+  return (
+    <mesh
+      castShadow
+      receiveShadow
+      geometry={geometry}
+      material={finish}
+      onBeforeRender={cullHiddenBack}
+      onAfterRender={() => geometry.setDrawRange(0, Infinity)}
+    />
+  );
+}
+
 type WoodPanelProps = {
   args: Size;
   position: Size;

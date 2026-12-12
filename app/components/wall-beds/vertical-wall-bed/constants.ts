@@ -7,7 +7,13 @@ const WALL_PROJECTION = scaled(2.16);
 const FRAME_THICKNESS = scaled(0.023);
 const RAIL = FRAME_THICKNESS;
 const BASE_HEIGHT = FRAME_THICKNESS;
-export const WALL_BED_CABINET_EDGE_RADIUS = scaled(0.002);
+export const WALL_BED_CABINET_EDGE_RADIUS = scaled(0.004);
+
+// The pocket runs the full depth of the existing panel.
+export const WALL_BED_TRAY = {
+  railWidth: scaled(0.016),
+  mattressGap: scaled(0.003),
+};
 
 const LEG_THICKNESS = scaled(0.01);
 const LEG_FACE_WIDTH = scaled(0.05);
@@ -149,11 +155,8 @@ function createVerticalWallBedDimensions(widthCm: number) {
       panelThickness: BED_PANEL_THICKNESS,
       panelCenterZ: BED_PANEL_CENTER_Z,
       supportThickness: BED_SUPPORT_THICKNESS,
-      sideRailWidth: scaled(0.015),
-      footRailHeight: scaled(0.015),
-      mattressGap: scaled(0.01),
+      ...WALL_BED_TRAY,
       mattressThickness: scaled(0.2),
-      mattressDrop: 0,
     },
     leg: {
       width: LEG_THICKNESS,
@@ -248,11 +251,8 @@ export function createSimpleVerticalWallBedDimensions(
       panelThickness: bedBoard.thickness,
       panelCenterZ: -bedBoard.thickness / 2,
       supportThickness: footLeg.thickness,
-      sideRailWidth: 0,
-      footRailHeight: 0,
-      mattressGap: 0,
+      ...WALL_BED_TRAY,
       mattressThickness,
-      mattressDrop: 0,
     },
     leg: {
       width: bedWidth - scaled(0.1),

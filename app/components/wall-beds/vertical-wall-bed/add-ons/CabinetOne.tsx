@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
-import { WoodPanel } from "../WoodPanel";
+import { WoodFrame, WoodPanel } from "../WoodPanel";
 import { ContactShade } from "../../wall-bed-scene/ContactShade";
 import {
   FLOOR_RAIL_DEPTH,
@@ -459,19 +459,19 @@ export function Cabinet({
   const shelfWidth = Math.max(0.04, width - panelThickness * 2);
   const shelfDepth = Math.max(0.04, cabinet.depth - backThickness);
   const shelfZ = backThickness / 2;
-  const allShelfYs = Array.from(
-    { length: internalShelfCount },
-    (_, index) =>
-      interiorBottom +
-      shelfClearOpeningHeight * (index + 1) +
-      shelfThickness * (index + 0.5),
-  );
-  const shelfYs =
-    variant === "cabinet-1"
+  const { allShelfYs, shelfYs, shelfLevels } = useMemo(() => {
+    const allShelfYs = Array.from(
+      { length: internalShelfCount },
+      (_, index) =>
+        interiorBottom +
+        shelfClearOpeningHeight * (index + 1) +
+        shelfThickness * (index + 0.5),
+    );
+    const shelfYs = variant === "cabinet-1"
       ? allShelfYs
-      : variant === "cabinet-3"
-        ? allShelfYs.slice(0, 2)
-        : [];
+      : variant === "cabinet-3" ? allShelfYs.slice(0, 2) : [];
+    return { allShelfYs, shelfYs, shelfLevels: [interiorBottom, ...shelfYs] };
+  }, [interiorBottom, internalShelfCount, shelfClearOpeningHeight, shelfThickness, variant]);
   const hangerXs =
     variant === "cabinet-1"
       ? []
@@ -541,46 +541,12 @@ export function Cabinet({
         height={cabinetHeight}
         position={[0, cabinetHeight / 2, -cabinet.depth / 2 - FLOOR_RAIL_DEPTH]}
       />
-      {[interiorBottom, ...shelfYs].map((bottom, i) => {
-        const top = shelfYs[i] ?? interiorTop;
-        return (
-          <ContactShade
-            key={bottom}
-            hollow
-            width={shelfWidth}
-            height={top - bottom}
-            position={[0, (top + bottom) / 2, hangerBackZ]}
-            strength={0.19}
-          />
-        );
-      })}
-      <WoodPanel
-        args={[shelfWidth, cabinetHeight - panelThickness * 2, backThickness]}
-        position={[
-          0,
-          cabinetHeight / 2,
-          -cabinet.depth / 2 + backThickness / 2,
-        ]}
-        recessed
-        textureUrl={woodTextureUrl}
-      />
-
-      {[-1, 1].map((side) => (
-        <WoodPanel
-          key={`cabinet-one-side-${side}`}
-          args={[panelThickness, cabinetHeight, cabinet.depth]}
-          position={[
-            side * (width / 2 - panelThickness / 2),
-            cabinetHeight / 2,
-            0,
-          ]}
-          textureUrl={woodTextureUrl}
-        />
-      ))}
-
-      <WoodPanel
-        args={[width, panelThickness, cabinet.depth]}
-        position={[0, cabinetHeight - panelThickness / 2, 0]}
+      <WoodFrame
+        args={[width, cabinetHeight, cabinet.depth]}
+        rail={panelThickness}
+        bottom={0}
+        backThickness={backThickness}
+        shelfLevels={shelfLevels}
         textureUrl={woodTextureUrl}
       />
 
@@ -617,7 +583,7 @@ export function Cabinet({
 
       <WoodPanel
         position={[0, footerPanelHeight / 2, footerPanelZ]}
-        args={[width, footerPanelHeight, panelThickness]}
+        args={[shelfWidth, footerPanelHeight, panelThickness]}
         textureUrl={woodTextureUrl}
         recessed
       />

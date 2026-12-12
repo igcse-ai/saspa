@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 const { cos, sin, PI } = Math;
 const MATTRESS_RADIUS = 0.034;
+const QUILT_REPEATS_PER_METRE = 1.12;
 export const PIPING_INSET = 0.018;
 const TAPE_REPEAT = 0.016;
 const HALF_TAPE_MM = 7;
@@ -21,7 +22,10 @@ export function createMattress(width: number, length: number, thickness: number)
     const w = materialIndex < 2 ? thickness : width;
     const h = materialIndex === 2 || materialIndex === 3 ? thickness : length;
     for (let i = start; i < start + count; i++) {
-      uv.setXY(i, uv.getX(i) * w * 1.12, uv.getY(i) * h * 1.12);
+      uv.setXY(i,
+        uv.getX(i) * w * QUILT_REPEATS_PER_METRE,
+        uv.getY(i) * h * QUILT_REPEATS_PER_METRE,
+      );
       const top = THREE.MathUtils.smoothstep(
         -position.getZ(i),
         thickness / 2 - 0.032,

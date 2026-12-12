@@ -14,7 +14,7 @@ import {
   VERTICAL_WALL_BED_DIMENSIONS,
 } from "./constants";
 import { BeveledBoxGeometry } from "../geometry";
-import { WoodPanel } from "./WoodPanel";
+import { WoodFrame, WoodPanel } from "./WoodPanel";
 import { ContactShade } from "../wall-bed-scene/ContactShade";
 import { useIsMobileCameraViewport } from "../wall-bed-scene/CameraControls";
 import {
@@ -361,62 +361,70 @@ function Cabinet({
         ]}
         textureUrl={woodTextureUrl}
       />
-      {[-1, 1].map((side) => (
-        <WoodPanel
-          key={side}
-          position={[
-            side * (cabinet.width / 2 - cabinet.rail / 2),
-            cabinet.height / 2,
-            0,
-          ]}
-          args={[cabinet.rail, cabinet.height - cabinet.rail * 2, cabinet.depth]}
-          textureUrl={woodTextureUrl}
-        />
-      ))}
-      <WoodPanel
-        position={[0, cabinet.height - cabinet.rail / 2, 0]}
-        args={[cabinet.width, cabinet.rail, cabinet.depth]}
-        textureUrl={woodTextureUrl}
-      />
-      <WoodPanel
-        position={[0, cabinet.baseHeight / 2, 0]}
-        args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
+      <WoodFrame
+        args={[cabinet.width, cabinet.height, cabinet.depth]}
+        rail={cabinet.rail}
+        bottom={cabinet.baseHeight}
         textureUrl={woodTextureUrl}
       />
     </group>
   );
 }
 
+// Keep the nominal footprint unchanged. The moving leaf needs
+// space for a leg on either side and for its lower edge to swing past the sill.
+function getMovingPanel(
+  { bed, cabinet, hinge, leg }: VerticalWallBedDimensions,
+  size: VerticalWallBedSize,
+) {
+  if (size === "simple") {
+    return { width: bed.width, length: bed.length, pivotOffsetY: bed.pivotOffsetY };
+  }
+  const sideGap = 0.01;
+  const topGap = 0.014;
+  const bottomGap = 0.022;
+  const bottom = cabinet.baseHeight + bottomGap;
+  const top = cabinet.height - cabinet.rail - topGap;
+  return {
+    width: cabinet.width - 2 * (cabinet.rail + leg.width + sideGap),
+    length: top - bottom,
+    pivotOffsetY: hinge.y - bottom,
+  };
+}
+
 function BedFrame({
+  panel,
   dimensions,
   size,
   woodTextureUrl,
 }: VerticalWallBedDimensionsProps &
   VerticalWallBedWoodProps & {
+    panel: ReturnType<typeof getMovingPanel>;
     size: VerticalWallBedSize;
   }) {
   const { bed } = dimensions;
-  const bedCenterY = bed.length / 2 - bed.pivotOffsetY;
-  const split = size === "twin" || size === "queen";
-  const joint = 0.003;
-  const width = split ? (bed.width - joint) / 2 : bed.width;
+  const faceZ = bed.panelCenterZ + bed.panelThickness / 2;
+  const depth = bed.panelThickness;
+  const inset = bed.railWidth + bed.mattressGap;
 
   return (
-    <group position={[0, bedCenterY, bed.panelCenterZ]}>
-      {(split ? [-1, 1] : [0]).map((side) => (
-        <WoodPanel
-          key={side}
-          args={[width, bed.length, bed.panelThickness]}
-          position={[side * (width + joint) / 2, 0, 0]}
+    <group position={[0, -panel.pivotOffsetY, faceZ]}>
+      {/* The opening points into the cabinet when closed and up when open. */}
+      <group rotation-y={Math.PI} position-z={-depth / 2}>
+        <WoodFrame
+          args={[panel.width, panel.length, depth]}
+          rail={bed.railWidth}
+          backThickness={0}
+          trayFace={size === "twin" || size === "queen" ? "divided" : "plain"}
           textureUrl={woodTextureUrl}
         />
-      ))}
-      {split ? (
-        <mesh position-z={bed.panelThickness / 2 - 0.004}>
-          <boxGeometry args={[joint, bed.length - 0.002, 0.002]} />
-          <meshStandardMaterial color="#5f5851" roughness={0.86} />
-        </mesh>
-      ) : null}
+      </group>
+      <Mattress
+        width={panel.width - 2 * inset}
+        length={panel.length - 2 * inset}
+        thickness={bed.mattressThickness}
+        position={[0, panel.length / 2, -bed.mattressThickness / 2]}
+      />
     </group>
   );
 }
@@ -647,7 +655,7 @@ export function VerticalWallBed({
   size = DEFAULT_VERTICAL_WALL_BED_SIZE,
   woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
-  const { bed, cabinet, hinge, leg } = dimensions;
+  const { cabinet, hinge, leg } = dimensions;
   const floorShadow = useRef<THREE.Group>(null);
   const bedPivot = useRef<THREE.Group>(null);
   const leftLeg = useRef<THREE.Group>(null);
@@ -668,7 +676,8 @@ export function VerticalWallBed({
   const resolvedMeasurementMode =
     measurementMode ??
     (showExtendedMeasurements === false ? "width" : "full");
-  const bedFrameEndY = bed.length - bed.pivotOffsetY;
+  const panel = getMovingPanel(dimensions, size);
+  const bedFrameEndY = panel.length - panel.pivotOffsetY;
   const legMountY = bedFrameEndY - leg.frameEdgeInset;
   const simpleLegMountYs = [legMountY, ...(leg.additionalMountYs ?? [])];
 
@@ -676,7 +685,7 @@ export function VerticalWallBed({
     <group ref={floorShadow} position-z={hinge.z}>
       <ContactShade
         floor
-        width={bed.width * 0.89}
+        width={panel.width * 0.89}
         height={bedFrameEndY * 0.91}
         position={[0, 0, bedFrameEndY * 0.455]}
         spread={0.68}
@@ -710,11 +719,11 @@ export function VerticalWallBed({
 
         <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
           <BedFrame
+            panel={panel}
             dimensions={dimensions}
             size={size}
             woodTextureUrl={woodTextureUrl}
           />
-          <Mattress dimensions={dimensions} />
           {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
 
           {simpleLegMountYs.map((mountY) => (
@@ -747,11 +756,11 @@ export function VerticalWallBed({
 
       <group ref={bedPivot} position={[0, hinge.y, hinge.z]}>
         <BedFrame
+          panel={panel}
           dimensions={dimensions}
           size={size}
           woodTextureUrl={woodTextureUrl}
         />
-        <Mattress dimensions={dimensions} />
         {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
         <Handle dimensions={dimensions} />
         {[-1, 1].map((side) => (
@@ -759,12 +768,14 @@ export function VerticalWallBed({
             key={`leg-${side}`}
             ref={side === -1 ? leftLeg : rightLeg}
             position={[
-              side * (bed.width / 2 + leg.width / 2),
-              legMountY,
+              side * (panel.width / 2 + leg.width / 2),
+              legMountY + leg.depth / 2,
               leg.mountOffsetZ,
             ]}
           >
-            <mesh castShadow receiveShadow position={[0, 0, leg.length / 2]}>
+            {/* Pivot at the top corner so the full leg folds inward.
+                The opposite offset keeps the deployed foot in place. */}
+            <mesh castShadow receiveShadow position={[0, -leg.depth / 2, leg.length / 2]}>
               <BeveledBoxGeometry
                 args={[leg.width, leg.depth, leg.length]}
                 segments={1}
