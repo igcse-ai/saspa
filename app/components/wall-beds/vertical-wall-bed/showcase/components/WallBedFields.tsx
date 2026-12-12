@@ -448,7 +448,7 @@ export function WallBedTypeDropdown({
           ];
     },
   );
-  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} ${
+  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} shadow-[0_6px_16px_rgba(48,72,59,0.10)] ${
     useStackedLayout
       ? "inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]"
       : "left-[-0.75rem] w-[calc(200%+2.125rem)] sm:left-[-1rem] sm:w-[calc(200%+2.625rem)] desktop-landscape:left-[-2.125rem] desktop-landscape:w-[calc(200%+4.875rem)]"

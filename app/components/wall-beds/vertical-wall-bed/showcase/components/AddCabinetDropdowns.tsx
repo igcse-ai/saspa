@@ -120,7 +120,7 @@ export function AddCabinetDropdown({
   ]);
 
   const triggerId = `bed-${bedName.replace(/\s+/g, "-").toLowerCase()}-cabinet-button`;
-  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]`;
+  const paletteClassName = `${BED_OPTION_PALETTE_CLASS} shadow-[0_6px_16px_rgba(48,72,59,0.10)] inset-x-[-0.75rem] sm:inset-x-[-1rem] desktop-landscape:inset-x-[-2.125rem]`;
   const openDropdown = useCallback(() => {
     setSelectedCategory(isSimpleHorizontalBed ? "overbed" : "side");
     setSelectedCabinetId(null);
