@@ -1,19 +1,16 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import * as THREE from "three";
-import { BeveledBoxGeometry } from "../../geometry";
-import { MOBILE_NAME_LABEL_SCALE_MULTIPLIER } from "../../wall-bed-scene/scene-config";
+import { WoodPanel } from "../WoodPanel";
+import { ContactShade } from "../../wall-bed-scene/ContactShade";
+import {
+  FLOOR_RAIL_DEPTH,
+  MOBILE_NAME_LABEL_SCALE_MULTIPLIER,
+} from "../../wall-bed-scene/scene-config";
 import {
   CabinetMeasurementGuide,
   MeasurementLabel,
 } from "../VerticalWallBed";
-import {
-  VERTICAL_WALL_BED_ASSETS,
-  WALL_BED_CABINET_EDGE_RADIUS,
-  type VerticalWallBedDimensions,
-} from "../constants";
+import type { VerticalWallBedDimensions } from "../constants";
 import {
   CabinetDoorHandle,
   type CabinetDoorHinge,
@@ -53,24 +50,6 @@ type TopCabinetProps = {
   woodTextureUrl: string;
 };
 
-type TopCabinetPanelProps = {
-  args: readonly [number, number, number];
-  position: readonly [number, number, number];
-  texture: THREE.Texture;
-};
-
-function TopCabinetPanel({ args, position, texture }: TopCabinetPanelProps) {
-  return (
-    <mesh castShadow receiveShadow position={position}>
-      <BeveledBoxGeometry
-        args={args}
-        radius={WALL_BED_CABINET_EDGE_RADIUS}
-      />
-      <meshStandardMaterial map={texture} roughness={0.78} />
-    </mesh>
-  );
-}
-
 export function TopCabinet({
   baseY,
   dimensions,
@@ -92,19 +71,6 @@ export function TopCabinet({
   woodTextureUrl,
 }: TopCabinetProps) {
   const { cabinet } = dimensions;
-  const loadedTexture = useLoader(THREE.TextureLoader, woodTextureUrl);
-  const cabinetTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
   const panelThickness = Math.min(cabinet.rail, width * 0.12, height * 0.12);
   const backThickness = Math.min(
     cabinet.backPlankDepth,
@@ -145,22 +111,33 @@ export function TopCabinet({
   const doorHeight = height - doorGap * 2;
   const doorZ = cabinet.depth / 2 + doorThickness / 2;
 
-  useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);
-
   return (
     <group position={[positionX, baseY, 0]}>
-      <TopCabinetPanel
+      <ContactShade
+        width={width}
+        height={height}
+        position={[0, height / 2, -cabinet.depth / 2 - FLOOR_RAIL_DEPTH]}
+      />
+      <ContactShade
+        hollow
+        width={interiorWidth}
+        height={interiorHeight}
+        position={[0, height / 2, -cabinet.depth / 2 + backThickness]}
+        strength={0.19}
+      />
+      <WoodPanel
+        recessed
         args={[interiorWidth, interiorHeight, backThickness]}
         position={[
           0,
           height / 2,
           -cabinet.depth / 2 + backThickness / 2,
         ]}
-        texture={cabinetTexture}
+        textureUrl={woodTextureUrl}
       />
 
       {[-1, 1].map((side) => (
-        <TopCabinetPanel
+        <WoodPanel
           key={`top-cabinet-side-${side}`}
           args={[panelThickness, height, cabinet.depth]}
           position={[
@@ -168,12 +145,12 @@ export function TopCabinet({
             height / 2,
             0,
           ]}
-          texture={cabinetTexture}
+          textureUrl={woodTextureUrl}
         />
       ))}
 
       {[-1, 1].map((edge) => (
-        <TopCabinetPanel
+        <WoodPanel
           key={`top-cabinet-horizontal-${edge}`}
           args={[width, panelThickness, cabinet.depth]}
           position={[
@@ -181,7 +158,7 @@ export function TopCabinet({
             edge < 0 ? panelThickness / 2 : height - panelThickness / 2,
             0,
           ]}
-          texture={cabinetTexture}
+          textureUrl={woodTextureUrl}
         />
       ))}
 
@@ -196,7 +173,7 @@ export function TopCabinet({
 
         if (isOuterQuarterSeparator && outerSeparatorMode === "horizontal") {
           return (
-            <TopCabinetPanel
+            <WoodPanel
               key={`top-cabinet-horizontal-separator-${index}`}
               args={[
                 horizontalSeparatorWidth,
@@ -210,13 +187,13 @@ export function TopCabinet({
                 height / 2,
                 backThickness / 2,
               ]}
-              texture={cabinetTexture}
+              textureUrl={woodTextureUrl}
             />
           );
         }
 
         return (
-          <TopCabinetPanel
+          <WoodPanel
             key={`top-cabinet-separator-${index}`}
             args={[
               panelThickness,
@@ -229,7 +206,7 @@ export function TopCabinet({
               height / 2,
               backThickness / 2,
             ]}
-            texture={cabinetTexture}
+            textureUrl={woodTextureUrl}
           />
         );
           })
@@ -237,7 +214,7 @@ export function TopCabinet({
 
       {layout === "standard"
         ? Array.from({ length: horizontalSeparatorCount }, (_, index) => (
-        <TopCabinetPanel
+        <WoodPanel
           key={`top-cabinet-full-horizontal-separator-${index}`}
           args={[
             interiorWidth,
@@ -251,26 +228,26 @@ export function TopCabinet({
                 (horizontalSeparatorCount + 1),
             backThickness / 2,
           ]}
-          texture={cabinetTexture}
+          textureUrl={woodTextureUrl}
         />
           ))
         : null}
 
       {layout === "split" ? (
         <>
-          <TopCabinetPanel
+          <WoodPanel
             args={[
               panelThickness,
               interiorHeight,
               cabinet.depth - backThickness,
             ]}
             position={[0, height / 2, backThickness / 2]}
-            texture={cabinetTexture}
+            textureUrl={woodTextureUrl}
           />
           {Array.from(
             { length: splitCompartmentCount - 1 },
             (_, index) => (
-              <TopCabinetPanel
+              <WoodPanel
                 key={`split-overbed-shelf-${index}`}
                 args={[
                   splitSectionInteriorWidth,
@@ -284,7 +261,7 @@ export function TopCabinet({
                       splitCompartmentCount,
                   backThickness / 2,
                 ]}
-                texture={cabinetTexture}
+                textureUrl={woodTextureUrl}
               />
             ),
           )}
@@ -305,17 +282,17 @@ export function TopCabinet({
 
       {layout === "bridge" ? (
         <>
-          <TopCabinetPanel
+          <WoodPanel
             args={[
               interiorWidth,
               panelThickness,
               cabinet.depth - backThickness,
             ]}
             position={[0, BRIDGE_SHELF_ROW_HEIGHT, backThickness / 2]}
-            texture={cabinetTexture}
+            textureUrl={woodTextureUrl}
           />
           {[-1, 1].map((side) => (
-            <TopCabinetPanel
+            <WoodPanel
               key={`bridge-lower-separator-${side}`}
               args={[
                 panelThickness,
@@ -327,10 +304,10 @@ export function TopCabinet({
                 panelThickness + bridgeLowerInteriorHeight / 2,
                 backThickness / 2,
               ]}
-              texture={cabinetTexture}
+              textureUrl={woodTextureUrl}
             />
           ))}
-          <TopCabinetPanel
+          <WoodPanel
             args={[
               panelThickness,
               bridgeUpperInteriorHeight,
@@ -343,9 +320,9 @@ export function TopCabinet({
                 bridgeUpperInteriorHeight / 2,
               backThickness / 2,
             ]}
-            texture={cabinetTexture}
+            textureUrl={woodTextureUrl}
           />
-          <TopCabinetPanel
+          <WoodPanel
             args={[
               interiorWidth,
               panelThickness,
@@ -358,7 +335,7 @@ export function TopCabinet({
                 bridgeUpperInteriorHeight / 2,
               backThickness / 2,
             ]}
-            texture={cabinetTexture}
+            textureUrl={woodTextureUrl}
           />
         </>
       ) : null}
@@ -403,14 +380,14 @@ export function TopCabinet({
                   positionX={hingeX}
                   positionZ={doorZ}
                 >
-                  <TopCabinetPanel
+                  <WoodPanel
                     args={[
                       bridgeDoorWidth,
                       bridgeDoorHeight,
                       doorThickness,
                     ]}
                     position={[doorCenterFromHinge, doorCenterY, 0]}
-                    texture={cabinetTexture}
+                    textureUrl={woodTextureUrl}
                   />
                   <CabinetDoorHandle
                     positionX={handleX}
@@ -443,10 +420,10 @@ export function TopCabinet({
                 positionX={hingeX}
                 positionZ={doorZ}
               >
-                <TopCabinetPanel
+                <WoodPanel
                   args={[doorWidth, doorHeight, doorThickness]}
                   position={[doorCenterFromHinge, height / 2, 0]}
-                  texture={cabinetTexture}
+                  textureUrl={woodTextureUrl}
                 />
                 <CabinetDoorHandle
                   positionX={handleX}

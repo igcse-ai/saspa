@@ -1,8 +1,6 @@
 "use client";
 
-/* eslint-disable react-hooks/immutability -- R3F animations mutate Three.js scene graph refs each frame. */
-
-import { useFrame } from "@react-three/fiber";
+import { useOpenProgress } from "../use-open-progress";
 import { type ReactNode, useRef } from "react";
 import * as THREE from "three";
 import { VERTICAL_WALL_BED_DIMENSIONS } from "../constants";
@@ -45,12 +43,6 @@ function getOpenDoorAngle(hinge: CabinetDoorHinge) {
     : CABINET_DOOR_OPEN_ANGLE;
 }
 
-function easeInOutCubic(value: number) {
-  return value < 0.5
-    ? 4 * value * value * value
-    : 1 - Math.pow(-2 * value + 2, 3) / 2;
-}
-
 export function CabinetDoorPivot({
   children,
   hinge,
@@ -59,22 +51,10 @@ export function CabinetDoorPivot({
   positionZ,
 }: CabinetDoorPivotProps) {
   const pivot = useRef<THREE.Group>(null);
-  const progress = useRef(0);
 
-  useFrame((_, delta) => {
-    progress.current = THREE.MathUtils.damp(
-      progress.current,
-      isOpen ? 1 : 0,
-      4.8,
-      delta,
-    );
-
-    if (!pivot.current) {
-      return;
-    }
-
-    pivot.current.rotation.y =
-      getOpenDoorAngle(hinge) * easeInOutCubic(progress.current);
+  useOpenProgress(isOpen, 4.8, (progress) => {
+    if (!pivot.current) return;
+    pivot.current.rotation.y = getOpenDoorAngle(hinge) * progress;
   });
 
   return (

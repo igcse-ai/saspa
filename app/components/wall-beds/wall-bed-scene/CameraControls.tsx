@@ -167,7 +167,7 @@ export function CameraControls({
   topCornerCameraPosition,
   topCornerCameraTarget,
 }: CameraControlsProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
   const controls = useRef<OrbitControls | null>(null);
   const cameraZoomResetKeyRef = useRef(cameraZoomResetKey);
   const isTopCornerViewActiveRef = useRef(isTopCornerViewActive);
@@ -235,12 +235,13 @@ export function CameraControls({
       transitionEndPosition.current.copy(endPosition);
       transitionEndTarget.current.copy(endTarget);
       transitionProgress.current = 0;
+      invalidate();
 
       if (orbitControls) {
         orbitControls.enabled = false;
       }
     },
-    [camera],
+    [camera, invalidate],
   );
 
   useEffect(() => {
@@ -318,6 +319,8 @@ export function CameraControls({
     gl.domElement.addEventListener("pointerdown", handlePointerDown, {
       capture: true,
     });
+    const requestFrame = () => invalidate();
+    orbitControls.addEventListener("change", requestFrame);
     orbitControls.addEventListener("end", snapCameraToDefaultIfNearby);
 
     controls.current = orbitControls;
@@ -326,11 +329,12 @@ export function CameraControls({
       gl.domElement.removeEventListener("pointerdown", handlePointerDown, {
         capture: true,
       });
+      orbitControls.removeEventListener("change", requestFrame);
       orbitControls.removeEventListener("end", snapCameraToDefaultIfNearby);
       orbitControls.dispose();
       controls.current = null;
     };
-  }, [camera, gl, startViewTransition]);
+  }, [camera, gl, invalidate, startViewTransition]);
 
   useEffect(() => {
     const normalView = normalViewRef.current;
@@ -580,6 +584,8 @@ export function CameraControls({
     topCornerCameraTarget,
   ]);
 
+  useEffect(() => invalidate(), [cameraZoom, invalidate]);
+
   useFrame(({ camera: frameCamera }, delta) => {
     // This is a small adjustment to the current view, independent of canvas size.
     if (frameCamera.zoom !== cameraZoom) {
@@ -592,10 +598,13 @@ export function CameraControls({
     }
 
     if (transitionProgress.current < 1) {
+      // The first frame after an idle period includes the entire pause.
+      const step = transitionProgress.current === 0 ? Math.min(delta, 1 / 60) : delta;
       transitionProgress.current = Math.min(
         1,
-        transitionProgress.current + delta / CAMERA_RESET_DURATION_SECONDS,
+        transitionProgress.current + step / CAMERA_RESET_DURATION_SECONDS,
       );
+      invalidate();
 
       const easedProgress = easeOutSine(transitionProgress.current);
 

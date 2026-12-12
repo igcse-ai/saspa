@@ -1,18 +1,19 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import * as THREE from "three";
-import { BeveledBoxGeometry } from "../../geometry";
-import { MOBILE_NAME_LABEL_SCALE_MULTIPLIER } from "../../wall-bed-scene/scene-config";
+import { WoodPanel } from "../WoodPanel";
+import { ContactShade } from "../../wall-bed-scene/ContactShade";
+import {
+  FLOOR_RAIL_DEPTH,
+  MOBILE_NAME_LABEL_SCALE_MULTIPLIER,
+} from "../../wall-bed-scene/scene-config";
 import {
   CabinetMeasurementGuide,
   MeasurementLabel,
   type LabelTextureStyle,
 } from "../VerticalWallBed";
 import {
-  VERTICAL_WALL_BED_ASSETS,
-  WALL_BED_CABINET_EDGE_RADIUS,
   VERTICAL_WALL_BED_COLORS,
   type VerticalWallBedDimensions,
 } from "../constants";
@@ -156,30 +157,6 @@ type CabinetProps = {
   woodTextureUrl: string;
 };
 
-type CabinetPanelProps = {
-  args: readonly [number, number, number];
-  position: readonly [number, number, number];
-  roughness?: number;
-  texture: THREE.Texture;
-};
-
-function CabinetPanel({
-  args,
-  position,
-  roughness = 0.78,
-  texture,
-}: CabinetPanelProps) {
-  return (
-    <mesh castShadow receiveShadow position={position}>
-      <BeveledBoxGeometry
-        args={args}
-        radius={WALL_BED_CABINET_EDGE_RADIUS}
-      />
-      <meshStandardMaterial map={texture} roughness={roughness} />
-    </mesh>
-  );
-}
-
 type ClothesHangerProps = {
   position: readonly [number, number, number];
   rotationY: number;
@@ -195,9 +172,9 @@ export function ClothesHanger({
         <tubeGeometry
           args={[
             CLOTHES_HANGER_FRAME_CURVE,
-            112,
+            56,
             CLOTHES_HANGER_TUBE_RADIUS,
-            12,
+            6,
             true,
           ]}
         />
@@ -211,9 +188,9 @@ export function ClothesHanger({
         <tubeGeometry
           args={[
             CLOTHES_HANGER_HOOK_CURVE,
-            80,
+            32,
             CLOTHES_HANGER_TUBE_RADIUS,
-            12,
+            6,
             false,
           ]}
         />
@@ -306,9 +283,9 @@ export function CabinetHangingRail({
             <tubeGeometry
               args={[
                 railCurve,
-                128,
+                32,
                 HANGING_RAIL_TUBE_RADIUS,
-                16,
+                10,
                 false,
               ]}
             />
@@ -336,7 +313,7 @@ export function CabinetHangingRail({
                   HANGING_RAIL_BASE_RADIUS,
                   HANGING_RAIL_BASE_RADIUS,
                   HANGING_RAIL_BASE_HEIGHT,
-                  32,
+                  16,
                 ]}
               />
               <meshStandardMaterial
@@ -396,9 +373,9 @@ function WardrobeHangingRail({
         <tubeGeometry
           args={[
             railCurve,
-            128,
+            1,
             HANGING_RAIL_TUBE_RADIUS,
-            16,
+            12,
             false,
           ]}
         />
@@ -422,7 +399,7 @@ function WardrobeHangingRail({
               WARDROBE_HANGING_RAIL_BASE_RADIUS,
               WARDROBE_HANGING_RAIL_BASE_RADIUS,
               HANGING_RAIL_BASE_HEIGHT,
-              32,
+              16,
             ]}
           />
           <meshStandardMaterial
@@ -465,19 +442,6 @@ export function Cabinet({
   woodTextureUrl,
 }: CabinetProps) {
   const { cabinet } = dimensions;
-  const loadedTexture = useLoader(THREE.TextureLoader, woodTextureUrl);
-  const cabinetTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
   const cabinetHeight = height;
   const internalShelfCount = Math.max(0, compartmentCount - 1);
   const panelThickness = Math.min(cabinet.rail, width * 0.12);
@@ -564,23 +528,45 @@ export function Cabinet({
         ? splitDoorSections
         : [];
 
-  useEffect(() => () => cabinetTexture.dispose(), [cabinetTexture]);
-
   return (
     <group position={[positionX, 0, 0]}>
-      <CabinetPanel
+      <ContactShade
+        floor
+        width={width}
+        height={cabinet.depth - footerPanelInset}
+        position={[0, 0, -footerPanelInset / 2]}
+      />
+      <ContactShade
+        width={width}
+        height={cabinetHeight}
+        position={[0, cabinetHeight / 2, -cabinet.depth / 2 - FLOOR_RAIL_DEPTH]}
+      />
+      {[interiorBottom, ...shelfYs].map((bottom, i) => {
+        const top = shelfYs[i] ?? interiorTop;
+        return (
+          <ContactShade
+            key={bottom}
+            hollow
+            width={shelfWidth}
+            height={top - bottom}
+            position={[0, (top + bottom) / 2, hangerBackZ]}
+            strength={0.19}
+          />
+        );
+      })}
+      <WoodPanel
         args={[shelfWidth, cabinetHeight - panelThickness * 2, backThickness]}
         position={[
           0,
           cabinetHeight / 2,
           -cabinet.depth / 2 + backThickness / 2,
         ]}
-        roughness={0.82}
-        texture={cabinetTexture}
+        recessed
+        textureUrl={woodTextureUrl}
       />
 
       {[-1, 1].map((side) => (
-        <CabinetPanel
+        <WoodPanel
           key={`cabinet-one-side-${side}`}
           args={[panelThickness, cabinetHeight, cabinet.depth]}
           position={[
@@ -588,28 +574,28 @@ export function Cabinet({
             cabinetHeight / 2,
             0,
           ]}
-          texture={cabinetTexture}
+          textureUrl={woodTextureUrl}
         />
       ))}
 
-      <CabinetPanel
+      <WoodPanel
         args={[width, panelThickness, cabinet.depth]}
         position={[0, cabinetHeight - panelThickness / 2, 0]}
-        texture={cabinetTexture}
+        textureUrl={woodTextureUrl}
       />
 
-      <CabinetPanel
+      <WoodPanel
         args={[shelfWidth, shelfThickness, shelfDepth]}
         position={[0, bottomShelfY, shelfZ]}
-        texture={cabinetTexture}
+        textureUrl={woodTextureUrl}
       />
 
       {shelfYs.map((shelfY, index) => (
-        <CabinetPanel
+        <WoodPanel
           key={`cabinet-one-shelf-${index}`}
           args={[shelfWidth, shelfThickness, shelfDepth]}
           position={[0, shelfY, shelfZ]}
-          texture={cabinetTexture}
+          textureUrl={woodTextureUrl}
         />
       ))}
 
@@ -629,14 +615,12 @@ export function Cabinet({
         )
       ) : null}
 
-      <mesh
-        castShadow
-        receiveShadow
+      <WoodPanel
         position={[0, footerPanelHeight / 2, footerPanelZ]}
-      >
-        <boxGeometry args={[width, footerPanelHeight, panelThickness]} />
-        <meshStandardMaterial map={cabinetTexture} roughness={0.82} />
-      </mesh>
+        args={[width, footerPanelHeight, panelThickness]}
+        textureUrl={woodTextureUrl}
+        recessed
+      />
 
       {doorSections.flatMap((doorSection) => {
         const doorHeight =
@@ -666,10 +650,10 @@ export function Cabinet({
               positionX={hingeX}
               positionZ={doorZ}
             >
-              <CabinetPanel
+              <WoodPanel
                 args={[doorWidth, doorHeight, doorThickness]}
                 position={[doorCenterFromHinge, doorCenterY, 0]}
-                texture={cabinetTexture}
+                textureUrl={woodTextureUrl}
               />
               <CabinetDoorHandle
                 positionX={doorHandleX}

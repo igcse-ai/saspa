@@ -1,14 +1,11 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import * as THREE from "three";
+import { WoodPanel } from "../WoodPanel";
 import {
   LongEdgeBeveledBoxGeometry,
   TopLongEdgeBeveledBoxGeometry,
 } from "../../geometry";
 import {
-  VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
   type SimpleVerticalSideAccessoryType,
   type VerticalWallBedDimensions,
@@ -47,22 +44,6 @@ export function SideShelf({
   variant,
   woodTextureUrl,
 }: SideShelfProps) {
-  const loadedTexture = useLoader(THREE.TextureLoader, woodTextureUrl);
-  const shelfTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
-
-  useEffect(() => () => shelfTexture.dispose(), [shelfTexture]);
-
   const {
     hangerPoleLength,
     shelfClearGap,
@@ -135,32 +116,24 @@ export function SideShelf({
     <group>
       {variant === "three-side-shelves"
         ? shelfYs.map((shelfY, index) => (
-            <mesh
+            <WoodPanel
               key={`simple-vertical-side-shelf-${index}`}
-              castShadow
-              receiveShadow
               position={[shelfCenterX, shelfY, shelfCenterZ]}
-            >
-              <boxGeometry args={[shelfWidth, shelfThickness, shelfDepth]} />
-              <meshStandardMaterial map={shelfTexture} roughness={0.76} />
-            </mesh>
+              args={[shelfWidth, shelfThickness, shelfDepth]}
+              textureUrl={woodTextureUrl}
+            />
           ))
         : null}
 
       {variant === "single-side-hanger" ? (
         <group>
           {hangerShelfYs.map((shelfY, index) => (
-            <mesh
+            <WoodPanel
               key={`simple-vertical-hanger-shelf-${index}`}
-              castShadow
-              receiveShadow
               position={[hangerCenterX, shelfY, shelfCenterZ]}
-            >
-              <boxGeometry
-                args={[supportPoleWidth, shelfThickness, shelfDepth]}
-              />
-              <meshStandardMaterial map={shelfTexture} roughness={0.76} />
-            </mesh>
+              args={[supportPoleWidth, shelfThickness, shelfDepth]}
+              textureUrl={woodTextureUrl}
+            />
           ))}
 
           <mesh

@@ -96,7 +96,7 @@ function createHorizontalWallBedDimensions(
       barRadius: scaled(0.0075),
       postRadius: scaled(0.005),
       postInsetX: scaled(0.038),
-      yFromBedEnd: scaled(0.32),
+      yFromBedEnd: scaled(0.2),
     },
   };
 }

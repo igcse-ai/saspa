@@ -1,7 +1,7 @@
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { BeveledBoxGeometry } from "../geometry";
+import { createRoomPlane, createTrim } from "./room-geometry";
 import {
   CEILING_RAIL_DEPTH,
   CEILING_RAIL_HEIGHT,
@@ -9,12 +9,11 @@ import {
   CEILING_RAIL_SHOW_CLEARANCE,
   FLOOR_RAIL_DEPTH,
   FLOOR_RAIL_HEIGHT,
-  FLOOR_TEXTURE_REPEAT,
+  FLOOR_TILE_SIZE,
   FLOOR_TEXTURE_URL,
   MOBILE_NAME_LABEL_SCALE_MULTIPLIER,
   PLASTER_TEXTURE_URL,
   ROOM_COLORS,
-  ROOM_WIDTH,
   WALL_SURFACE_Z,
 } from "./scene-config";
 import { useIsMobileCameraViewport } from "./CameraControls";
@@ -41,56 +40,132 @@ function useCeilingRailsVisible(ceilingWorldY: number) {
   return areRailsVisible;
 }
 
-function FloorMaterial({ roomWidth }: { roomWidth: number }) {
-  const loadedTexture = useLoader(THREE.TextureLoader, FLOOR_TEXTURE_URL);
-
-  const floorTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(
-      FLOOR_TEXTURE_REPEAT[0] * (roomWidth / ROOM_WIDTH),
-      FLOOR_TEXTURE_REPEAT[1],
-    );
-    texture.center.set(0.5, 0.5);
-    texture.rotation = Math.PI / 2;
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture, roomWidth]);
-
-  useEffect(() => () => floorTexture.dispose(), [floorTexture]);
-
-  return <meshStandardMaterial map={floorTexture} roughness={0.82} />;
+// Match the eight staggered rows in wood floor.webp at half resolution.
+function createFloorFinish() {
+  const ends = [210, 61, 930, 771, 596, 923, 769, 617];
+  const sheen = [0.3, 0.9, 0.15, 0.65, 0.4, 1, 0.05, 0.55];
+  const sourceSize = 1024;
+  const rowHeight = sourceSize / ends.length;
+  const firstJoint = 67;
+  const size = sourceSize / 2;
+  const data = new Uint8Array(size * size * 2);
+  for (let y = 0; y < size; y++) {
+    // DataTexture starts at the bottom. Row zero wraps over the image edge.
+    const sourceY = sourceSize - (2 * y + 1);
+    const v = (sourceY + rowHeight - firstJoint) % sourceSize;
+    const row = Math.floor(v / rowHeight);
+    const side = Math.min(v % rowHeight, rowHeight - (v % rowHeight));
+    for (let x = 0; x < size; x++) {
+      const end = Math.abs(2 * x + 1 - ends[row]);
+      const joint = 1 - THREE.MathUtils.smoothstep(Math.min(side, end), 0, 2.7);
+      const i = (y * size + x) * 2;
+      // R darkens the recessed joint, G breaks up reflections in the varnish.
+      data[i] = 229 + 26 * sheen[row] - 180 * joint;
+      data[i + 1] = 195 - 40 * sheen[row] + 58 * joint;
+    }
+  }
+  const finish = new THREE.DataTexture(data, size, size, THREE.RGFormat);
+  finish.wrapS = finish.wrapT = THREE.RepeatWrapping;
+  finish.anisotropy = 8;
+  finish.magFilter = THREE.LinearFilter;
+  finish.minFilter = THREE.LinearMipmapLinearFilter;
+  finish.generateMipmaps = true;
+  finish.needsUpdate = true;
+  return finish;
 }
 
-function PlasterMaterial({ color }: { color: string }) {
-  const loadedTexture = useLoader(THREE.TextureLoader, PLASTER_TEXTURE_URL);
+function RoomPlane({
+  width,
+  height,
+  color,
+  surface = "wall",
+}: {
+  width: number;
+  height: number;
+  color: string;
+  surface?: "floor" | "ceiling" | "wall";
+}) {
+  const floor = surface === "floor";
+  const loaded = useLoader(
+    THREE.TextureLoader,
+    floor ? FLOOR_TEXTURE_URL : PLASTER_TEXTURE_URL,
+  );
+  const geometry = useMemo(() => {
+    const plane = createRoomPlane(width, height, surface === "wall");
+    if (surface === "floor") {
+      // Run planks along the room depth. Both maps share these coordinates
+      // so resizing the room keeps the wood and its joints aligned.
+      const { uv } = plane.attributes;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(
+          i,
+          (uv.getY(i) * height) / FLOOR_TILE_SIZE,
+          (-uv.getX(i) * width) / FLOOR_TILE_SIZE,
+        );
+      }
+    }
+    return plane;
+  }, [width, height, surface]);
+  const texture = useMemo(() => {
+    const map = loaded.clone();
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = floor ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
+    map.anisotropy = floor ? 8 : 4;
+    if (!floor) map.repeat.set(width / 2.4, height / 2.4);
+    return map;
+  }, [loaded, floor, width, height]);
+  const finish = useMemo(() => (floor ? createFloorFinish() : null), [floor]);
 
-  const plasterTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.ClampToEdgeWrapping;
-    texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.repeat.set(1, 1);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
-
-  useEffect(() => () => plasterTexture.dispose(), [plasterTexture]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => () => finish?.dispose(), [finish]);
 
   return (
-    <meshStandardMaterial
-      color={color}
-      map={plasterTexture}
-      roughness={0.94}
-    />
+    <>
+      <primitive object={geometry} attach="geometry" />
+      <meshStandardMaterial
+        vertexColors
+        color={color}
+        map={texture}
+        aoMap={finish}
+        bumpMap={texture}
+        bumpScale={floor ? 0.0014 : 0.00055}
+        roughnessMap={finish}
+        roughness={floor ? 0.71 : 0.91}
+      />
+    </>
+  );
+}
+
+function RoomTrim({
+  width,
+  depth,
+  ceiling = false,
+}: {
+  width: number;
+  depth: number;
+  ceiling?: boolean;
+}) {
+  const geometry = useMemo(
+    () =>
+      createTrim(
+        width,
+        depth,
+        ceiling ? CEILING_RAIL_HEIGHT : FLOOR_RAIL_HEIGHT,
+        ceiling ? CEILING_RAIL_DEPTH : FLOOR_RAIL_DEPTH,
+      ),
+    [width, depth, ceiling],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh receiveShadow scale-y={ceiling ? -1 : 1}>
+      <primitive object={geometry} attach="geometry" />
+      <meshStandardMaterial
+        vertexColors
+        color={ceiling ? ROOM_COLORS.ceilingRail : ROOM_COLORS.floorRail}
+        roughness={0.61}
+      />
+    </mesh>
   );
 }
 
@@ -107,12 +182,7 @@ function drawWallLabelRoundRect(
   context.lineTo(x + width - radius, y);
   context.quadraticCurveTo(x + width, y, x + width, y + radius);
   context.lineTo(x + width, y + height - radius);
-  context.quadraticCurveTo(
-    x + width,
-    y + height,
-    x + width - radius,
-    y + height,
-  );
+  context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
   context.lineTo(x + radius, y + height);
   context.quadraticCurveTo(x, y + height, x, y + height - radius);
   context.lineTo(x, y + radius);
@@ -182,8 +252,7 @@ function WallLabel({ position, text }: WallLabelProps) {
     return null;
   }
 
-  const labelHeight =
-    0.18 * (isMobileViewport ? MOBILE_NAME_LABEL_SCALE_MULTIPLIER : 1);
+  const labelHeight = 0.18 * (isMobileViewport ? MOBILE_NAME_LABEL_SCALE_MULTIPLIER : 1);
 
   return (
     <sprite
@@ -192,6 +261,7 @@ function WallLabel({ position, text }: WallLabelProps) {
       renderOrder={45}
     >
       <spriteMaterial
+        toneMapped={false}
         map={labelTexture.texture}
         transparent
         depthTest={false}
@@ -222,37 +292,27 @@ export function RoomSurfaces({
   roomWidth,
   showNames,
 }: RoomSurfacesProps) {
-  const floorRailDepthCenter = FLOOR_RAIL_DEPTH / 2;
-  const floorRailHeightCenter = FLOOR_RAIL_HEIGHT / 2;
-  const ceilingRailDepthCenter = CEILING_RAIL_DEPTH / 2;
-  const ceilingRailHeightCenter = CEILING_RAIL_HEIGHT / 2;
   const labelInset = CEILING_RAIL_DEPTH + 0.021;
-  const labelY =
-    Math.max(roomHeight - 0.252, roomHeight * 0.72) + 0.084;
+  const labelY = Math.max(roomHeight - 0.252, roomHeight * 0.72) + 0.084;
   const areCeilingRailsVisible = useCeilingRailsVisible(ceilingWorldY);
 
   return (
     <group>
       <mesh receiveShadow position={[0, roomHeight / 2, WALL_SURFACE_Z]}>
-        <planeGeometry args={[roomWidth, roomHeight]} />
-        <PlasterMaterial color={ROOM_COLORS.wall} />
+        <RoomPlane width={roomWidth} height={roomHeight} color={ROOM_COLORS.wall} />
       </mesh>
 
-      <mesh
-        receiveShadow
-        position={[0, 0, roomCenterZ]}
-        rotation={[-Math.PI / 2, 0, 0]}
-      >
-        <planeGeometry args={[roomWidth, roomDepth]} />
-        <FloorMaterial roomWidth={roomWidth} />
+      <mesh receiveShadow position={[0, 0, roomCenterZ]} rotation={[-Math.PI / 2, 0, 0]}>
+        <RoomPlane width={roomWidth} height={roomDepth} color="#ffffff" surface="floor" />
       </mesh>
 
-      <mesh
-        position={[0, roomHeight, roomCenterZ]}
-        rotation={[Math.PI / 2, 0, 0]}
-      >
-        <planeGeometry args={[roomWidth, roomDepth]} />
-        <PlasterMaterial color={ROOM_COLORS.ceiling} />
+      <mesh position={[0, roomHeight, roomCenterZ]} rotation={[Math.PI / 2, 0, 0]}>
+        <RoomPlane
+          width={roomWidth}
+          height={roomDepth}
+          color={ROOM_COLORS.ceiling}
+          surface="ceiling"
+        />
       </mesh>
 
       <mesh
@@ -260,8 +320,7 @@ export function RoomSurfaces({
         position={[-roomHalfWidth, roomHeight / 2, roomCenterZ]}
         rotation={[0, Math.PI / 2, 0]}
       >
-        <planeGeometry args={[roomDepth, roomHeight]} />
-        <PlasterMaterial color={ROOM_COLORS.sideWall} />
+        <RoomPlane width={roomDepth} height={roomHeight} color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
@@ -269,8 +328,7 @@ export function RoomSurfaces({
         position={[roomHalfWidth, roomHeight / 2, roomCenterZ]}
         rotation={[0, -Math.PI / 2, 0]}
       >
-        <planeGeometry args={[roomDepth, roomHeight]} />
-        <PlasterMaterial color={ROOM_COLORS.sideWall} />
+        <RoomPlane width={roomDepth} height={roomHeight} color={ROOM_COLORS.sideWall} />
       </mesh>
 
       <mesh
@@ -278,125 +336,19 @@ export function RoomSurfaces({
         position={[0, roomHeight / 2, roomFrontZ]}
         rotation={[0, Math.PI, 0]}
       >
-        <planeGeometry args={[roomWidth, roomHeight]} />
-        <PlasterMaterial color={ROOM_COLORS.frontWall} />
+        <RoomPlane width={roomWidth} height={roomHeight} color={ROOM_COLORS.frontWall} />
       </mesh>
 
-      <mesh
-        receiveShadow
-        position={[
-          0,
-          floorRailHeightCenter,
-          WALL_SURFACE_Z + floorRailDepthCenter,
-        ]}
-      >
-        <BeveledBoxGeometry
-          args={[roomWidth, FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH]}
-          radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
-        />
-        <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
-      </mesh>
-
-      <group visible={areCeilingRailsVisible}>
-        <mesh
-          receiveShadow
-          position={[
-            0,
-            roomHeight - ceilingRailHeightCenter,
-            WALL_SURFACE_Z + ceilingRailDepthCenter,
-          ]}
-        >
-          <BeveledBoxGeometry
-            args={[roomWidth, CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH]}
-            radius={Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42}
-          />
-          <meshStandardMaterial
-            color={ROOM_COLORS.ceilingRail}
-            roughness={0.9}
-          />
-        </mesh>
-
-        {[-1, 1].map((side) => (
-          <mesh
-            key={`side-ceiling-seam-${side}`}
-            receiveShadow
-            position={[
-              side * (roomHalfWidth - ceilingRailDepthCenter),
-              roomHeight - ceilingRailHeightCenter,
-              roomCenterZ,
-            ]}
-          >
-            <BeveledBoxGeometry
-              args={[CEILING_RAIL_DEPTH, CEILING_RAIL_HEIGHT, roomDepth]}
-              radius={
-                Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42
-              }
-            />
-            <meshStandardMaterial
-              color={ROOM_COLORS.ceilingRail}
-              roughness={0.9}
-            />
-          </mesh>
-        ))}
-
-        <mesh
-          receiveShadow
-          position={[
-            0,
-            roomHeight - ceilingRailHeightCenter,
-            roomFrontZ - ceilingRailDepthCenter,
-          ]}
-        >
-          <BeveledBoxGeometry
-            args={[roomWidth, CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH]}
-            radius={Math.min(CEILING_RAIL_HEIGHT, CEILING_RAIL_DEPTH) * 0.42}
-          />
-          <meshStandardMaterial
-            color={ROOM_COLORS.ceilingRail}
-            roughness={0.9}
-          />
-        </mesh>
+      <group position={[0, 0, roomCenterZ]}>
+        <RoomTrim width={roomWidth} depth={roomDepth} />
+        <group visible={areCeilingRailsVisible} position-y={roomHeight}>
+          <RoomTrim width={roomWidth} depth={roomDepth} ceiling />
+        </group>
       </group>
-
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`side-seam-${side}`}
-          receiveShadow
-          position={[
-            side * (roomHalfWidth - floorRailDepthCenter),
-            floorRailHeightCenter,
-            roomCenterZ,
-          ]}
-        >
-          <BeveledBoxGeometry
-            args={[FLOOR_RAIL_DEPTH, FLOOR_RAIL_HEIGHT, roomDepth]}
-            radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
-          />
-          <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
-        </mesh>
-      ))}
-
-      <mesh
-        receiveShadow
-        position={[
-          0,
-          floorRailHeightCenter,
-          roomFrontZ - floorRailDepthCenter,
-        ]}
-      >
-        <BeveledBoxGeometry
-          args={[roomWidth, FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH]}
-          radius={Math.min(FLOOR_RAIL_HEIGHT, FLOOR_RAIL_DEPTH) * 0.42}
-        />
-        <meshStandardMaterial color={ROOM_COLORS.floorRail} roughness={0.9} />
-      </mesh>
 
       {showNames ? (
         <>
-          <WallLabel
-            text="Wall A"
-            position={[0, labelY, WALL_SURFACE_Z + labelInset]}
-          />
+          <WallLabel text="Wall A" position={[0, labelY, WALL_SURFACE_Z + labelInset]} />
           <WallLabel
             text="Wall B"
             position={[roomHalfWidth - labelInset, labelY, roomCenterZ]}

@@ -1,3 +1,5 @@
+import { useThree } from "@react-three/fiber";
+import { useLayoutEffect } from "react";
 import { HorizontalWallBed } from "../../../horizontal-wall-bed";
 import { WallBedScene } from "../../../WallBedScene";
 import { Cabinet } from "../../add-ons";
@@ -14,6 +16,17 @@ type ShowcaseViewerProps = {
   controller: ShowcaseController;
   isSheetCollapsed: boolean;
 };
+
+function RedrawOnVisibilityChange({
+  showMeasurements,
+  showNames,
+}: Pick<ShowcaseController, "showMeasurements" | "showNames">) {
+  const invalidate = useThree((state) => state.invalidate);
+
+  // Removing labels alone can leave the demand-driven canvas on its last frame.
+  useLayoutEffect(() => invalidate(), [invalidate, showMeasurements, showNames]);
+  return null;
+}
 
 export function ShowcaseViewer({ controller, isSheetCollapsed }: ShowcaseViewerProps) {
   const {
@@ -62,7 +75,6 @@ export function ShowcaseViewer({ controller, isSheetCollapsed }: ShowcaseViewerP
             ? markFirstFurnitureReady
             : undefined
         }
-        primaryLightWall={beds[0]?.wallId}
         roomDimensions={safeRoomDimensions}
         showNames={showNames}
         controls={
@@ -82,6 +94,10 @@ export function ShowcaseViewer({ controller, isSheetCollapsed }: ShowcaseViewerP
           ) : null
         }
       >
+        <RedrawOnVisibilityChange
+          showMeasurements={showMeasurements}
+          showNames={showNames}
+        />
         {beds.map((bed) => {
           const dimensions = getBedDimensions(bed);
           const measurementMode = getBedMeasurementMode(bed, beds);

@@ -55,7 +55,7 @@ export const TOP_CORNER_CAMERA_MIN_POLAR_ANGLE = Math.PI * 0.18;
 export const TOP_CORNER_CAMERA_MAX_POLAR_ANGLE = Math.PI * 0.92;
 export const FLOOR_RAIL_HEIGHT = 0.05;
 export const FLOOR_RAIL_DEPTH = 0.015;
-export const CEILING_RAIL_HEIGHT = FLOOR_RAIL_HEIGHT;
+export const CEILING_RAIL_HEIGHT = 0.06;
 export const CEILING_RAIL_DEPTH = FLOOR_RAIL_DEPTH;
 export const FLOOR_WORLD_Y = SCENE_CONTENT_Y_OFFSET;
 export const WALL_WORLD_Z = WALL_SURFACE_Z * SCENE_CONTENT_SCALE;
@@ -87,31 +87,16 @@ export const MOBILE_CAMERA_MEDIA_QUERY =
 export const MOBILE_CAMERA_MAX_DISTANCE_RATIO = 1.15;
 export const MOBILE_NAME_LABEL_SCALE_MULTIPLIER = 1.18;
 export const ROOM_COLORS = {
-  wall: "#ddd8d0",
-  floor: "#d0cac1",
-  ceiling: "#e8e4dc",
-  sideWall: "#d8d3cb",
+  wall: "#dedbd6",
+  ceiling: "#fffcf9",
+  sideWall: "#dcd9d3",
   frontWall: "#dfdad2",
-  floorRail: "#e1dcd3",
-  ceilingRail: "#e1dcd3",
+  floorRail: "#e0ddd7",
+  ceilingRail: "#e0ddd7",
 } as const;
-export const WALL_LIGHT_DIRECTIONAL_COLOR = "#fff4e6";
-export const WALL_LIGHT_DIRECTIONAL_INTENSITY = 0.42;
-export const WALL_LIGHT_DIRECTIONAL_SHADOW_RADIUS = 6.5;
-export const WALL_LIGHT_SPOT_COLOR = "#fff7ed";
-export const WALL_LIGHT_SPOT_INTENSITY = 1.25;
-export const WALL_LIGHT_SPOT_ANGLE = 0.78;
-export const WALL_LIGHT_SPOT_PENUMBRA = 0.95;
-export const WALL_LIGHT_SPOT_SHADOW_RADIUS = 8;
 export const WALL_LIGHT_DEPTH_DISTANCE = 2;
-export const WALL_LIGHT_DEPTH_FILL_INTENSITY = 0.22;
-export const WALL_LIGHT_DEPTH_LATERAL_OFFSET_RATIO = 0.25;
-export const WALL_LIGHT_DEPTH_SHADOW_INTENSITY = 0.3;
-export const WALL_LIGHT_DEPTH_SHADOW_RADIUS = 4.5;
 export const WALL_LIGHT_DEPTH_TARGET_HEIGHT_RATIO = 0.45;
-export const WALL_LIGHT_SHADOW_NORMAL_BIAS = 0.006;
-export const SIDE_WALL_LIGHT_TARGET_INSET = -WALL_SURFACE_Z;
-export const FLOOR_TEXTURE_REPEAT = [3.15, 3] as const;
+export const FLOOR_TILE_SIZE = 1.55;
 export const FLOOR_TEXTURE_URL = "/textures/wood%20floor.webp";
 export const PLASTER_TEXTURE_URL = "/textures/plaster.webp";
 

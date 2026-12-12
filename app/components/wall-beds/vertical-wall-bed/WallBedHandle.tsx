@@ -1,6 +1,9 @@
 "use client";
 
-import { VERTICAL_WALL_BED_COLORS } from "./constants";
+import { useEffect, useMemo } from "react";
+import { LatheGeometry, Vector2 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ContactShade } from "../wall-bed-scene/ContactShade";
 
 export const WALL_BED_HANDLE_SURFACE_CLEARANCE = 0.004;
 
@@ -29,66 +32,61 @@ export function WallBedHandle({
   surfaceClearance = WALL_BED_HANDLE_SURFACE_CLEARANCE,
   surfaceZ,
 }: WallBedHandleProps) {
-  const postCenterZ = surfaceZ + dimensions.depth / 2 + surfaceClearance;
-  const barZ =
-    surfaceZ + dimensions.depth + dimensions.barRadius + surfaceClearance;
-  const postOffsets = [
-    -dimensions.width / 2 + dimensions.postInset,
-    dimensions.width / 2 - dimensions.postInset,
-  ];
+  const { barRadius, depth, postInset, postRadius, width } = dimensions;
+  const reach = depth + surfaceClearance;
+  const hardware = useMemo(() => {
+    const end = width / 2;
+    const bevel = barRadius * 0.19;
+    const bar = new LatheGeometry(
+      [
+        new Vector2(0, -end),
+        new Vector2(barRadius - bevel, -end),
+        new Vector2(barRadius, bevel - end),
+        new Vector2(barRadius, end - bevel),
+        new Vector2(barRadius - bevel, end),
+        new Vector2(0, end),
+      ],
+      20,
+    );
+    bar.rotateZ(Math.PI / 2);
+    bar.translate(0, 0, reach + barRadius);
+
+    // Flared escutcheons bridge the clearance all the way to the door.
+    const feet = [-1, 1].map((side) => {
+      const foot = new LatheGeometry(
+        [
+          new Vector2(1.84 * postRadius, 0),
+          new Vector2(1.84 * postRadius, surfaceClearance * 0.7),
+          new Vector2(1.54 * postRadius, surfaceClearance),
+          new Vector2(postRadius, surfaceClearance),
+          new Vector2(postRadius, reach + barRadius),
+        ],
+        12,
+      );
+      foot.rotateX(Math.PI / 2);
+      foot.translate(side * (end - postInset), 0, 0);
+      return foot;
+    });
+    return mergeGeometries([bar, ...feet]);
+  }, [barRadius, postInset, postRadius, reach, surfaceClearance, width]);
+
+  useEffect(() => () => hardware.dispose(), [hardware]);
 
   return (
-    <group>
-      <mesh
-        castShadow
-        receiveShadow
-        position={[positionX, positionY, barZ]}
-        rotation={
-          orientation === "horizontal" ? [0, 0, Math.PI / 2] : undefined
-        }
-      >
-        <cylinderGeometry
-          args={[
-            dimensions.barRadius,
-            dimensions.barRadius,
-            dimensions.width,
-            32,
-          ]}
-        />
-        <meshStandardMaterial
-          color={VERTICAL_WALL_BED_COLORS.handle}
-          metalness={0.72}
-          roughness={0.24}
-        />
+    <group
+      position={[positionX, positionY, surfaceZ]}
+      rotation-z={orientation === "vertical" ? Math.PI / 2 : 0}
+    >
+      <mesh castShadow receiveShadow geometry={hardware}>
+        <meshStandardMaterial color="#a39a8e" metalness={0.88} roughness={0.28} />
       </mesh>
-
-      {postOffsets.map((postOffset) => (
-        <mesh
-          key={`wall-bed-handle-post-${postOffset}`}
-          castShadow
-          receiveShadow
-          position={[
-            orientation === "horizontal" ? positionX + postOffset : positionX,
-            orientation === "vertical" ? positionY + postOffset : positionY,
-            postCenterZ,
-          ]}
-          rotation={[Math.PI / 2, 0, 0]}
-        >
-          <cylinderGeometry
-            args={[
-              dimensions.postRadius,
-              dimensions.postRadius,
-              dimensions.depth,
-              24,
-            ]}
-          />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.handle}
-            metalness={0.68}
-            roughness={0.28}
-          />
-        </mesh>
-      ))}
+      <ContactShade
+        position={[0, -barRadius, 0]}
+        width={width - barRadius * 2}
+        height={barRadius * 0.9}
+        strength={0.21}
+        spread={reach * 1.8}
+      />
     </group>
   );
 }

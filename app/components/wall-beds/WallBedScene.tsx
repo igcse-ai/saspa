@@ -14,6 +14,7 @@ import {
   getNormalViewFocusWall,
 } from "./wall-bed-scene/camera-math";
 import { getWallLightWalls } from "./wall-bed-scene/lighting-math";
+import { RoomSizeContext } from "./wall-bed-scene/ContactShade";
 import { RoomSurfaces } from "./wall-bed-scene/RoomSurfaces";
 import {
   SceneErrorBoundary,
@@ -30,7 +31,6 @@ import {
   type WallBedRoomDimensions,
   type WallBedSceneFitBounds,
   type WallBedSceneOccupiedWalls,
-  type WallBedSceneWall,
 } from "./wall-bed-scene/scene-config";
 import { WallLightRig } from "./wall-bed-scene/WallLightRig";
 
@@ -54,7 +54,6 @@ type WallBedSceneProps = {
   mobileCameraZoom?: number;
   isTopCornerViewActive?: boolean;
   occupiedWalls?: WallBedSceneOccupiedWalls;
-  primaryLightWall?: WallBedSceneWall;
   cameraZoomResetKey?: number;
   onContentReady?: () => void;
   roomDimensions?: WallBedRoomDimensions;
@@ -73,7 +72,6 @@ export function WallBedScene({
   isTopCornerViewActive = false,
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   onContentReady,
-  primaryLightWall,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
   showNames = true,
 }: WallBedSceneProps) {
@@ -120,10 +118,7 @@ export function WallBedScene({
       ),
     [cameraDefaultDistanceRatio, roomLayout],
   );
-  const lightWalls = useMemo(
-    () => getWallLightWalls(occupiedWalls),
-    [occupiedWalls],
-  );
+
   const markSceneContentReady = useCallback(() => {
     setSceneContentReady(true);
   }, []);
@@ -146,11 +141,13 @@ export function WallBedScene({
             isSceneReady ? "opacity-100" : "opacity-0"
           }`}
           fallback={null}
+          dpr={[1, isMobileCameraViewport ? 1.5 : 1.75]}
+          frameloop="demand"
           gl={{ antialias: true, alpha: true }}
-          shadows
+          shadows="percentage"
           onCreated={({ gl }) => {
             gl.setClearAlpha(0);
-            gl.shadowMap.type = THREE.PCFSoftShadowMap;
+            gl.toneMapping = THREE.NeutralToneMapping;
             setCanvasReady(true);
           }}
         >
@@ -166,10 +163,8 @@ export function WallBedScene({
             topCornerCameraPosition={roomLayout.topCornerCameraPosition}
             topCornerCameraTarget={roomLayout.topCornerCameraTarget}
           />
-          <ambientLight color="#fff8ef" intensity={1.52} />
           <WallLightRig
-            lightWalls={lightWalls}
-            primaryLightWall={primaryLightWall}
+            lightWalls={getWallLightWalls(occupiedWalls)}
             roomCenterZ={roomLayout.roomCenterZ}
             roomHalfWidth={roomLayout.roomHalfWidth}
             roomHeight={roomLayout.roomHeight}
@@ -192,7 +187,9 @@ export function WallBedScene({
               <SceneReadyMarker onReady={markSceneContentReady} />
             </Suspense>
             <Suspense fallback={null}>
-              {children}
+              <RoomSizeContext.Provider value={roomDimensions}>
+                {children}
+              </RoomSizeContext.Provider>
               {onContentReady ? (
                 <SceneReadyMarker onReady={onContentReady} />
               ) : null}

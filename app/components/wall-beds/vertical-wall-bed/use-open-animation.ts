@@ -2,22 +2,17 @@
 
 /* eslint-disable react-hooks/immutability -- R3F animations mutate Three.js scene graph refs each frame. */
 
-import { useFrame } from "@react-three/fiber";
-import { RefObject, useRef } from "react";
+import type { RefObject } from "react";
+import { useOpenProgress } from "./use-open-progress";
 import * as THREE from "three";
 
 type VerticalWallBedAnimationRefs = {
   isOpen: boolean;
   bedPivot: RefObject<THREE.Group | null>;
+  floorShadow: RefObject<THREE.Group | null>;
   leftLeg: RefObject<THREE.Group | null>;
   rightLeg: RefObject<THREE.Group | null>;
 };
-
-function easeInOutCubic(value: number) {
-  return value < 0.5
-    ? 4 * value * value * value
-    : 1 - Math.pow(-2 * value + 2, 3) / 2;
-}
 
 function smoothstep(edge0: number, edge1: number, value: number) {
   const x = THREE.MathUtils.clamp((value - edge0) / (edge1 - edge0), 0, 1);
@@ -28,25 +23,21 @@ function smoothstep(edge0: number, edge1: number, value: number) {
 export function useVerticalWallBedOpenAnimation({
   isOpen,
   bedPivot,
+  floorShadow,
   leftLeg,
   rightLeg,
 }: VerticalWallBedAnimationRefs) {
-  const progress = useRef(isOpen ? 1 : 0);
-
-  useFrame((_, delta) => {
-    progress.current = THREE.MathUtils.damp(
-      progress.current,
-      isOpen ? 1 : 0,
-      3.8,
-      delta,
-    );
-
-    const eased = easeInOutCubic(progress.current);
+  useOpenProgress(isOpen, 3.8, (eased) => {
     const legProgress = smoothstep(0.16, 0.88, eased);
     const legFoldAngle = (1 - legProgress) * (Math.PI / 2);
 
     if (bedPivot.current) {
       bedPivot.current.rotation.x = eased * (Math.PI / 2);
+    }
+
+    if (floorShadow.current) {
+      floorShadow.current.visible = eased > 0.001;
+      floorShadow.current.scale.z = Math.sin(eased * Math.PI / 2);
     }
 
     if (leftLeg.current) {

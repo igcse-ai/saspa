@@ -1,14 +1,11 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import * as THREE from "three";
+import { WoodPanel } from "../WoodPanel";
 import {
   LongEdgeBeveledBoxGeometry,
   TopLongEdgeBeveledBoxGeometry,
 } from "../../geometry";
 import {
-  VERTICAL_WALL_BED_ASSETS,
   VERTICAL_WALL_BED_COLORS,
   type SimpleHorizontalOverbedShelfType,
   type VerticalWallBedDimensions,
@@ -65,22 +62,6 @@ export function OverbedShelf({
   variant,
   woodTextureUrl,
 }: OverbedShelfProps) {
-  const loadedTexture = useLoader(THREE.TextureLoader, woodTextureUrl);
-  const shelfTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
-
-  useEffect(() => () => shelfTexture.dispose(), [shelfTexture]);
-
   const {
     hangerPoleHeight,
     hangerPoleLength,
@@ -127,15 +108,12 @@ export function OverbedShelf({
   return (
     <group>
       {shelfYs.map((shelfY, index) => (
-        <mesh
+        <WoodPanel
           key={`simple-overbed-shelf-${index}`}
-          castShadow
-          receiveShadow
           position={[shelfCenterX, shelfY, shelfCenterZ]}
-        >
-          <boxGeometry args={[shelfWidth, shelfThickness, shelfDepth]} />
-          <meshStandardMaterial map={shelfTexture} roughness={0.76} />
-        </mesh>
+          args={[shelfWidth, shelfThickness, shelfDepth]}
+          textureUrl={woodTextureUrl}
+        />
       ))}
 
       {isSplit ? (

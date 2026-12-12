@@ -302,7 +302,7 @@ export const VERTICAL_WALL_BED_COLORS = {
   leg: "#c4beb3",
   handle: "#d6d1c8",
   mattressBase: "#f3f0e9",
-  mattressTape: "#d8d1c5",
+  mattressTape: "#e6dfd3",
 } as const;
 
 export const VERTICAL_WALL_BED_ASSETS = {
@@ -311,5 +311,4 @@ export const VERTICAL_WALL_BED_ASSETS = {
   mattressTextureUrl: "/textures/matress%20texture.webp",
   typeThumbnailFolderUrl: "/thumbnails/types",
   whiteWoodTextureUrl: "/textures/bed/White%20wood.webp",
-  whiteWoodTextureRepeat: [0.24, 0.38] as const,
 } as const;

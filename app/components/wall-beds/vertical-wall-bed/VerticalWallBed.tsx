@@ -1,9 +1,8 @@
 "use client";
 
-import { useLoader } from "@react-three/fiber";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { Mattress } from "./Mattress";
 import type { VerticalWallBedAddOn } from "./add-ons/types";
 import type {
   VerticalWallBedDimensions,
@@ -12,13 +11,16 @@ import type {
 import {
   DEFAULT_VERTICAL_WALL_BED_SIZE,
   VERTICAL_WALL_BED_ASSETS,
-  VERTICAL_WALL_BED_COLORS,
   VERTICAL_WALL_BED_DIMENSIONS,
-  WALL_BED_CABINET_EDGE_RADIUS,
 } from "./constants";
 import { BeveledBoxGeometry } from "../geometry";
+import { WoodPanel } from "./WoodPanel";
+import { ContactShade } from "../wall-bed-scene/ContactShade";
 import { useIsMobileCameraViewport } from "../wall-bed-scene/CameraControls";
-import { MOBILE_NAME_LABEL_SCALE_MULTIPLIER } from "../wall-bed-scene/scene-config";
+import {
+  FLOOR_RAIL_DEPTH,
+  MOBILE_NAME_LABEL_SCALE_MULTIPLIER,
+} from "../wall-bed-scene/scene-config";
 import { useVerticalWallBedOpenAnimation } from "./use-open-animation";
 import { WallBedHandle } from "./WallBedHandle";
 
@@ -119,6 +121,7 @@ function MeasurementLine({
       <boxGeometry args={lineArgs} />
       <meshBasicMaterial
         color={color}
+        toneMapped={false}
         depthTest={false}
         depthWrite={false}
       />
@@ -281,6 +284,7 @@ export function MeasurementLabel({
   return (
     <sprite position={position} scale={resolvedScale} renderOrder={renderOrder}>
       <spriteMaterial
+        toneMapped={false}
         map={labelTexture.texture}
         transparent
         depthTest={false}
@@ -314,38 +318,6 @@ function BedNameLabel({ dimensions, label }: BedNameLabelProps) {
   );
 }
 
-function WhiteWoodMaterial({
-  roughness,
-  textureUrl,
-}: {
-  roughness: number;
-  textureUrl: string;
-}) {
-  const loadedTexture = useLoader(THREE.TextureLoader, textureUrl);
-
-  const whiteWoodTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...VERTICAL_WALL_BED_ASSETS.whiteWoodTextureRepeat);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture]);
-
-  useEffect(() => () => whiteWoodTexture.dispose(), [whiteWoodTexture]);
-
-  return (
-    <meshStandardMaterial
-      map={whiteWoodTexture}
-      roughness={roughness}
-    />
-  );
-}
-
 function Cabinet({
   dimensions,
   woodTextureUrl,
@@ -366,60 +338,51 @@ function Cabinet({
 
   return (
     <group>
-      <mesh
-        castShadow
-        receiveShadow
+      <ContactShade
+        floor
+        width={cabinet.width}
+        height={cabinet.depth}
+        position={[0, 0, 0]}
+      />
+      <ContactShade
+        hollow
+        width={cabinet.width - cabinet.rail}
+        height={cabinet.height - cabinet.rail}
+        position={[0, cabinet.height / 2, -cabinet.depth / 2 - FLOOR_RAIL_DEPTH]}
+        spread={0.34}
+        strength={0.15}
+      />
+      <WoodPanel
+        args={backPlankArgs}
         position={[
           0,
           isBackPlankVertical ? cabinet.height / 2 : cabinet.backPlankY,
           -cabinet.depth / 2 + cabinet.backPlankDepth / 2,
         ]}
-      >
-        <BeveledBoxGeometry
-          args={backPlankArgs}
-          radius={WALL_BED_CABINET_EDGE_RADIUS}
-        />
-        <WhiteWoodMaterial roughness={0.82} textureUrl={woodTextureUrl} />
-      </mesh>
-
+        textureUrl={woodTextureUrl}
+      />
       {[-1, 1].map((side) => (
-        <mesh
-          key={`cabinet-side-${side}`}
-          castShadow
-          receiveShadow
+        <WoodPanel
+          key={side}
           position={[
             side * (cabinet.width / 2 - cabinet.rail / 2),
             cabinet.height / 2,
             0,
           ]}
-        >
-          <BeveledBoxGeometry
-            args={[cabinet.rail, cabinet.height, cabinet.depth]}
-            radius={WALL_BED_CABINET_EDGE_RADIUS}
-          />
-          <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
-        </mesh>
+          args={[cabinet.rail, cabinet.height - cabinet.rail * 2, cabinet.depth]}
+          textureUrl={woodTextureUrl}
+        />
       ))}
-
-      <mesh
-        castShadow
-        receiveShadow
+      <WoodPanel
         position={[0, cabinet.height - cabinet.rail / 2, 0]}
-      >
-        <BeveledBoxGeometry
-          args={[cabinet.width, cabinet.rail, cabinet.depth]}
-          radius={WALL_BED_CABINET_EDGE_RADIUS}
-        />
-        <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
-      </mesh>
-
-      <mesh castShadow receiveShadow position={[0, cabinet.baseHeight / 2, 0]}>
-        <BeveledBoxGeometry
-          args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
-          radius={WALL_BED_CABINET_EDGE_RADIUS}
-        />
-        <WhiteWoodMaterial roughness={0.78} textureUrl={woodTextureUrl} />
-      </mesh>
+        args={[cabinet.width, cabinet.rail, cabinet.depth]}
+        textureUrl={woodTextureUrl}
+      />
+      <WoodPanel
+        position={[0, cabinet.baseHeight / 2, 0]}
+        args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
+        textureUrl={woodTextureUrl}
+      />
     </group>
   );
 }
@@ -434,31 +397,24 @@ function BedFrame({
   }) {
   const { bed } = dimensions;
   const bedCenterY = bed.length / 2 - bed.pivotOffsetY;
-  const hasCenterSeam = size === "twin" || size === "queen";
+  const split = size === "twin" || size === "queen";
+  const joint = 0.003;
+  const width = split ? (bed.width - joint) / 2 : bed.width;
 
   return (
-    <group>
-      <mesh
-        castShadow
-        receiveShadow
-        position={[0, bedCenterY, bed.panelCenterZ]}
-      >
-        <BeveledBoxGeometry
-          args={[bed.width, bed.length, bed.panelThickness]}
+    <group position={[0, bedCenterY, bed.panelCenterZ]}>
+      {(split ? [-1, 1] : [0]).map((side) => (
+        <WoodPanel
+          key={side}
+          args={[width, bed.length, bed.panelThickness]}
+          position={[side * (width + joint) / 2, 0, 0]}
+          textureUrl={woodTextureUrl}
         />
-        <WhiteWoodMaterial roughness={0.72} textureUrl={woodTextureUrl} />
-      </mesh>
-
-      {hasCenterSeam ? (
-        <mesh
-          position={[
-            0,
-            bedCenterY,
-            bed.panelCenterZ + bed.panelThickness / 2 + 0.0005,
-          ]}
-        >
-          <planeGeometry args={[0.006, bed.length]} />
-          <meshStandardMaterial color="#d3cfc7" roughness={0.9} />
+      ))}
+      {split ? (
+        <mesh position-z={bed.panelThickness / 2 - 0.004}>
+          <boxGeometry args={[joint, bed.length - 0.002, 0.002]} />
+          <meshStandardMaterial color="#5f5851" roughness={0.86} />
         </mesh>
       ) : null}
     </group>
@@ -499,246 +455,6 @@ export function CabinetMeasurementGuide({
         text={formatMeasurementCentimeters(length)}
       />
     </>
-  );
-}
-
-type MattressMaterialProps = {
-  attach: string;
-  repeat: readonly [number, number];
-};
-
-function MattressMaterial({ attach, repeat }: MattressMaterialProps) {
-  const loadedTexture = useLoader(
-    THREE.TextureLoader,
-    VERTICAL_WALL_BED_ASSETS.mattressTextureUrl,
-  );
-  const [repeatX, repeatY] = repeat;
-
-  const mattressTexture = useMemo(() => {
-    const texture = loadedTexture.clone();
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(repeatX, repeatY);
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-
-    return texture;
-  }, [loadedTexture, repeatX, repeatY]);
-
-  useEffect(() => () => mattressTexture.dispose(), [mattressTexture]);
-
-  return (
-    <meshStandardMaterial
-      attach={attach}
-      color={VERTICAL_WALL_BED_COLORS.mattressBase}
-      map={mattressTexture}
-      roughness={0.9}
-    />
-  );
-}
-
-function createMattressTextureSeamPath(
-  geometry: THREE.BufferGeometry,
-  materialIndex: number,
-) {
-  const group = geometry.groups.find(
-    (candidate) => candidate.materialIndex === materialIndex,
-  );
-  const path = new THREE.CurvePath<THREE.Vector3>();
-
-  if (!group || geometry.index) {
-    return path;
-  }
-
-  const positions = geometry.getAttribute("position");
-  const vertices = new Map<string, THREE.Vector3>();
-  const edgeCounts = new Map<string, number>();
-  const edgeVertices = new Map<string, readonly [string, string]>();
-  const positionKey = (vertexIndex: number) =>
-    [
-      positions.getX(vertexIndex),
-      positions.getY(vertexIndex),
-      positions.getZ(vertexIndex),
-    ]
-      .map((value) => value.toFixed(6))
-      .join(",");
-  const addEdge = (firstIndex: number, secondIndex: number) => {
-    const firstKey = positionKey(firstIndex);
-    const secondKey = positionKey(secondIndex);
-    const edgeKey =
-      firstKey < secondKey
-        ? `${firstKey}|${secondKey}`
-        : `${secondKey}|${firstKey}`;
-
-    vertices.set(
-      firstKey,
-      new THREE.Vector3(
-        positions.getX(firstIndex),
-        positions.getY(firstIndex),
-        positions.getZ(firstIndex),
-      ),
-    );
-    vertices.set(
-      secondKey,
-      new THREE.Vector3(
-        positions.getX(secondIndex),
-        positions.getY(secondIndex),
-        positions.getZ(secondIndex),
-      ),
-    );
-    edgeCounts.set(edgeKey, (edgeCounts.get(edgeKey) ?? 0) + 1);
-    edgeVertices.set(edgeKey, [firstKey, secondKey]);
-  };
-
-  for (
-    let vertexIndex = group.start;
-    vertexIndex < group.start + group.count;
-    vertexIndex += 3
-  ) {
-    addEdge(vertexIndex, vertexIndex + 1);
-    addEdge(vertexIndex + 1, vertexIndex + 2);
-    addEdge(vertexIndex + 2, vertexIndex);
-  }
-
-  const adjacency = new Map<string, string[]>();
-
-  edgeCounts.forEach((count, edgeKey) => {
-    if (count !== 1) {
-      return;
-    }
-
-    const [firstKey, secondKey] = edgeVertices.get(edgeKey)!;
-
-    adjacency.set(firstKey, [
-      ...(adjacency.get(firstKey) ?? []),
-      secondKey,
-    ]);
-    adjacency.set(secondKey, [
-      ...(adjacency.get(secondKey) ?? []),
-      firstKey,
-    ]);
-  });
-
-  const startKey = adjacency.keys().next().value as string | undefined;
-
-  if (!startKey) {
-    return path;
-  }
-
-  const orderedKeys: string[] = [];
-  let previousKey: string | undefined;
-  let currentKey = startKey;
-
-  do {
-    orderedKeys.push(currentKey);
-    const neighbors = adjacency.get(currentKey) ?? [];
-    const nextKey = neighbors.find((candidate) => candidate !== previousKey);
-
-    if (!nextKey) {
-      return new THREE.CurvePath<THREE.Vector3>();
-    }
-
-    previousKey = currentKey;
-    currentKey = nextKey;
-  } while (currentKey !== startKey && orderedKeys.length <= adjacency.size);
-
-  orderedKeys.forEach((vertexKey, index) => {
-    const nextKey = orderedKeys[(index + 1) % orderedKeys.length];
-
-    path.add(
-      new THREE.LineCurve3(
-        vertices.get(vertexKey)!.clone(),
-        vertices.get(nextKey)!.clone(),
-      ),
-    );
-  });
-
-  return path;
-}
-
-function Mattress({ dimensions }: VerticalWallBedDimensionsProps) {
-  const { bed } = dimensions;
-  const bevelRadius = 0.04;
-  const textureRepeatsPerMeter = 0.8;
-  const mattressWidth =
-    bed.width - bed.sideRailWidth * 2 - bed.mattressGap * 2;
-  const mattressLength =
-    bed.length - bed.footRailHeight * 2 - bed.mattressGap * 2;
-  const mattressY =
-    -bed.pivotOffsetY +
-    bed.footRailHeight +
-    bed.mattressGap +
-    mattressLength / 2;
-  const mattressZ =
-    bed.panelCenterZ -
-    bed.panelThickness / 2 -
-    bed.mattressThickness / 2 +
-    bed.mattressDrop;
-  const widthTextureRepeat = mattressWidth * textureRepeatsPerMeter;
-  const lengthTextureRepeat = mattressLength * textureRepeatsPerMeter;
-  const heightTextureRepeat =
-    bed.mattressThickness * textureRepeatsPerMeter;
-  const tapeRadius = 0.008;
-  const mattressGeometry = useMemo(
-    () =>
-      new RoundedBoxGeometry(
-        mattressWidth,
-        mattressLength,
-        bed.mattressThickness,
-        2,
-        bevelRadius,
-      ),
-    [bed.mattressThickness, bevelRadius, mattressLength, mattressWidth],
-  );
-
-  useEffect(() => () => mattressGeometry.dispose(), [mattressGeometry]);
-
-  const tapePaths = useMemo(
-    () => [
-      createMattressTextureSeamPath(mattressGeometry, 5),
-      createMattressTextureSeamPath(mattressGeometry, 4),
-    ],
-    [mattressGeometry],
-  );
-  const faceTextureRepeats = [
-    [heightTextureRepeat, lengthTextureRepeat],
-    [heightTextureRepeat, lengthTextureRepeat],
-    [widthTextureRepeat, heightTextureRepeat],
-    [widthTextureRepeat, heightTextureRepeat],
-    [widthTextureRepeat, lengthTextureRepeat],
-    [widthTextureRepeat, lengthTextureRepeat],
-  ] as const;
-
-  return (
-    <mesh
-      castShadow
-      receiveShadow
-      position={[0, mattressY, mattressZ]}
-    >
-      <primitive attach="geometry" object={mattressGeometry} />
-      {faceTextureRepeats.map((repeat, materialIndex) => (
-        <MattressMaterial
-          key={`mattress-material-${materialIndex}`}
-          attach={`material-${materialIndex}`}
-          repeat={repeat}
-        />
-      ))}
-      {tapePaths.map((path, seamIndex) => (
-        <mesh
-          key={`mattress-tape-${seamIndex}`}
-          castShadow
-          receiveShadow
-        >
-          <tubeGeometry args={[path, 160, tapeRadius, 8, true]} />
-          <meshStandardMaterial
-            color={VERTICAL_WALL_BED_COLORS.mattressTape}
-            roughness={0.78}
-          />
-        </mesh>
-      ))}
-    </mesh>
   );
 }
 
@@ -931,7 +647,8 @@ export function VerticalWallBed({
   size = DEFAULT_VERTICAL_WALL_BED_SIZE,
   woodTextureUrl = VERTICAL_WALL_BED_ASSETS.whiteWoodTextureUrl,
 }: VerticalWallBedProps) {
-  const { bed, hinge, leg } = dimensions;
+  const { bed, cabinet, hinge, leg } = dimensions;
+  const floorShadow = useRef<THREE.Group>(null);
   const bedPivot = useRef<THREE.Group>(null);
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
@@ -939,6 +656,7 @@ export function VerticalWallBed({
   useVerticalWallBedOpenAnimation({
     isOpen,
     bedPivot,
+    floorShadow,
     leftLeg,
     rightLeg,
   });
@@ -954,26 +672,34 @@ export function VerticalWallBed({
   const legMountY = bedFrameEndY - leg.frameEdgeInset;
   const simpleLegMountYs = [legMountY, ...(leg.additionalMountYs ?? [])];
 
+  const underBed = (
+    <group ref={floorShadow} position-z={hinge.z}>
+      <ContactShade
+        floor
+        width={bed.width * 0.89}
+        height={bedFrameEndY * 0.91}
+        position={[0, 0, bedFrameEndY * 0.455]}
+        spread={0.68}
+        strength={0.36}
+      />
+    </group>
+  );
+
   if (size === "simple") {
     return (
       <group>
-        <mesh
-          castShadow
-          receiveShadow
-          position={[0, dimensions.cabinet.baseHeight / 2, 0]}
-        >
-          <BeveledBoxGeometry
-            args={[
-              dimensions.cabinet.width,
-              dimensions.cabinet.baseHeight,
-              dimensions.cabinet.depth,
-            ]}
-          />
-          <WhiteWoodMaterial
-            roughness={0.7}
-            textureUrl={woodTextureUrl}
-          />
-        </mesh>
+        {underBed}
+        <ContactShade
+          floor
+          position={[0, 0, 0]}
+          width={cabinet.width}
+          height={cabinet.depth}
+        />
+        <WoodPanel
+          position={[0, cabinet.baseHeight / 2, 0]}
+          args={[cabinet.width, cabinet.baseHeight, cabinet.depth]}
+          textureUrl={woodTextureUrl}
+        />
 
         {showMeasurements ? (
           <SimpleMeasurementGuides
@@ -992,20 +718,12 @@ export function VerticalWallBed({
           {label ? <BedNameLabel dimensions={dimensions} label={label} /> : null}
 
           {simpleLegMountYs.map((mountY) => (
-            <mesh
-              key={`simple-leg-${mountY}`}
-              castShadow
-              receiveShadow
+            <WoodPanel
+              key={mountY}
               position={[0, mountY, leg.length / 2]}
-            >
-              <BeveledBoxGeometry
-                args={[leg.width, leg.depth, leg.length]}
-              />
-              <WhiteWoodMaterial
-                roughness={0.66}
-                textureUrl={woodTextureUrl}
-              />
-            </mesh>
+              args={[leg.width, leg.depth, leg.length]}
+              textureUrl={woodTextureUrl}
+            />
           ))}
         </group>
 
@@ -1018,6 +736,7 @@ export function VerticalWallBed({
 
   return (
     <group>
+      {underBed}
       <Cabinet dimensions={dimensions} woodTextureUrl={woodTextureUrl} />
       {showMeasurements ? (
         <MeasurementGuides
@@ -1046,10 +765,15 @@ export function VerticalWallBed({
             ]}
           >
             <mesh castShadow receiveShadow position={[0, 0, leg.length / 2]}>
-              <BeveledBoxGeometry args={[leg.width, leg.depth, leg.length]} />
-              <WhiteWoodMaterial
-                roughness={0.66}
-                textureUrl={woodTextureUrl}
+              <BeveledBoxGeometry
+                args={[leg.width, leg.depth, leg.length]}
+                segments={1}
+                radius={0.002}
+              />
+              <meshStandardMaterial
+                color="#aaa6a0"
+                metalness={0.74}
+                roughness={0.35}
               />
             </mesh>
           </group>
