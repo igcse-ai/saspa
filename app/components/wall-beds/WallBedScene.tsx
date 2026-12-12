@@ -73,7 +73,7 @@ export function WallBedScene({
   occupiedWalls = WALL_BED_SCENE_DEFAULT_OCCUPIED_WALLS,
   onContentReady,
   roomDimensions = WALL_BED_SCENE_DEFAULT_ROOM_DIMENSIONS,
-  showNames = true,
+  showNames = false,
 }: WallBedSceneProps) {
   const isMobileCameraViewport = useIsMobileCameraViewport();
   const [canvasReady, setCanvasReady] = useState(false);

@@ -15,7 +15,7 @@ export function useViewerState(beds: WallBedConfig[]) {
 
   const [showMeasurements, setShowMeasurements] = useState(false);
 
-  const [showNames, setShowNames] = useState(true);
+  const [showNames, setShowNames] = useState(false);
 
   const [isTopCornerViewActive, setIsTopCornerViewActive] = useState(false);
 
